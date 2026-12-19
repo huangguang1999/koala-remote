@@ -145,6 +145,9 @@ schemes:
       config: Debug
     test:
       config: Debug
+      # 测试按源语言比对界面文案。固定测试语言和地区，结果就不取决于模拟器的系统设置（CI 的模拟器默认是英文）。
+      language: zh-Hans
+      region: CN
       targets:
         - KoalaiOSTests
 

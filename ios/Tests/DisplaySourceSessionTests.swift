@@ -370,13 +370,15 @@ final class DisplaySourceSessionTests: XCTestCase {
 
     private func waitUntil(
         timeout: TimeInterval = 1.5,
+        file: StaticString = #filePath,
+        line: UInt = #line,
         condition: () -> Bool
     ) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() && Date() < deadline {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-        XCTAssertTrue(condition(), "等待条件在 \(timeout) 秒内未满足")
+        XCTAssertTrue(condition(), "等待条件在 \(timeout) 秒内未满足", file: file, line: line)
     }
 
     func testIOS01Protocol7RowsAndProtocol6HiddenWithoutNewMessages() async throws {
@@ -1210,6 +1212,12 @@ final class DisplaySourceSessionTests: XCTestCase {
         harness.client.sendScroll(deltaX: 3, deltaY: 4, phase: .began)
         XCTAssertEqual(inputMessages(channel).count, oldInputCount)
         XCTAssertFalse(harness.client.selectDisplaySource(.virtualDisplay))
+
+        // 认证后文件传输控制器会在自己的后台队列里自动请求一次文件列表。先等这次请求发出再记初始数量，
+        // 否则后台队列慢时它会和下面手动的刷新一起到达，数量一次加 2，「刚好加 1」的条件永远等不到。
+        try await waitUntil {
+            channel.sentMessages.contains { $0.messageType == .fileTransferListRequest }
+        }
 
         let oldPingCount = channel.sentMessages.filter { $0.messageType == .ping }.count
         let oldHeartbeatCount = channel.sentMessages.filter { $0.messageType == .receiverStatistics }.count

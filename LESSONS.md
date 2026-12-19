@@ -70,9 +70,19 @@ on that system decide.**
   and `TestPingDoesNotKillStalledConnectionBelowWriteTimeout` passed on macOS
   and failed on Linux CI, which grows loopback socket buffers; the tests now
   set `SO_RCVBUF` and `SO_SNDBUF` before connecting.
+- 2026-12-20: the first iOS run on the GitHub macOS runner failed two tests
+  that always passed locally. `testDesignSystemLightAndDarkColorTokensAndDynamicTraitResolution`
+  compares Chinese strings, and the runner's simulator is English; the
+  `KoalaiOS` test action in `project.yml` now pins the language to `zh-Hans`
+  and the region to `CN`.
+  `testIOS07DuplicateResultsAndOrdinaryInputBlockedWhileIndependentChannelsWork`
+  took its starting count before the automatic file-list request had been
+  sent, so on a slow machine the count rose by 2. A 0.1 s delay on the file
+  transfer queue failed it 5 of 5 runs; after the test waits for the
+  automatic request it passed 20 of 20 with the delay.
 - Rules: the flaky-test and operating-system rows in
   [Tests](docs/code-standards.md#tests).
-- Seen 1× (2026-12-19).
+- Seen 2× (2026-12-19, 2026-12-20).
 
 **When a file or symbol moves, splits or is renamed, the same commit updates
 every document that names it, and a fact a document states (a protocol
