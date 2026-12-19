@@ -1,0 +1,1334 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "": {
+      "shouldTranslate": false
+    },
+    "%@ · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Koala 设置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koala Settings"
+          }
+        }
+      }
+    },
+    "Mac": {
+      "shouldTranslate": false
+    },
+    "Mac 屏幕": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac screen"
+          }
+        }
+      }
+    },
+    "Mac 已锁屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac is locked"
+          }
+        }
+      }
+    },
+    "Mac 应用栈与窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac apps and windows"
+          }
+        }
+      }
+    },
+    "Mac 登录密码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac login password"
+          }
+        }
+      }
+    },
+    "Mac 的「发到手机」目录暂无文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No files in the Mac's “Send to Phone” folder"
+          }
+        }
+      }
+    },
+    "Mac 运行中应用（轻点拉到手机屏并铺满）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps running on Mac (tap to move to the phone screen and fill it)"
+          }
+        }
+      }
+    },
+    "TLS 连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TLS connection"
+          }
+        }
+      }
+    },
+    "USB 就绪": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB ready"
+          }
+        }
+      }
+    },
+    "USB 有线": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB cable"
+          }
+        }
+      }
+    },
+    "USB 有线自动连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-connect over USB"
+          }
+        }
+      }
+    },
+    "上方向键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up arrow"
+          }
+        }
+      }
+    },
+    "下方向键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Down arrow"
+          }
+        }
+      }
+    },
+    "中继服务器": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay server"
+          }
+        }
+      }
+    },
+    "中继状态": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay status"
+          }
+        }
+      }
+    },
+    "主屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main display"
+          }
+        }
+      }
+    },
+    "主机与端口 (如 127.0.0.1:47800 或 Tailscale IP)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host and port (e.g. 127.0.0.1:47800 or Tailscale IP)"
+          }
+        }
+      }
+    },
+    "仅手机比例虚拟屏生效，切回后应用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies only to the phone-aspect virtual display; takes effect after switching back"
+          }
+        }
+      }
+    },
+    "从 Mac 取文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Files from Mac"
+          }
+        }
+      }
+    },
+    "从『文件』选择…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Files…"
+          }
+        }
+      }
+    },
+    "从照片选择…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Photos…"
+          }
+        }
+      }
+    },
+    "传输": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfers"
+          }
+        }
+      }
+    },
+    "关闭": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "关闭辅助功能权限提示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss accessibility permission banner"
+          }
+        }
+      }
+    },
+    "分享…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share…"
+          }
+        }
+      }
+    },
+    "切到后台时用小窗继续显示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep showing in a small window when in the background"
+          }
+        }
+      }
+    },
+    "切换触控模式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch touch mode"
+          }
+        }
+      }
+    },
+    "刷新": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        }
+      }
+    },
+    "前台": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        }
+      }
+    },
+    "单指移动指针、轻点点按、按住移动拖拽、按住松开或双指轻点右键、三指轻点中键、双指滑动滚动、三指左右滑切桌面、三指上下滑调度中心/应用窗口、三指双击放大、四指轻点隐藏控件。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One finger moves the pointer; tap to click; press, hold, and drag to drag; release after holding or two-finger tap for right-click; three-finger tap for middle-click; two-finger swipe to scroll; three-finger swipe left or right to switch desktops; three-finger swipe up or down for Mission Control or app windows; three-finger double-tap to zoom; four-finger tap to hide controls."
+          }
+        }
+      }
+    },
+    "发到 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to Mac"
+          }
+        }
+      }
+    },
+    "取消": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "只看不操作": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View only"
+          }
+        }
+      }
+    },
+    "可在「文件」App › 我的 iPhone › Koala 中找到": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find it in the Files app › On My iPhone › Koala"
+          }
+        }
+      }
+    },
+    "右方向键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right arrow"
+          }
+        }
+      }
+    },
+    "后台显示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background display"
+          }
+        }
+      }
+    },
+    "启用 TLS-PSK 加密（局域网 / 远程必填）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable TLS-PSK encryption (required for LAN / remote)"
+          }
+        }
+      }
+    },
+    "在手机上输入密码解锁": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter password on phone to unlock"
+          }
+        }
+      }
+    },
+    "声音": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        }
+      }
+    },
+    "复制": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "复制诊断信息": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Diagnostics"
+          }
+        }
+      }
+    },
+    "失败阶段：%@ · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed at: %1$@ · %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "失败阶段：%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "完成": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "实时帧率 / RTT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live FPS / RTT"
+          }
+        }
+      }
+    },
+    "实时链路状态": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live connection status"
+          }
+        }
+      }
+    },
+    "局域网发现 (Bonjour)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LAN discovery (Bonjour)"
+          }
+        }
+      }
+    },
+    "左方向键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left arrow"
+          }
+        }
+      }
+    },
+    "已切换为%@模式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switched to %@ mode"
+          }
+        }
+      }
+    },
+    "已在手机屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On phone screen"
+          }
+        }
+      }
+    },
+    "已复制": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
+    "已退出观看模式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exited view-only mode"
+          }
+        }
+      }
+    },
+    "应用栈与窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps & Windows"
+          }
+        }
+      }
+    },
+    "开关悬浮键盘": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle floating keyboard"
+          }
+        }
+      }
+    },
+    "当前设备（如模拟器）无可用相机，请直接粘贴配对串。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera is available on this device (such as the Simulator). Paste a pairing string instead."
+          }
+        }
+      }
+    },
+    "当前路径：%@ · RTT %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current path: %1$@ · RTT %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "当前路径：%1$@ · RTT %2$@"
+          }
+        }
+      }
+    },
+    "手机比例虚拟屏（默认）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone-aspect virtual display (default)"
+          }
+        }
+      }
+    },
+    "打开后触摸、键盘、听写和剪贴板都不会发给 Mac。单指双击放大或还原，双指捏合缩放，放大后拖动可以移动画面。收发文件和在手机上输入密码解锁 Mac 不受影响。点顶栏的眼睛按钮可以退出。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, touch, keyboard, dictation, and clipboard input are not sent to the Mac. One-finger double-tap zooms in or resets; two-finger pinch zooms; drag to pan while zoomed. File transfers and unlocking the Mac with a password entered on the phone still work. Tap the eye button in the top bar to exit."
+          }
+        }
+      }
+    },
+    "扫描 Mac 配对二维码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan Mac Pairing QR Code"
+          }
+        }
+      }
+    },
+    "扫码配对": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan to Pair"
+          }
+        }
+      }
+    },
+    "接收码率": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receive bitrate"
+          }
+        }
+      }
+    },
+    "撤销": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
+    "播放 Mac 声音": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play Mac audio"
+          }
+        }
+      }
+    },
+    "收发文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send and receive files"
+          }
+        }
+      }
+    },
+    "收起键盘": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide keyboard"
+          }
+        }
+      }
+    },
+    "文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        }
+      }
+    },
+    "断开当前 Mac 连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect from This Mac"
+          }
+        }
+      }
+    },
+    "显示内容": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display content"
+          }
+        }
+      }
+    },
+    "显示器尺寸": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display dimensions"
+          }
+        }
+      }
+    },
+    "显示尺寸": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display size"
+          }
+        }
+      }
+    },
+    "暂无传输": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transfers"
+          }
+        }
+      }
+    },
+    "暂无可移动的普通窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No regular windows available to move"
+          }
+        }
+      }
+    },
+    "更多设置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More settings"
+          }
+        }
+      }
+    },
+    "最近一次失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last failure"
+          }
+        }
+      }
+    },
+    "最近连接过的 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent Macs"
+          }
+        }
+      }
+    },
+    "本地 USB 监听端口：127.0.0.1:%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local USB listening port: 127.0.0.1:%@"
+          }
+        }
+      }
+    },
+    "本地画面缩放": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local zoom"
+          }
+        }
+      }
+    },
+    "正在切换…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching…"
+          }
+        }
+      }
+    },
+    "正在切换显示内容…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching display content…"
+          }
+        }
+      }
+    },
+    "正在唤醒 Mac 并尝试解锁…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waking Mac and trying to unlock…"
+          }
+        }
+      }
+    },
+    "正在自动重连（%@）...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting automatically (%@)..."
+          }
+        }
+      }
+    },
+    "正在获取 Mac 应用列表...": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading Mac apps..."
+          }
+        }
+      }
+    },
+    "正在解锁…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlocking…"
+          }
+        }
+      }
+    },
+    "点击键盘右下角麦克风即可语音输入到 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the microphone at the bottom right of the keyboard to dictate to the Mac"
+          }
+        }
+      }
+    },
+    "点哪里点哪里；单指滑动惯性滚动、按住移动拖拽、按住松开或双指轻点右键、双指捏合本地放大、三指左右滑切桌面、三指上下滑调度中心/应用窗口。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap directly where you want to click; one-finger swipe scrolls with momentum; press, hold, and drag to drag; release after holding or two-finger tap for right-click; two-finger pinch zooms locally; three-finger swipe left or right to switch desktops; three-finger swipe up or down for Mission Control or app windows."
+          }
+        }
+      }
+    },
+    "监听本机 127.0.0.1:%@，插上数据线且 Mac 运行 `serve --usb` 时自动建立低延迟画面。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listens on 127.0.0.1:%@ on this device and automatically starts a low-latency stream once a USB cable is connected and the Mac is running `serve --usb`."
+          }
+        }
+      }
+    },
+    "确定": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "移到手机屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Phone Screen"
+          }
+        }
+      }
+    },
+    "移回主屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Main Display"
+          }
+        }
+      }
+    },
+    "窗口管理": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window management"
+          }
+        }
+      }
+    },
+    "立即启动 USB 监听": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start USB Listening Now"
+          }
+        }
+      }
+    },
+    "粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste"
+          }
+        }
+      }
+    },
+    "粘贴 koala:// 配对串或密钥": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste koala:// pairing string or key"
+          }
+        }
+      }
+    },
+    "粘贴手机剪贴板到 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste phone clipboard to Mac"
+          }
+        }
+      }
+    },
+    "编码与刷新率": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec & refresh rate"
+          }
+        }
+      }
+    },
+    "自动重连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-reconnect"
+          }
+        }
+      }
+    },
+    "观看模式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View-only mode"
+          }
+        }
+      }
+    },
+    "视频画质档位": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video quality"
+          }
+        }
+      }
+    },
+    "解锁 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock Mac"
+          }
+        }
+      }
+    },
+    "解锁 Mac 锁屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock Mac Lock Screen"
+          }
+        }
+      }
+    },
+    "触控方式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch mode"
+          }
+        }
+      }
+    },
+    "语音听写输入": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice dictation"
+          }
+        }
+      }
+    },
+    "跨网中继": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
+          }
+        }
+      }
+    },
+    "输入 Mac 登录密码以尝试远程解锁。密码仅经当前会话密钥加密传输，不会在手机或 Mac 上保存或写入日志。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the Mac login password to try unlocking it remotely. The password is encrypted with the current session key and is never stored on the phone or Mac or written to logs."
+          }
+        }
+      }
+    },
+    "连接 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to Mac"
+          }
+        }
+      }
+    },
+    "连接中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting"
+          }
+        }
+      }
+    },
+    "连接失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection failed"
+          }
+        }
+      }
+    },
+    "连接提示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection notice"
+          }
+        }
+      }
+    },
+    "连接路径": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection path"
+          }
+        }
+      }
+    },
+    "连接路径与延迟：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection path and latency: %@"
+          }
+        }
+      }
+    },
+    "连接路径与延迟：%@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection path and latency: %1$@ %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "连接路径与延迟：%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "退出观看模式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit view-only mode"
+          }
+        }
+      }
+    },
+    "配对与直连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing & Direct Connection"
+          }
+        }
+      }
+    },
+    "重置为 100% 原始比例": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to 100% original scale"
+          }
+        }
+      }
+    },
+    "重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
+    "重试中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying"
+          }
+        }
+      }
+    },
+    "重连中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting"
+          }
+        }
+      }
+    },
+    "音频统计": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio stats"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

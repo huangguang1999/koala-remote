@@ -1,0 +1,32 @@
+# Allowlist for scripts/leak-scan.sh.
+#
+# Each non-comment line is: <rule-name> <path-pattern> [reason]
+#   rule-name     one of the names reported by leak-scan.sh, or * for any rule
+#   path-pattern  path relative to the scanned directory; * matches any
+#                 characters including '/', ? matches one character; must not
+#                 contain spaces
+#   reason        free text explaining why the match is a false positive or
+#                 an intended public value; strongly recommended
+#
+# A finding (file:line:rule) is dropped only when its rule name and its file
+# path both match an entry. Keep entries as narrow as possible: prefer an
+# exact path and a single rule over a wildcard.
+
+# Fixed HKDF test vectors in the protocol tests. Their inputs are the byte
+# sequence 0..<32 and they are not production secrets. The rule also covers
+# any other long hex literal on the same line, so if a test vector on one of
+# these lines changes, re-check it by hand.
+hex64 Tests/KoalaSharedTests/ProtocolAndSecurityTests.swift fixed HKDF test vector, not a secret
+hex64 Tests/KoalaSharedTests/DisplaySourceSupportTests.swift fixed HKDF/HMAC test vector, not a secret
+
+# Xcode asset catalogs list icon file names with the 2x/3x scale suffix (an
+# at-sign followed by the scale and .png). The generic email rule sees that
+# suffix as a domain; these files carry no contact address, only the standard
+# Apple asset naming convention.
+email mac/Assets.xcassets/AppIcon.appiconset/Contents.json iPad/iPhone icon scale suffix in asset filenames, not an email address
+email ios/Assets.xcassets/**/Contents.json iPad/iPhone icon scale suffix in asset filenames, not an email address
+
+# The redaction test checks that a canonical UUID in log text is left intact, so
+# its sample must keep the 8-4-4-4-12 hex shape that the apple-uuid rule looks
+# for. It is a throwaway sample, not a device UDID.
+apple-uuid Tests/KoalaSharedTests/LogRedactionTests.swift UUID format sample in a redaction test, not a device UDID

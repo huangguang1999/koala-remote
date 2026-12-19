@@ -1,0 +1,16 @@
+// 被跟踪的公共默认值。不要在这里填写个人值：把本地覆盖写进 Config.xcconfig
+// （该文件被 .gitignore 忽略，可从 Config.example.xcconfig 复制）。
+
+// 各 target 的 bundle ID 直接引用整串变量，换发行方或沿用旧标识符时只需在 Config.xcconfig
+// （不提交）里覆盖对应的整串变量，不必改后缀或前缀的拼法。
+// 默认值由前缀拼出，适合公开仓库的无签名构建：
+//   iOS App      $(KOALA_BUNDLE_ID_PREFIX).ios
+//   iOS 单元测试 $(KOALA_BUNDLE_ID_PREFIX).ios.tests
+//   Mac App      $(KOALA_BUNDLE_ID_PREFIX).mac
+KOALA_BUNDLE_ID_PREFIX = com.example.koala
+KOALA_IOS_BUNDLE_ID = $(KOALA_BUNDLE_ID_PREFIX).ios
+KOALA_IOS_TESTS_BUNDLE_ID = $(KOALA_BUNDLE_ID_PREFIX).ios.tests
+KOALA_MAC_BUNDLE_ID = $(KOALA_BUNDLE_ID_PREFIX).mac
+
+// 留空即可做无签名 / ad-hoc 构建；真机安装与分发时在 Config.xcconfig 里填自己的 Team ID。
+DEVELOPMENT_TEAM =

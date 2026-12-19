@@ -1,0 +1,34 @@
+name: Feature request
+description: Something Koala should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want to do
+      description: Describe the problem or use case first, then the behavior you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What you do today instead
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - iOS app
+        - Mac app or command-line server
+        - Connection (USB, LAN, relay)
+        - Display, video or audio
+        - Input, keyboard or gestures
+        - File transfer
+        - Relay server
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

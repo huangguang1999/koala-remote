@@ -1,0 +1,156 @@
+name: Koala
+options:
+  deploymentTarget:
+    iOS: "18.0"
+    macOS: "26.0"
+  xcodeVersion: "27.0"
+  generateEmptyDirectories: true
+  # 界面文案源语言是简体中文：Swift、SwiftUI 和 String Catalog 都以 zh-Hans 源码里的中文字面量为 key。
+  # knownRegions 由 xcodegen 从 .xcstrings 的 sourceLanguage 与各语言翻译自动推导（zh-Hans、en）。
+  developmentLanguage: zh-Hans
+
+packages:
+  KoalaPackage:
+    path: .
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  KoalaiOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: ios/StreamCore
+        group: StreamCore
+      - path: ios/Interaction
+        group: Interaction
+      - path: ios/App
+        group: App
+      - path: ios/Resources
+        group: Resources
+      - path: ios/Assets.xcassets
+    dependencies:
+      - package: KoalaPackage
+        product: KoalaShared
+    info:
+      path: ios/Info.plist
+      properties:
+        CFBundleDisplayName: "Koala"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
+        NSCameraUsageDescription: "用于扫描 Mac 终端显示的配对二维码以完成加密配对。"
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "任意文件"
+            CFBundleTypeRole: "Viewer"
+            LSHandlerRank: "Alternate"
+            LSItemContentTypes:
+              - "public.item"
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSLocalNetworkUsageDescription: "用于在局域网自动发现并连接你的 Mac 上的 Koala 服务。"
+        NSBonjourServices:
+          - "_koala._tcp"
+        UIBackgroundModes:
+          - audio
+        UILaunchScreen: {}
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    configFiles:
+      Debug: Config.ios.defaults.xcconfig
+      Release: Config.ios.defaults.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: Koala
+        PRODUCT_BUNDLE_IDENTIFIER: "$(KOALA_IOS_BUNDLE_ID)"
+        # 只支持 iPhone：xcodegen 会给 iOS App 目标默认设成 "1,2"，覆盖项目级设置。
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+
+  KoalaiOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: ios/Tests
+    dependencies:
+      - target: KoalaiOS
+      - package: KoalaPackage
+        product: KoalaShared
+    configFiles:
+      Debug: Config.ios.defaults.xcconfig
+      Release: Config.ios.defaults.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(KOALA_IOS_TESTS_BUNDLE_ID)"
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Koala.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Koala"
+
+  KoalaMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: mac/App
+      - path: mac/Assets.xcassets
+    dependencies:
+      - package: KoalaPackage
+        product: KoalaMacKit
+      - package: KoalaPackage
+        product: KoalaShared
+    info:
+      path: mac/Info.plist
+      properties:
+        CFBundleDisplayName: "Koala"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSUIElement: true
+        LSApplicationCategoryType: "public.app-category.utilities"
+    configFiles:
+      Debug: Config.macos.defaults.xcconfig
+      Release: Config.macos.defaults.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: Koala
+        PRODUCT_BUNDLE_IDENTIFIER: "$(KOALA_MAC_BUNDLE_ID)"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+
+schemes:
+  KoalaiOS:
+    build:
+      targets:
+        KoalaiOS: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - KoalaiOSTests
+
+  KoalaMac:
+    build:
+      targets:
+        KoalaMac: [run, build]
+    run:
+      config: Debug

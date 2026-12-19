@@ -1,0 +1,39 @@
+[Unit]
+Description=Koala WebSocket Relay Service (koala-relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=koala-relay
+Group=koala-relay
+ExecStart=/usr/local/bin/koala-relay \
+  --listen 127.0.0.1:18700 \
+  --path-prefix /koala-relay \
+  --token-file /etc/koala-relay/tokens \
+  --stats-interval 1h
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=3
+
+# 资源与安全加固
+Environment=GOMEMLIMIT=48MiB
+MemoryMax=64M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadOnlyPaths=/etc/koala-relay
+LockPersonality=yes
+RestrictSUIDSGID=yes
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=koala-relay
+
+[Install]
+WantedBy=multi-user.target

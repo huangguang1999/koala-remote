@@ -1,0 +1,8 @@
+// iOS target（KoalaiOS、KoalaiOSTests）的默认签名设置。
+// 无 Team 时也可用 CODE_SIGNING_ALLOWED=NO 做无签名构建。
+#include "Config.defaults.xcconfig"
+
+CODE_SIGN_STYLE = Automatic
+
+// 本地覆盖（被 git 忽略）放在最后，优先级最高。
+#include? "Config.xcconfig"

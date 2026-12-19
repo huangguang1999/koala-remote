@@ -1,0 +1,11 @@
+// Mac App target（KoalaMac）的默认签名设置。
+// 默认使用 ad-hoc 签名（"−"）：不需要 Team 或证书也能在本机构建运行。
+// 使用自己的开发证书时，在 Config.xcconfig 里覆盖 CODE_SIGN_STYLE 和 CODE_SIGN_IDENTITY。
+#include "Config.defaults.xcconfig"
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+PROVISIONING_PROFILE_SPECIFIER =
+
+// 本地覆盖（被 git 忽略）放在最后，优先级最高。
+#include? "Config.xcconfig"

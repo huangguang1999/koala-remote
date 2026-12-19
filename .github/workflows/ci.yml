@@ -1,0 +1,99 @@
+# Koala 持续集成
+#
+# macOS job 跑在 GitHub 的 `xcode-27` 标准 runner 上（arm64，镜像里装有 Xcode 27.0 到
+# 27.3，路径形如 /Applications/Xcode_27.2.app）。`macos-latest` 目前对应 macOS 26
+# 镜像，只带 Xcode 26，构建不了本项目（需要 Xcode 27、Swift 6.4，见 project.yml 和
+# Package.swift）。要换 Xcode 版本只改下面的 XCODE_APP；路径不存在时「选择 Xcode」
+# 一步会列出 runner 上已装的版本。
+#
+# 私有仓库里 macOS runner 的分钟单价约是 Linux 的 10 倍，会很快用完账户的免费额度，
+# 所以 macOS job 只在公开仓库上自动运行；私有仓库推送时显示为跳过，需要时在 Actions
+# 页面手动触发（workflow_dispatch）。公开仓库使用标准 runner 不计费。
+# Linux job 的 Go 版本直接读取 relay/go.mod，不在此处写死。
+#
+# 工作流只做无签名构建和测试，不使用任何密钥、Team ID 或签名证书。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Xcode 选择：全工作流只改这一处。值应为 runner 上 Xcode.app 的完整路径，
+  # 与本机开发使用的 Xcode 版本保持一致。
+  XCODE_APP: /Applications/Xcode_27.2.app
+
+jobs:
+  macos:
+    name: macOS（SwiftPM、iOS 无签名构建）
+    # 私有仓库只在手动触发时运行，原因见文件开头。
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 选择 Xcode
+        run: |
+          echo "XCODE_APP=${XCODE_APP}"
+          if [ ! -d "${XCODE_APP}" ]; then
+            echo "::error::找不到 Xcode：${XCODE_APP}。请查看 runner 上的 /Applications 并在 .github/workflows/ci.yml 顶部修改 XCODE_APP。"
+            ls -1 /Applications | grep -i xcode || true
+            exit 1
+          fi
+          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
+          xcodebuild -version
+          swift --version
+
+      - name: Mac 端构建
+        run: swift build
+
+      - name: Mac 端测试
+        run: swift test
+
+      - name: 安装 XcodeGen（如镜像未预装）
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodegen generate
+
+      - name: iOS 无签名通用构建
+        run: |
+          xcodebuild build \
+            -project Koala.xcodeproj \
+            -scheme KoalaiOS \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-derived \
+            CODE_SIGNING_ALLOWED=NO
+
+  linux-relay:
+    name: Linux（中继 go vet 与测试）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 安装 Go（版本取自 relay/go.mod）
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: relay/go.mod
+          cache-dependency-path: relay/go.sum
+
+      - name: 静态检查
+        run: go vet ./...
+
+      - name: 竞态检测测试
+        run: go test -race ./...

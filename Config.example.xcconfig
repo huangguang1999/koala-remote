@@ -1,0 +1,57 @@
+// Koala 本地构建配置示例。
+//
+// 使用方法：
+//   1. 复制本文件为 Config.xcconfig（与 project.yml 位于同一目录）：
+//        cp Config.example.xcconfig Config.xcconfig
+//   2. 按需填写下面的值。Config.xcconfig 已被 .gitignore 忽略，不会被提交。
+//   3. 重新生成 Xcode 工程后生效：
+//        xcodegen generate
+//
+// 不创建 Config.xcconfig 也能构建：bundle ID 会使用 com.example.koala 前缀，
+// Team 为空；iOS 用 CODE_SIGNING_ALLOWED=NO 做无签名构建，Mac App 使用 ad-hoc 签名。
+// 本文件只列键名和说明，所有值都可以保持为空或删掉对应行。
+
+// ── 所有 target ──────────────────────────────────────────────────────────────
+
+// bundle ID 前缀。Config.defaults.xcconfig 用它拼出三个 target 的默认 bundle ID：
+//   iOS App        $(KOALA_BUNDLE_ID_PREFIX).ios
+//   iOS 单元测试   $(KOALA_BUNDLE_ID_PREFIX).ios.tests
+//   Mac App        $(KOALA_BUNDLE_ID_PREFIX).mac
+// 真机安装和 TestFlight 需要使用自己 Apple 开发者账号下注册的标识符。
+// 默认：com.example.koala
+// KOALA_BUNDLE_ID_PREFIX = com.example.koala
+
+// 三个 target 的完整 bundle ID（整串变量）。project.yml 直接引用这三个变量，
+// 在 Config.xcconfig 里写下面任意一行即可覆盖对应 target 的完整标识符；写了整串变量后
+// KOALA_BUNDLE_ID_PREFIX 对它不再生效。沿用已有的 App 标识符时，把这三个变量设成原值，
+// Keychain 数据、辅助功能与屏幕录制授权以及 TestFlight 构建都会继续对应到同一个 App。
+// 默认：$(KOALA_BUNDLE_ID_PREFIX).ios、$(KOALA_BUNDLE_ID_PREFIX).ios.tests、$(KOALA_BUNDLE_ID_PREFIX).mac
+// KOALA_IOS_BUNDLE_ID = com.example.koala.ios
+// KOALA_IOS_TESTS_BUNDLE_ID = com.example.koala.ios.tests
+// KOALA_MAC_BUNDLE_ID = com.example.koala.mac
+
+// Apple 开发者 Team ID（10 位）。留空表示不指定 Team。
+// 签名身份和描述文件授权绑定 Team，更换 Team 会导致 Keychain 数据无法读取，
+// 并需要重新授予 macOS 的「屏幕录制」和「辅助功能」权限。
+// 默认：留空
+// DEVELOPMENT_TEAM =
+
+// ── iOS（KoalaiOS、KoalaiOSTests） ─────────────────────────────
+
+// 签名方式：Automatic（Xcode 自动管理描述文件）或 Manual。
+// 默认：Automatic
+// CODE_SIGN_STYLE = Automatic
+
+// ── Mac App（KoalaMac） ──────────────────────────────────────────────────────
+
+// 签名方式：Manual 或 Automatic。
+// 默认：Manual（配合下面的 ad-hoc 身份，不需要 Team 或证书）
+// CODE_SIGN_STYLE = Manual
+
+// 代码签名身份。使用自己的开发证书时填 "Apple Development"，ad-hoc 签名填 "-"。
+// 默认：-（ad-hoc）
+// CODE_SIGN_IDENTITY = -
+
+// 描述文件名称或 UUID。留空表示不指定。
+// 默认：留空
+// PROVISIONING_PROFILE_SPECIFIER =
