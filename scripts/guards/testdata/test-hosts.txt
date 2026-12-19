@@ -1,0 +1,31 @@
+# Addresses and host names that tests may use although they are outside the
+# reserved ranges. Used by TestTestsUseOnlyReservedHosts (test_hosts_test.go).
+#
+# Format: <test file> | <address, CIDR prefix or host name> | <reason>
+# The value is matched in that file only. An address is written in canonical
+# form (as net/netip prints it); a prefix such as 100.64.0.0/10 covers every
+# address in it, so the list does not repeat individual addresses. A host
+# name is lower case without a trailing dot.
+#
+# Prefer replacing a value with a reserved one (see README.md) over adding a
+# line here. Never add a real address or the name of a real machine.
+
+# Shared address space (RFC 6598). These tests need an address that is not
+# loopback and is not in a documentation range, to show that such a host gets
+# TLS by default or is refused for ws://. The range is not routable on the
+# internet and no test connects to it. They could move to 192.0.2.0/24.
+Tests/KoalaSharedTests/ProtocolAndSecurityTests.swift | 100.64.0.0/10 | CGNAT sample host for the bare-hex fallback and the non-loopback list; never dialed
+Tests/KoalaSharedTests/RelayLoopbackSchemeTests.swift | 100.64.0.0/10 | CGNAT sample host that ws:// must refuse; never dialed
+ios/Tests/KoalaiOSTests.swift | 100.64.0.0/10 | CGNAT sample host of a saved Mac record; never dialed
+ios/Tests/ManualConnectionTLSTests.swift | 100.64.0.0/10 | CGNAT sample host that must get TLS by default; never dialed
+
+# Boundary samples for PairingCredentials.isLoopbackHost: each one is just
+# outside what counts as loopback, which is what the test is about.
+Tests/KoalaSharedTests/ProtocolAndSecurityTests.swift | 128.0.0.1 | first address above 127.0.0.0/8; boundary of the loopback check; never dialed
+Tests/KoalaSharedTests/ProtocolAndSecurityTests.swift | fe80::1 | IPv6 link-local sample that must not count as loopback; never dialed
+Tests/KoalaSharedTests/ProtocolAndSecurityTests.swift | mac-studio.local | made-up Bonjour (.local) name that must not count as loopback; never resolved
+
+# Names under .example (reserved by RFC 2606) that start with a loopback
+# spelling, so the ws:// loopback check must not be fooled by the prefix.
+Tests/KoalaSharedTests/RelayLoopbackSchemeTests.swift | 127.0.0.1.evil.example | starts like a loopback address but is a name under .example; ws:// must refuse it
+Tests/KoalaSharedTests/RelayLoopbackSchemeTests.swift | localhost.evil.example | starts with localhost but is a name under .example; ws:// must refuse it

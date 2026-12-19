@@ -1,0 +1,8 @@
+# English catalog values that may contain Chinese, Japanese or Korean
+# characters. Used by TestStringCatalogsHaveEnglish (strings_catalog_test.go).
+#
+# Format: <catalog file> | <key exactly as in the catalog> | <reason>
+# Add a line only when the characters are meant to appear in the English
+# interface, for example a name or a symbol that has no English form.
+#
+# There are no such values at the moment.

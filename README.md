@@ -6,6 +6,64 @@ Koala lets you view and control a Mac from an iPhone over USB, the local
 network, or a self-hosted relay. It consists of a Mac server, an iOS app, a
 shared Swift package, and a small Go WebSocket relay.
 
+## Is Koala for you?
+
+Koala is for you if you have a Mac and an iPhone and want to see and control
+the Mac from the phone: over a cable at your desk, on the same network, or
+from another network through a relay you run yourself. This repository has
+no prebuilt apps. You build the Mac side and the iPhone app from source, and
+installing the iPhone app on a device needs your own Apple signing identity.
+
+It is not for you if:
+
+- you want to control a Windows or Linux computer, or you have no Mac. The
+  server side runs on macOS 26 or later only.
+- you want to use an iPad or an Android phone. The app is built for iPhone
+  only, on iOS 18 or later.
+- you want to reach your Mac from anywhere without running a server or a
+  VPN. Koala has no public relay.
+- several people need to watch the same Mac at once. The Mac serves one
+  phone at a time; a new connection ends the previous session.
+
+## Quick start
+
+**1 · Start the Mac side.** Build the command-line server and start it with
+USB enabled:
+
+```bash
+swift build
+.build/debug/koala-mac serve --usb
+```
+
+Grant Screen Recording and Accessibility when it asks; when you start it
+from a terminal, the permissions go to the terminal app. See
+[First run and macOS permissions](#first-run-and-macos-permissions). To use
+the menu bar app instead, build it with `scripts/build-koala-mac-app.sh`.
+
+**2 · Install the iPhone app.** Copy `Config.example.xcconfig` to
+`Config.xcconfig` and set `DEVELOPMENT_TEAM` and `KOALA_BUNDLE_ID_PREFIX` to
+your own values. Run `make generate`, open `Koala.xcodeproj`, and run the
+`KoalaiOS` scheme on your iPhone.
+
+**3 · Pair and connect.** In the iPhone app, scan the QR code that `serve`
+printed, then connect the iPhone to the Mac with a cable. For a connection
+over Wi-Fi, run `koala-mac serve --lan` instead; across networks, set up a
+[relay](relay/README.md).
+
+## How it connects
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img src="docs/images/architecture.svg" width="960" alt="Koala connection paths: the iPhone reaches the Mac over a USB cable with plain TCP and HMAC authentication, over the local network with TLS 1.2 PSK, or through your own koala-relay, which forwards only TLS 1.2 PSK ciphertext.">
+</picture>
+
+Every connection starts with an HMAC-SHA256 challenge and response in both
+directions, using a key derived from the pairing key. The local network
+listener and the relay path also run TLS 1.2 with a pre-shared key derived
+from the pairing key. The USB path uses plain TCP with HMAC authentication
+and no TLS. Details are in [Connection paths](#connection-paths) and
+[SECURITY.md](SECURITY.md).
+
 ## Features
 
 - **Low-latency screen streaming.** The Mac captures one display with
@@ -58,7 +116,7 @@ platforms. XcodeGen can be installed with Homebrew (`brew install xcodegen`).
 | `mac/App` | Koala menu bar app for macOS |
 | `relay/` | `koala-relay`, the Go WebSocket relay |
 | `Tests/`, `ios/Tests/` | SwiftPM and iOS unit tests |
-| `docs/` | Subsystem notes, code standards, design system notes |
+| `docs/` | Reference, subsystem notes, code standards, design system notes |
 
 ## Building from source
 
@@ -72,7 +130,10 @@ make test-mac     # swift test
 make build-ios    # xcodegen generate, then an unsigned generic iOS build
 make test-relay   # go vet and go test -race in relay/
 make build-relay  # cross-compile koala-relay into relay/dist/
-make check        # build-mac, test-mac, build-ios, test-relay
+make test-scripts # tests of the leak scanner
+make leak-scan    # export HEAD as the public snapshot and scan it
+make check        # build-mac, test-mac, build-ios, test-relay, test-scripts
+make check-all    # check, then the iOS simulator tests
 ```
 
 The same steps without `make`:
@@ -87,7 +148,9 @@ xcodebuild build -project Koala.xcodeproj -scheme KoalaiOS \
 ```
 
 `Koala.xcodeproj` is generated from `project.yml` and is not tracked;
-do not edit it by hand. To run the iOS tests on a simulator:
+do not edit it by hand. To run the iOS tests on a simulator (without
+`IOS_SIMULATOR`, the first available iPhone simulator on the newest iOS
+runtime is used):
 
 ```bash
 make test-ios IOS_SIMULATOR="iPhone 17"
@@ -178,14 +241,10 @@ Common `serve` options:
 | `--no-files` | Turn off file transfer completely. |
 | `--no-audio` | Turn off Mac to phone system audio capture. |
 | `--data-dir <dir>` | Key storage folder, default `~/Library/Application Support/Koala`. |
-| `--pairing-out <path>` | Also write the current pairing string to a file. |
-| `--input-log <path>` | Log each received input event; typed text is recorded only by length. |
-| `--test-window`, `--test-window-min-width <pt>`, `--test-log <path>` | Built-in test window and test log for diagnostics and automated checks. |
 
-Other subcommands: `probe` (headless test client, options in
-`Sources/KoalaMacCLI/main.swift`), `testpattern` (same as
-`serve --test-window`), `diagnose` (virtual display diagnostics), and
-`--version`.
+The full list, including the diagnostic options, the `probe` test client,
+`testpattern`, `diagnose` and `--version`, is in
+[docs/reference.md](docs/reference.md#koala-mac).
 
 ### The menu bar app
 
@@ -223,14 +282,38 @@ path.
 ### Self-hosted relay
 
 Koala has no built-in relay server. To connect across networks, deploy your
-own `koala-relay` from `relay/`: build instructions, token handling, systemd
-and Caddy / Nginx examples are in [`relay/README.md`](relay/README.md).
-Configure the Mac with the relay URL and optional bearer token, via
+own `koala-relay` from `relay/`. The relay guide,
+[relay/README.md](relay/README.md) (also in
+[简体中文](relay/README.zh-CN.md)), covers building or downloading the
+binary, tokens, systemd, Caddy and Nginx, and the relay's flags and close
+codes. Configure the Mac with the relay URL and optional bearer token, via
 `~/.config/koala/relay.json` for the menu bar app or `--relay-config` for
 the command-line server. The relay only forwards the end-to-end TLS-PSK
 encrypted stream between Mac and phone. When a relay is configured and LAN
 is also reachable, the app tries both and uses whichever completes
 authentication first; USB remains preferred.
+
+## Privacy
+
+- Your screen, audio, input, clipboard and files travel only between your
+  Mac and your iPhone. On the local network and through a relay they are
+  encrypted with TLS 1.2 using a key derived from the pairing key. Over USB
+  they run as plain TCP through the cable, authenticated with HMAC but not
+  encrypted.
+- A relay you configure forwards only bytes that are encrypted end to end,
+  so it cannot read the session. It does not log tokens, full room
+  identifiers or forwarded data.
+- Koala has no telemetry. There is no analytics, tracking or crash
+  reporting code and no third-party Swift package; the relay's only
+  dependency is `gorilla/websocket`. The apps connect only to each other
+  (over USB, the local network and Bonjour discovery) and to the relay you
+  configure. The iPhone app's privacy manifest (`ios/App/PrivacyInfo.xcprivacy`)
+  declares no tracking and no collected data.
+- Connection diagnostics stay on the phone. "Copy diagnostics" puts a
+  redacted report on the clipboard and sends it nowhere.
+
+Where each file and setting is stored is listed in
+[docs/reference.md](docs/reference.md#files-and-stored-state).
 
 ## Security
 
@@ -242,12 +325,16 @@ and full relay room identifiers. SECURITY.md lists the known exceptions.
 
 ## Documentation
 
-- [DESIGN.md](DESIGN.md): architecture and design notes (Chinese)
-- [docs/subsystems/](docs/subsystems/): protocol and pairing, Mac server, iOS client, USB, relay
-- [docs/code-standards.md](docs/code-standards.md): coding rules
-- [docs/design-system.md](docs/design-system.md): the iOS design system
-- [CHANGELOG.md](CHANGELOG.md): user-facing changes
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): third-party components
+| Document | Contents |
+| --- | --- |
+| [docs/reference.md](docs/reference.md) | Every `koala-mac` and `koala-relay` option, every protocol message, and every file and setting Koala stores |
+| [relay/README.md](relay/README.md) | Deploying `koala-relay`: binaries, tokens, systemd, reverse proxy |
+| [docs/subsystems/](docs/subsystems/) | Protocol and pairing, Mac server, iOS client, USB, relay |
+| [DESIGN.md](DESIGN.md) | Architecture and design notes (Chinese) |
+| [docs/code-standards.md](docs/code-standards.md) | Coding rules |
+| [docs/design-system.md](docs/design-system.md) | The iOS design system |
+| [CHANGELOG.md](CHANGELOG.md) | User-facing changes |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Third-party components |
 
 ## Contributing
 

@@ -4,6 +4,41 @@
 
 Koala 让你用 iPhone 通过 USB、局域网或自部署中继查看和控制一台 Mac。项目由 Mac 端服务、iOS App、共享 Swift 包和一个小型 Go WebSocket 中继组成。
 
+## Koala 适合你吗？
+
+如果你有一台 Mac 和一部 iPhone，想在手机上查看和控制这台 Mac，Koala 适合你：在桌边用数据线连接，在同一网络内直连，或者通过你自己运行的中继从其他网络连接。本仓库不提供预编译的 App：Mac 端和 iPhone App 都需要从源码构建，把 iPhone App 安装到真机还需要你自己的 Apple 签名身份。
+
+以下情况不适合使用 Koala：
+
+- 你想控制 Windows 或 Linux 电脑，或者你没有 Mac。服务端只能运行在 macOS 26 及以上。
+- 你想用 iPad 或 Android 手机。App 只为 iPhone 构建，要求 iOS 18 及以上。
+- 你想不运行任何服务器或 VPN 就从任何地方连到 Mac。Koala 没有公共中继。
+- 需要多人同时观看同一台 Mac。Mac 同一时间只服务一部手机，新连接会结束之前的会话。
+
+## 三步上手
+
+**1 · 启动 Mac 端。** 构建命令行服务，并以启用 USB 的方式启动：
+
+```bash
+swift build
+.build/debug/koala-mac serve --usb
+```
+
+按提示授予「屏幕录制」和「辅助功能」权限；从终端启动时，这两项权限要授予终端 App。详见[首次运行与 macOS 权限](#首次运行与-macos-权限)。如果想改用菜单栏 App，用 `scripts/build-koala-mac-app.sh` 构建。
+
+**2 · 安装 iPhone App。** 把 `Config.example.xcconfig` 复制为 `Config.xcconfig`，把 `DEVELOPMENT_TEAM` 和 `KOALA_BUNDLE_ID_PREFIX` 设为你自己的值。运行 `make generate`，打开 `Koala.xcodeproj`，在你的 iPhone 上运行 `KoalaiOS` scheme。
+
+**3 · 配对并连接。** 在 iPhone App 里扫描 `serve` 打印的二维码，然后用数据线把 iPhone 连到 Mac。想通过 Wi-Fi 连接时改为运行 `koala-mac serve --lan`；跨网络连接请部署[中继](relay/README.zh-CN.md)。
+
+## 连接方式一览
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-zh-dark.svg">
+  <img src="docs/images/architecture-zh.svg" width="960" alt="Koala 的连接路径：iPhone 可以通过 USB 数据线（明文 TCP 加 HMAC 认证）、局域网（TLS 1.2 PSK）或你自己部署的 koala-relay 连接 Mac；中继只转发 TLS 1.2 PSK 密文。">
+</picture>
+
+每条连接都先用配对密钥派生的密钥做 HMAC-SHA256 双向挑战应答认证。局域网监听和中继路径还会运行 TLS 1.2，预共享密钥同样由配对密钥派生。USB 路径使用明文 TCP 加 HMAC 认证，没有 TLS。详见[连接方式](#连接方式)和 [SECURITY.md](SECURITY.md)（英文）。
+
 ## 功能
 
 - **低延迟画面串流。** Mac 用 ScreenCaptureKit 采集一块显示器，用 VideoToolbox 硬件编码（默认 HEVC，可回退 H.264），最高 120 fps，并根据手机上报的网络统计调整帧率和码率。
@@ -40,7 +75,7 @@ Swift 包（`Package.swift`）声明的平台为 macOS 26 和 iOS 18。XcodeGen 
 | `mac/App` | Koala macOS 菜单栏 App |
 | `relay/` | Go WebSocket 中继 `koala-relay` |
 | `Tests/`、`ios/Tests/` | SwiftPM 与 iOS 单元测试 |
-| `docs/` | 子系统说明、代码规范、设计系统说明 |
+| `docs/` | 参考文档、子系统说明、代码规范、设计系统说明 |
 
 ## 从源码构建
 
@@ -53,7 +88,10 @@ make test-mac     # swift test
 make build-ios    # 先 xcodegen generate，再做无签名通用 iOS 构建
 make test-relay   # relay/ 下运行 go vet 和 go test -race
 make build-relay  # 交叉编译 koala-relay 到 relay/dist/
-make check        # 依次执行 build-mac、test-mac、build-ios、test-relay
+make test-scripts # 泄漏扫描脚本的测试
+make leak-scan    # 把 HEAD 导出为公开快照并做泄漏扫描
+make check        # 依次执行 build-mac、test-mac、build-ios、test-relay、test-scripts
+make check-all    # 先执行 check，再在模拟器上运行 iOS 测试
 ```
 
 不用 `make` 的等价命令：
@@ -67,7 +105,7 @@ xcodebuild build -project Koala.xcodeproj -scheme KoalaiOS \
 (cd relay && go vet ./... && go test -race ./...)
 ```
 
-`Koala.xcodeproj` 由 `project.yml` 生成，不纳入版本控制，不要手工修改。要在模拟器上运行 iOS 测试：
+`Koala.xcodeproj` 由 `project.yml` 生成，不纳入版本控制，不要手工修改。要在模拟器上运行 iOS 测试（不传 `IOS_SIMULATOR` 时，自动选最新 iOS 运行时上第一台可用的 iPhone 模拟器）：
 
 ```bash
 make test-ios IOS_SIMULATOR="iPhone 17"
@@ -135,11 +173,8 @@ koala-mac serve --lan --relay-config /path/to/relay.json
 | `--no-files` | 完全关闭文件传输。 |
 | `--no-audio` | 关闭 Mac 到手机的系统声音采集。 |
 | `--data-dir <目录>` | 密钥存储目录，默认 `~/Library/Application Support/Koala`。 |
-| `--pairing-out <路径>` | 额外把当前配对串写入文件。 |
-| `--input-log <路径>` | 记录收到的每个输入事件；打字内容只记录长度。 |
-| `--test-window`、`--test-window-min-width <pt>`、`--test-log <路径>` | 内置测试窗口和测试日志，用于诊断与自动化检查。 |
 
-其它子命令：`probe`（无界面测试客户端，选项见 `Sources/KoalaMacCLI/main.swift`）、`testpattern`（等价于 `serve --test-window`）、`diagnose`（虚拟显示器诊断），以及 `--version`。
+完整参数列表见 [docs/reference.md](docs/reference.md#koala-mac)（英文），包括诊断用参数、`probe` 测试客户端、`testpattern`、`diagnose` 和 `--version`。
 
 ### 菜单栏 App
 
@@ -157,7 +192,16 @@ Koala.app 启动的服务只监听 `127.0.0.1:47800`，并默认启用 USB。如
 
 ### 自部署中继
 
-Koala 不内置中继服务器。需要跨网连接时，用 `relay/` 部署你自己的 `koala-relay`：编译、令牌管理、systemd 和 Caddy / Nginx 示例见 [`relay/README.md`](relay/README.md)。在 Mac 上通过 `~/.config/koala/relay.json`（菜单栏 App）或 `--relay-config`（命令行服务）配置中继地址和可选的 Bearer 令牌。中继只转发 Mac 与手机之间端到端 TLS-PSK 加密后的字节流。配置了中继且局域网也可达时，App 同时尝试两条路径，谁先完成认证就用谁；USB 仍然优先。
+Koala 不内置中继服务器。需要跨网连接时，用 `relay/` 部署你自己的 `koala-relay`。中继指南 [relay/README.zh-CN.md](relay/README.zh-CN.md)（英文版为 [relay/README.md](relay/README.md)）介绍了编译或下载二进制、令牌、systemd、Caddy 和 Nginx，以及中继的参数和关闭码。在 Mac 上通过 `~/.config/koala/relay.json`（菜单栏 App）或 `--relay-config`（命令行服务）配置中继地址和可选的 Bearer 令牌。中继只转发 Mac 与手机之间端到端 TLS-PSK 加密后的字节流。配置了中继且局域网也可达时，App 同时尝试两条路径，谁先完成认证就用谁；USB 仍然优先。
+
+## 隐私
+
+- 屏幕画面、声音、输入、剪贴板和文件只在你的 Mac 和 iPhone 之间传输。经局域网和中继传输时，数据用 TLS 1.2 加密，密钥由配对密钥派生。经 USB 传输时，数据以明文 TCP 通过数据线传输，有 HMAC 认证，但不加密。
+- 你配置的中继只转发端到端加密后的字节，无法读取会话内容；中继也不记录令牌、完整房间号或转发的数据。
+- Koala 没有遥测。代码里没有分析、追踪或崩溃上报功能，也没有第三方 Swift 包；中继唯一的依赖是 `gorilla/websocket`。两个 App 只连接彼此（通过 USB、局域网和 Bonjour 发现）以及你配置的中继。iPhone App 的隐私清单（`ios/App/PrivacyInfo.xcprivacy`）声明不追踪、不收集任何数据。
+- 连接诊断信息只留在手机上。「复制诊断信息」会把脱敏后的报告放到剪贴板，不会发送到任何地方。
+
+每个文件和设置存放在哪里，见 [docs/reference.md](docs/reference.md#files-and-stored-state)（英文）。
 
 ## 安全
 
@@ -165,12 +209,16 @@ Koala 不内置中继服务器。需要跨网连接时，用 `relay/` 部署你�
 
 ## 文档
 
-- [DESIGN.md](DESIGN.md)：架构与设计说明
-- [docs/subsystems/](docs/subsystems/)：协议与配对、Mac 服务端、iOS 客户端、USB、中继
-- [docs/code-standards.md](docs/code-standards.md)：代码规范
-- [docs/design-system.md](docs/design-system.md)：iOS 设计系统
-- [CHANGELOG.md](CHANGELOG.md)：面向使用者的变更记录
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)：第三方组件
+| 文档 | 内容 |
+| --- | --- |
+| [docs/reference.md](docs/reference.md) | `koala-mac` 和 `koala-relay` 的全部参数、全部协议消息，以及 Koala 存储的每个文件和设置（英文） |
+| [relay/README.zh-CN.md](relay/README.zh-CN.md) | 部署 `koala-relay`：二进制、令牌、systemd、反向代理 |
+| [docs/subsystems/](docs/subsystems/) | 协议与配对、Mac 服务端、iOS 客户端、USB、中继 |
+| [DESIGN.md](DESIGN.md) | 架构与设计说明 |
+| [docs/code-standards.md](docs/code-standards.md) | 代码规范 |
+| [docs/design-system.md](docs/design-system.md) | iOS 设计系统 |
+| [CHANGELOG.md](CHANGELOG.md) | 面向使用者的变更记录 |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 第三方组件 |
 
 ## 贡献
 

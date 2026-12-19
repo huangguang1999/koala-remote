@@ -70,7 +70,7 @@ Keychain, not in the `UserDefaults` record of the saved Mac.
 | `conn.go` | Peer connection, message limits, ping/pong keepalive, close codes (`4404`, `4413`, `4429`, `1008`). |
 | `auth.go` | Token file loading, constant-time bearer token verification. |
 | `logger.go` | Structured logs, room prefix (first 8 hex characters only), periodic stats. |
-| `build.sh`, `systemd/koala-relay.service`, `README.md` | Cross-compilation, hardened systemd unit, deployment guide. |
+| `build.sh`, `relay/systemd/koala-relay.service`, `README.md` | Cross-compilation, hardened systemd unit, deployment guide. |
 | `main_test.go`, `server_test.go` | Go tests. |
 
 ## Relay protocol
@@ -121,11 +121,15 @@ allow the relay to wait for the Mac's standby connection.
 ## Deployment
 
 Follow [`relay/README.md`](../../relay/README.md) for building the static
-binaries with `relay/build.sh` (also `make build-relay`), creating a token
-file, running the provided `systemd/koala-relay.service`, placing Caddy or
-Nginx in front for TLS, and the full flag, status code, and logging
-reference. With `make test-relay` you can run `go vet` and `go test -race`
-on the relay; the Go version is in `relay/go.mod`.
+binaries with `relay/build.sh` (also `make build-relay`, which also writes
+`SHA256SUMS`) or downloading a `relay-v<version>` release and checking it
+against `SHA256SUMS`, creating a token file, running the provided
+`relay/systemd/koala-relay.service`, placing Caddy or Nginx in front for
+TLS, and the full flag, status code, and logging reference. Releases are
+built by `.github/workflows/release-relay.yml` from tags on `main`.
+`make test-relay` runs `gofmt -l`, `go vet` for Linux and macOS and
+`go test -race` on the relay; `relay/offline_test.go` keeps the tests on
+loopback. The Go version is in `relay/go.mod`.
 
 Logs never include tokens or the full room identifier; only the first 8
 characters of the room may appear. Never put real relay URLs, tokens, or

@@ -1,0 +1,19 @@
+# Ratchet baseline for TestDesignSystemBypassesOnlyGoDown (design_system_test.go).
+#
+# Format: <file> <rule> <count>
+# Rules: font-system (.font(.system(…)) or .font(Font.system(…))),
+# color-rgb (Color(red: …) or UIColor(red: …)), corner-radius-number
+# (cornerRadius: or cornerRadius = followed by a number).
+#
+# Each line is how many times a file under ios/Interaction (other than
+# DesignSystem.swift) bypasses the design system with that rule. A count may
+# only go down: when a change removes an occurrence, lower the count in the
+# same change (delete the line at zero). A new occurrence fails the test;
+# use the DesignSystem value instead. Line numbers are not recorded, so moving
+# code does not touch this file.
+ios/Interaction/ConnectionHomeView.swift corner-radius-number 2
+ios/Interaction/ConnectionHomeView.swift font-system 4
+ios/Interaction/ControlSheetsAndPanels.swift corner-radius-number 2
+ios/Interaction/ControlSheetsAndPanels.swift font-system 3
+ios/Interaction/FloatingKeyboardBridgeView.swift font-system 2
+ios/Interaction/RemoteStreamContainerView.swift font-system 7

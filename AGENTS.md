@@ -46,9 +46,13 @@ Run commands from the repository root. The `Makefile` wraps the common ones:
 | `make build-mac` | Build the Swift package for Mac. |
 | `make test-mac` | Run SwiftPM tests. |
 | `make build-ios` | Generate the project and build the iOS app unsigned. |
-| `make test-ios` | Generate the project and run iOS tests on a simulator. |
-| `make test-relay` | Run `go vet` and `go test -race` for the relay. |
-| `make check` | Build Mac, test Mac, build iOS, test relay. |
+| `make test-ios` | Generate the project and run iOS tests on a simulator (`IOS_SIMULATOR=<name>`, or the first available iPhone simulator). |
+| `make test-relay` | Run `gofmt -l`, `go vet` for Linux and macOS, and `go test -race` for the relay. |
+| `make test-scripts` | Run the tests of the leak scanner. |
+| `make guards` | Run the source guard tests in `scripts/guards/`: document paths, test names and links, the protocol and CLI references, test addresses, String Catalogs, and the design-system and `DispatchQueue.main.sync` ratchets. |
+| `make leak-scan` | Export `HEAD` as the public snapshot and scan it for leaks. |
+| `make check` | Build Mac, test Mac, build iOS, test relay, test scripts, run the source guards. |
+| `make check-all` | `make check`, then the iOS simulator tests. |
 
 Equivalent commands without `make`:
 
@@ -104,9 +108,35 @@ resolved from `KOALA_IOS_BUNDLE_ID`, `KOALA_IOS_TESTS_BUNDLE_ID` and
 `KOALA_MAC_BUNDLE_ID` in `Config.defaults.xcconfig`; a local, untracked
 `Config.xcconfig` may override them with complete identifiers.
 
+## Read before changing code
+
+- [LESSONS.md](LESSONS.md): read before any change. It lists what earlier
+  changes got wrong and the rule that would have caught it.
+- [docs/code-standards.md](docs/code-standards.md): read before writing or
+  reviewing a change. It holds the rules, the acceptance criteria and the
+  review steps.
+- [docs/subsystems/README.md](docs/subsystems/README.md) and the page for the
+  subsystem you change: read before changing protocol, Mac server, iOS client,
+  USB or relay code, then check the files and symbols it links. The same page
+  says how to describe and review a change.
+- [docs/design-system.md](docs/design-system.md): read before changing an iOS
+  view, color, font, radius, shadow or brand string.
+- [SECURITY.md](SECURITY.md): read before changing pairing, key derivation,
+  authentication, TLS-PSK, the relay, or what logs and diagnostics contain.
+- [docs/reference.md](docs/reference.md): read before adding or changing a
+  command-line flag, a protocol message, or a file or setting Koala stores.
+  It is the reference for CLI flags, protocol messages and stored files.
+- [For maintainers: look for harm first](CONTRIBUTING.md#for-maintainers-look-for-harm-first):
+  read before building, running or reviewing a pull request from someone
+  else.
+
 ## Before you finish
 
 - Run the checks that cover your change (`make check`, or the individual
-  targets).
+  targets), and report any check you did not run.
 - Follow `docs/code-standards.md` and `CONTRIBUTING.md`.
+- Update the owning page under `docs/subsystems/` in the same change when a
+  documented responsibility, file, symbol or failure behavior changes.
+- Add an entry under `[Unreleased]` in `CHANGELOG.md` for any change users
+  can see.
 - Commit messages follow the format in `docs/code-standards.md`.

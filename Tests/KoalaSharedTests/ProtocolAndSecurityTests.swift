@@ -337,7 +337,7 @@ final class ProtocolAndSecurityTests: XCTestCase {
         // 新目录为空时生成新密钥并写入 Koala 目录。
         let newDir = parent.appendingPathComponent("Koala", isDirectory: true)
         let store = PairingKeyStore(directoryURL: newDir)
-        let key = try store.loadOrCreateSecretKey()
+        _ = try store.loadOrCreateSecretKey()
         XCTAssertTrue(FileManager.default.fileExists(atPath: newDir.appendingPathComponent("pairing.key").path))
         let dirAttributes = try FileManager.default.attributesOfItem(atPath: newDir.path)
         let dirPermissions = (dirAttributes[.posixPermissions] as? NSNumber)?.intValue ?? 0

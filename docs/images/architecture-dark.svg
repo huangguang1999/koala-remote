@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t">
+<title id="t">Koala connection paths: the iPhone reaches the Mac over a USB cable with plain TCP and HMAC authentication, over the local network with TLS 1.2 PSK, or through your own koala-relay, which forwards only TLS 1.2 PSK ciphertext.</title>
+<rect x="0.5" y="0.5" width="959" height="439" rx="12" fill="#0d1117" stroke="#30363d"/>
+<g font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Helvetica Neue&quot;, Arial, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, sans-serif" text-anchor="middle">
+<rect x="24" y="40" width="168" height="360" rx="18" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="108" y="206" font-size="20" font-weight="600" fill="#e6edf3">iPhone</text>
+<text x="108" y="230" font-size="14" fill="#9198a1">Koala app</text>
+<rect x="768" y="40" width="168" height="360" rx="18" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="852" y="196" font-size="20" font-weight="600" fill="#e6edf3">Mac</text>
+<text x="852" y="220" font-size="14" fill="#9198a1">koala-mac</text>
+<text x="852" y="240" font-size="14" fill="#9198a1">or Koala.app</text>
+<g stroke-width="2.5" stroke-linecap="round" fill="none">
+<line x1="192" y1="110" x2="768" y2="110" stroke="#9198a1" stroke-dasharray="7 6"/>
+<line x1="192" y1="210" x2="768" y2="210" stroke="#3fb950"/>
+<line x1="192" y1="320" x2="400" y2="320" stroke="#3fb950"/>
+<line x1="560" y1="320" x2="768" y2="320" stroke="#3fb950"/>
+</g>
+<g stroke-width="2">
+<circle cx="192" cy="110" r="4.5" fill="#0d1117" stroke="#9198a1"/>
+<circle cx="768" cy="110" r="4.5" fill="#0d1117" stroke="#9198a1"/>
+<circle cx="192" cy="210" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+<circle cx="768" cy="210" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+<circle cx="192" cy="320" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+<circle cx="768" cy="320" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+</g>
+<text x="480" y="94" font-size="15" font-weight="600" fill="#e6edf3">USB cable (usbmuxd)</text>
+<text x="480" y="134" font-size="13" fill="#9198a1">Plain TCP + HMAC authentication, no TLS</text>
+<text x="480" y="194" font-size="15" font-weight="600" fill="#e6edf3">Local network (koala-mac serve --lan)</text>
+<text x="480" y="234" font-size="13" fill="#9198a1">TLS 1.2 PSK + HMAC authentication</text>
+<text x="480" y="278" font-size="15" font-weight="600" fill="#e6edf3">Self-hosted relay (wss://)</text>
+<rect x="400" y="292" width="160" height="56" rx="10" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="480" y="316" font-size="15" font-weight="600" fill="#e6edf3">koala-relay</text>
+<text x="480" y="336" font-size="12" fill="#9198a1">your own server</text>
+<text x="480" y="374" font-size="13" fill="#9198a1">TLS 1.2 PSK + HMAC end to end; the relay forwards ciphertext only</text>
+</g>
+</svg>

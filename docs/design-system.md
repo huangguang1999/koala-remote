@@ -98,8 +98,9 @@ Other components:
 
 - `koalaToggleTint()` — a view modifier that applies `toggleTint` to a native `Toggle` while keeping the system switch semantics.
 - `KoalaSectionHeader(title, badge:)` — section title with an optional neutral status tag beside it.
-- `KoalaStatusTag(text, tone:, showDot:)` — small rounded label with one of five tones: `neutral`, `success`, `warning`, `danger`, `accent`. The background is `subtleFill` for neutral and a translucent tint of the tone color for the others (12% success, 14% warning, 11% danger, 12% accent). `showDot` adds a 6 pt dot in the tone's foreground color.
-- `KoalaStatusDot(color:, size:)` — a filled circle, 7 pt by default.
+- `KoalaStatusTag(text, tone:, showDot:, symbol:)` — small rounded label with one of five tones: `neutral`, `success`, `warning`, `danger`, `accent`. The background is `subtleFill` for neutral and a translucent tint of the tone color for the others (12% success, 14% warning, 11% danger, 12% accent). `showDot` adds a 6 pt dot in the tone's foreground color. `symbol` (default `nil`) draws a status glyph in place of the dot, whether or not `showDot` is set, and makes the tag one accessibility element that reads the status word before the tag text (in Chinese, 错误、连接失败).
+- `KoalaStatusDot(color:, size:, symbol:)` — a filled circle, 7 pt by default. With a `symbol` (default `nil`) it draws the glyph in the dot's color instead of the circle and becomes an accessibility element labelled with the status word.
+- `KoalaStatusSymbol` — the shape cue for a status: `success` draws a checkmark, `warning` an exclamation mark, `danger` an ×. VoiceOver reads the String Catalog entry 成功, 警告 or 错误. Leaving `symbol` at `nil` keeps the original rendering and accessibility of both components, so existing call sites are unchanged.
 - `KoalaTagTone` — the tone enum behind `KoalaStatusTag`, mapping each tone to its foreground and background colors.
 - `KoalaEmptyStateView(text)` — centered caption text in `tertiaryText` on a 60% card background with a dashed border. Use it when a list or page has nothing to show.
 - `KoalaDivider` — a 1 pt horizontal line in the border color.
@@ -110,14 +111,22 @@ Other components:
 These rules apply to any new screen or component that uses this system.
 
 1. **Text contrast.** Body text and functional labels must reach a WCAG 2.x contrast ratio of at least 4.5:1 against their actual background, in both light and dark mode. The background is the color actually drawn behind the text, including translucent overlays.
-2. **Status must not rely on color alone.** A success, warning, or danger state must always carry a text label or a shape difference (for example a symbol or distinct glyph), not only a colored dot or tint.
+2. **Status must not rely on color alone.** The components support it and the call site is responsible for it: `KoalaStatusTag` and `KoalaStatusDot` accept `symbol:` to draw a checkmark, exclamation mark or × instead of a plain dot, and every call site must pair a success, warning or danger color with visible text or such a symbol. A colored dot or tint on its own is not enough.
 3. **Text must wrap under Dynamic Type.** Labels and explanatory text must use complete wrapping instead of truncation, and must remain readable at larger text sizes. Avoid single-line limits on sentences and descriptions.
 4. **Optical size.** Because the current Typography tokens use fixed point sizes, they do not scale with the user's Dynamic Type setting yet. Until that changes, keep sentences short and leave room for text to grow or wrap.
 5. **Segmented controls.** Give each option a distinct title and do not depend on width alone to convey which option is active; the selected trait is already exposed to assistive technology.
 
 ## Contrast audit of current colors
 
-The ratios below were computed with the WCAG 2.x relative-luminance formula from the exact values in `DesignSystem.swift`. Translucent backgrounds (tags, neutral fill, empty state, segmented track, floating surface) are composited over `cardBackground` or `pageBackground` as noted. This section records the current state; it does not change any Swift code.
+The ratios below use the WCAG 2.x relative-luminance formula on the colors the app resolves in light and dark mode. Translucent backgrounds (tags, neutral fill, empty state, segmented track, floating surface) are composited over `cardBackground` or `pageBackground` as noted. This section records the current state; it does not change any Swift code.
+
+`ios/Tests/DesignSystemAccessibilityTests.swift` recomputes every combination in these tables and in the dot check under "Failures to address later". It resolves each color through `UIColor(...).resolvedColor(with: UITraitCollection(userInterfaceStyle:))`, so a change to a palette value, a tag tint or a dynamic color is measured as the app draws it. The test is a ratchet:
+
+- A combination below its requirement (4.5:1 for text, 3:1 for status dots) that is not in the test's `knownFailures` list fails the test. The message names the combination, the mode, the actual ratio and the required ratio.
+- A combination in `knownFailures` that now meets its requirement also fails, so the tables below and the list are updated in the same change. The list can only shrink.
+- The test prints the full table of ratios to the test log (and attaches it as `contrast-report.md`); copy the numbers from there when the palette changes.
+
+The empty-state and segmented-control rows mirror the private colors of `KoalaEmptyStateView` and `KoalaSegmentedControl`. If you change those components, update the corresponding lines in the test.
 
 ### Text colors on page and card backgrounds
 
@@ -150,7 +159,8 @@ The ratios below were computed with the WCAG 2.x relative-luminance formula from
 | Combination | Light | Dark | Status |
 |---|---|---|---|
 | Empty state: `tertiaryText` on 60% card over page | 4.89 | 5.69 | Passes both modes |
-| Segmented control, unselected `tertiaryText` on track | 4.14 | 6.04 | **Fails in light mode** |
+| Segmented control, unselected `tertiaryText` on track over card | 4.54 | 6.04 | Passes both modes |
+| Segmented control, unselected `tertiaryText` on track over page | 4.14 | 6.04 | **Fails in light mode** |
 | Segmented control, selected `primaryText` on pill | 16.97 | 10.75 | Passes both modes |
 | Floating surface over page: `primaryText` | 16.69 | 13.02 | Passes both modes |
 | Floating surface over page: `secondaryText` | 8.50 | 7.80 | Passes both modes |
@@ -160,11 +170,19 @@ The floating-surface ratios assume the page background is the only content behin
 
 ### Failures to address later
 
-The following combinations do not meet the 4.5:1 requirement for text and are listed here for follow-up work:
+The following combinations do not meet their requirement and are listed here for follow-up work. They are the `knownFailures` entries of `DesignSystemAccessibilityTests`; changing the colors changes how the app looks every day, so it is a separate decision.
 
 - `success` and `warning` as text (`KoalaStatusTag` success and warning tones) in light mode: about 1.8:1 to 2.2:1.
 - `danger` tag text in light mode over card and over page (4.41 and 4.03) and in dark mode over card (4.09).
-- Unselected segment text in `KoalaSegmentedControl` in light mode (4.14).
+- Unselected segment text in `KoalaSegmentedControl` in light mode when the control sits directly on the page background (4.14). Inside a card, where all current call sites place it, it reaches 4.54.
 - `success` and `warning` dots in light mode are below 3:1 against page and card backgrounds.
 
-Separately, the current `KoalaStatusDot` and `KoalaStatusTag` distinguish states by color only; they do not add a symbol for failure or success. New uses should pair them with text or another non-color cue as described in the accessibility requirements.
+Separately, `KoalaStatusDot` and `KoalaStatusTag` distinguish states by color unless a `symbol` is passed. Every current call site places text next to the dot or inside the tag; new uses must do the same or pass a `symbol`, as described in the accessibility requirements.
+
+## UI preview snapshots
+
+`ios/Tests/UIPreviewSnapshotTests.swift` renders the status tags, status dots, buttons, cards with empty states, and segmented controls with `ImageRenderer`, in light and dark mode and in zh-Hans and en (20 PNGs). It only produces images and does not compare them with a reference. The images are attached to the test result; to also write them to a folder, run the test with `TEST_RUNNER_KOALA_PREVIEW_DIR=<folder>` set for `xcodebuild`.
+
+Only pure SwiftUI views are rendered. `ImageRenderer` draws a placeholder for views backed by UIKit (navigation containers, text fields, switches, `UIViewRepresentable`), and materials such as `.ultraThinMaterial` can look different on a device, so the full screens are not part of the previews. Some simulator runtimes cannot load the system Chinese font and draw Chinese as boxes; the test then attaches `preview-warning.txt`.
+
+`.github/workflows/ui-preview.yml` runs this test for pull requests that change `ios/Interaction/**` or carry the `ui-preview` label, exports the attachments with `xcrun xcresulttool export attachments`, and uploads them as an artifact. In a private repository it runs only when started by hand.

@@ -1,0 +1,13 @@
+# Chinese text in a localized position (Text("…"), Button("…", Label("…",
+# String(localized: "…"), LocalizedStringKey("…") or a LocalizedStringResource
+# return value) that is not a key of the target's String Catalog. Used by
+# TestChineseUITextIsInStringCatalog (strings_catalog_test.go).
+#
+# Format: <swift file> | <literal as written in the source, without quotes> | <reason>
+# Prefer adding the key with an English translation. A line here is for text
+# that stays untranslated for now; mark it "i18n batch 2" when it belongs to
+# the next translation round.
+#
+# There are no such literals at the moment. Text that is built as a String
+# and shown with Text(someString) is not looked up in the catalog and is not
+# checked by this guard (see README.md).

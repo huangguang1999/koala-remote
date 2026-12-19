@@ -36,7 +36,7 @@ final class USBKeySelectorTests: XCTestCase {
         var transcript = Data("Koala-KeyHint-v1:".utf8)
         transcript.append(nonce1)
         var authKeyMAC = Data()
-        for byte in try HMAC<SHA256>.authenticationCode(for: transcript, using: authKey) {
+        for byte in HMAC<SHA256>.authenticationCode(for: transcript, using: authKey) {
             authKeyMAC.append(byte)
         }
         let authKeyHMAC = authKeyMAC.prefix(8)

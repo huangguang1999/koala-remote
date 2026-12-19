@@ -1,0 +1,9 @@
+# Messages whose minimum protocol version in docs/reference.md is not backed
+# by a *MinimumProtocolVersion constant. Used by
+# TestMinimumProtocolVersionsAreInReference (protocol_reference_test.go).
+#
+# Format: <message case> | <minimum version as written in the table> | <reason>
+# Add a line only when the gate really has no named constant; otherwise name
+# the message in the "Gates" cell of its constant's row.
+
+relayConfiguration | 2 | the Mac checks hello.protocolVersion >= 2 inline in handleIncomingMessage instead of through a named constant; docs/reference.md says so under "Versions"

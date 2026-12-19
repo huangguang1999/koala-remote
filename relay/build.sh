@@ -21,8 +21,18 @@ if [[ -z "${VERSION:-}" ]]; then
   fi
 fi
 
+# Resolve OUT_DIR before changing directory, so a relative path such as
+# OUT_DIR=dist means the caller's directory and not relay/.
 mkdir -p "${OUT_DIR}"
+OUT_DIR="$(cd "${OUT_DIR}" && pwd)"
 
+if ! command -v shasum >/dev/null 2>&1; then
+  echo "error: shasum not found in PATH; it is needed to write SHA256SUMS." >&2
+  exit 1
+fi
+
+# One koala-relay-<os>-<arch> binary per entry. The release workflow counts
+# these entries to check that every binary was published.
 TARGETS=(
   "linux/amd64"
   "linux/arm64"
@@ -33,10 +43,12 @@ cd "${SCRIPT_DIR}"
 
 echo "Version: ${VERSION}"
 
+BINARIES=()
 for TARGET in "${TARGETS[@]}"; do
   GOOS="${TARGET%/*}"
   GOARCH="${TARGET#*/}"
-  OUTPUT_PATH="${OUT_DIR}/koala-relay-${GOOS}-${GOARCH}"
+  BINARY="koala-relay-${GOOS}-${GOARCH}"
+  OUTPUT_PATH="${OUT_DIR}/${BINARY}"
 
   echo "Building ${OUTPUT_PATH} (${GOOS}/${GOARCH})..."
   CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" "${GO_BIN}" build \
@@ -44,7 +56,13 @@ for TARGET in "${TARGETS[@]}"; do
     -ldflags "-s -w -X main.version=${VERSION}" \
     -o "${OUTPUT_PATH}" \
     .
+  BINARIES+=("${BINARY}")
 done
 
+# Checksums for the binaries built in this run only (not stale files left in
+# OUT_DIR), with bare file names so a download directory can be checked with
+# `shasum -a 256 -c SHA256SUMS`.
+(cd "${OUT_DIR}" && shasum -a 256 "${BINARIES[@]}" > SHA256SUMS)
+
 echo "Build complete. Artifacts in ${OUT_DIR}:"
-ls -lh "${OUT_DIR}"/koala-relay-*
+(cd "${OUT_DIR}" && ls -lh "${BINARIES[@]}" SHA256SUMS)

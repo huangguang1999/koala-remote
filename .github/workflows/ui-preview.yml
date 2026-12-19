@@ -1,0 +1,167 @@
+# UI preview: renders ios/Tests/UIPreviewSnapshotTests on an iOS simulator and uploads the PNGs as an
+# artifact, so a pull request that changes the iOS interface can be reviewed from pictures.
+#
+# - Runs for pull requests that change ios/Interaction/**, for pull requests labelled `ui-preview`,
+#   and on manual dispatch.
+# - Uses `pull_request`, not `pull_request_target`: the job needs no secrets and only reads the code,
+#   so pull requests from forks run with a read-only token and cannot reach anything sensitive.
+# - In a private repository it runs only on manual dispatch, the same rule as the macOS job in ci.yml,
+#   because macOS runner minutes are billed there. Public repositories run it automatically.
+# - The test only produces images; it does not compare them with a reference.
+
+name: UI preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with XCODE_APP in .github/workflows/ci.yml.
+  XCODE_APP: /Applications/Xcode_27.2.app
+
+jobs:
+  decide:
+    name: Decide whether to render
+    # Private repositories run only on manual dispatch (billing); adding an unrelated label does not rerun.
+    if: >-
+      (!github.event.repository.private || github.event_name == 'workflow_dispatch') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ui-preview')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      render: ${{ steps.check.outputs.render }}
+    steps:
+      # Full history is needed to diff the pull request against its base branch.
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Render on manual dispatch, with the ui-preview label, or when ios/Interaction changed.
+      - name: Check trigger
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ui-preview') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          render=false
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$HAS_LABEL" = "true" ]; then
+            render=true
+          else
+            # Assigned first so that a failed diff fails the step instead of silently skipping the previews.
+            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- 'ios/Interaction/')
+            if [ -n "$changed" ]; then
+              render=true
+            fi
+          fi
+          echo "render=$render" | tee -a "$GITHUB_OUTPUT"
+
+  render:
+    name: Render previews (iOS simulator)
+    needs: decide
+    # Skipped when decide was skipped (private repository) or found nothing to render.
+    if: needs.decide.outputs.render == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    # A newer render of the same pull request replaces an older one. Set on this job, not the workflow,
+    # so that a run started by an unrelated label (decide skipped) cannot cancel a render in progress.
+    concurrency:
+      group: ui-preview-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      # The token is not kept in the checkout because the job runs pull request code.
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Same Xcode as ci.yml; fail early with the installed versions if the path is missing.
+      - name: Select Xcode
+        run: |
+          echo "XCODE_APP=${XCODE_APP}"
+          if [ ! -d "${XCODE_APP}" ]; then
+            echo "::error::Xcode not found at ${XCODE_APP}. Check /Applications on the runner and update XCODE_APP."
+            ls -1 /Applications | grep -i xcode || true
+            exit 1
+          fi
+          sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
+          xcodebuild -version
+
+      # Koala.xcodeproj is generated from project.yml and is not checked in.
+      - name: Generate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodegen generate
+
+      # Pick the first available iPhone simulator so the workflow does not depend on a device name or ID.
+      - name: Pick simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              if ".SimRuntime.iOS-" not in runtime:
+                  continue
+              for device in devices[runtime]:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No available iPhone simulator")
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$udid"
+
+      # Run only the preview test class; the full suite belongs to ci.yml.
+      - name: Render previews
+        env:
+          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcodebuild test \
+            -project Koala.xcodeproj \
+            -scheme KoalaiOS \
+            -destination "id=${SIMULATOR_UDID}" \
+            -derivedDataPath build/ios-derived \
+            -resultBundlePath build/ui-preview.xcresult \
+            -only-testing:KoalaiOSTests/UIPreviewSnapshotTests \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The PNGs are XCTAttachments inside the result bundle; export them and restore their readable names.
+      - name: Export attachments
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool export attachments \
+            --path build/ui-preview.xcresult \
+            --output-path build/ui-preview
+          python3 - build/ui-preview <<'PY'
+          import json, os, re, sys
+          root = sys.argv[1]
+          with open(os.path.join(root, "manifest.json")) as handle:
+              manifest = json.load(handle)
+          for test in manifest:
+              for item in test.get("attachments", []):
+                  # "status-tags-en-light_0_<UUID>.png" -> "status-tags-en-light.png"
+                  name = re.sub(r"_\d+_[0-9A-Fa-f-]{36}(?=\.[^.]+$)", "", item["suggestedHumanReadableName"])
+                  os.replace(os.path.join(root, item["exportedFileName"]), os.path.join(root, name))
+          PY
+          ls -1 build/ui-preview
+
+      # Reviewers download the images from the run page; no write permission is needed.
+      - name: Upload previews
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-preview-${{ github.event.pull_request.number || github.run_number }}
+          path: build/ui-preview
+          if-no-files-found: error
+          retention-days: 14

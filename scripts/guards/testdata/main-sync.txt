@@ -1,0 +1,15 @@
+# Ratchet baseline for TestMainQueueSyncCallsOnlyGoDown (main_sync_test.go).
+#
+# Format: <file> main-sync <count>
+#
+# Each line is how many times a Swift file under Sources/, ios/ or mac/ calls
+# DispatchQueue.main.sync. A count may only go down: when a change removes a
+# call, lower the count in the same change (delete the line at zero). A new
+# call fails the test. Line numbers are not recorded, so moving code does not
+# touch this file.
+Sources/KoalaMacKit/MacStatusAndUnlockManager.swift main-sync 1
+Sources/KoalaMacKit/MacStreamServer+DisplaySource.swift main-sync 1
+Sources/KoalaMacKit/TestPatternWindowController.swift main-sync 4
+Sources/KoalaMacKit/VirtualDisplayManager.swift main-sync 12
+Sources/KoalaMacKit/WindowAndApplicationManager+AXWindowQuery.swift main-sync 1
+Sources/KoalaMacKit/WindowAndApplicationManager.swift main-sync 2

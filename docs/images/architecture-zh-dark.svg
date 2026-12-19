@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t">
+<title id="t">Koala 的连接路径：iPhone 可以通过 USB 数据线（明文 TCP 加 HMAC 认证）、局域网（TLS 1.2 PSK）或你自己部署的 koala-relay 连接 Mac；中继只转发 TLS 1.2 PSK 密文。</title>
+<rect x="0.5" y="0.5" width="959" height="439" rx="12" fill="#0d1117" stroke="#30363d"/>
+<g font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Helvetica Neue&quot;, Arial, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, sans-serif" text-anchor="middle">
+<rect x="24" y="40" width="168" height="360" rx="18" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="108" y="206" font-size="20" font-weight="600" fill="#e6edf3">iPhone</text>
+<text x="108" y="230" font-size="14" fill="#9198a1">Koala App</text>
+<rect x="768" y="40" width="168" height="360" rx="18" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="852" y="196" font-size="20" font-weight="600" fill="#e6edf3">Mac</text>
+<text x="852" y="220" font-size="14" fill="#9198a1">koala-mac</text>
+<text x="852" y="240" font-size="14" fill="#9198a1">或 Koala.app</text>
+<g stroke-width="2.5" stroke-linecap="round" fill="none">
+<line x1="192" y1="110" x2="768" y2="110" stroke="#9198a1" stroke-dasharray="7 6"/>
+<line x1="192" y1="210" x2="768" y2="210" stroke="#3fb950"/>
+<line x1="192" y1="320" x2="400" y2="320" stroke="#3fb950"/>
+<line x1="560" y1="320" x2="768" y2="320" stroke="#3fb950"/>
+</g>
+<g stroke-width="2">
+<circle cx="192" cy="110" r="4.5" fill="#0d1117" stroke="#9198a1"/>
+<circle cx="768" cy="110" r="4.5" fill="#0d1117" stroke="#9198a1"/>
+<circle cx="192" cy="210" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+<circle cx="768" cy="210" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+<circle cx="192" cy="320" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+<circle cx="768" cy="320" r="4.5" fill="#0d1117" stroke="#3fb950"/>
+</g>
+<text x="480" y="94" font-size="15" font-weight="600" fill="#e6edf3">USB 数据线（usbmuxd）</text>
+<text x="480" y="134" font-size="13" fill="#9198a1">明文 TCP + HMAC 认证，无 TLS</text>
+<text x="480" y="194" font-size="15" font-weight="600" fill="#e6edf3">局域网（koala-mac serve --lan）</text>
+<text x="480" y="234" font-size="13" fill="#9198a1">TLS 1.2 PSK + HMAC 认证</text>
+<text x="480" y="278" font-size="15" font-weight="600" fill="#e6edf3">自部署中继（wss://）</text>
+<rect x="400" y="292" width="160" height="56" rx="10" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="480" y="316" font-size="15" font-weight="600" fill="#e6edf3">koala-relay</text>
+<text x="480" y="336" font-size="12" fill="#9198a1">你自己的服务器</text>
+<text x="480" y="374" font-size="13" fill="#9198a1">端到端 TLS 1.2 PSK + HMAC 认证，中继只转发密文</text>
+</g>
+</svg>

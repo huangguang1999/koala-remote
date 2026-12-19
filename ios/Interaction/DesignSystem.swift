@@ -393,19 +393,61 @@ public enum KoalaTagTone {
     }
 }
 
+/// Shape cue for a status, so success, warning and failure are not told apart by color alone.
+///
+/// Passing a symbol to `KoalaStatusDot` or `KoalaStatusTag` draws the glyph in place of the round dot
+/// and gives VoiceOver a status word. The parameter defaults to `nil`; without it both components
+/// render and expose accessibility exactly as they did before the parameter existed.
+public enum KoalaStatusSymbol: Equatable, Sendable {
+    case success
+    case warning
+    case danger
+
+    /// SF Symbol drawn instead of the filled circle.
+    public var systemImageName: String {
+        switch self {
+        case .success: return "checkmark"
+        case .warning: return "exclamationmark"
+        case .danger: return "xmark"
+        }
+    }
+
+    /// Status word read by VoiceOver for the glyph. The text beside the glyph still names the specific state.
+    public var accessibilityLabel: LocalizedStringResource {
+        switch self {
+        case .success: return "成功"
+        case .warning: return "警告"
+        case .danger: return "错误"
+        }
+    }
+}
+
 public struct KoalaStatusDot: View {
     public let color: Color
     public var size: CGFloat
+    /// `nil` (the default) draws the plain filled circle with no accessibility element, as before.
+    public var symbol: KoalaStatusSymbol?
 
-    public init(color: Color, size: CGFloat = 7) {
+    public init(color: Color, size: CGFloat = 7, symbol: KoalaStatusSymbol? = nil) {
         self.color = color
         self.size = size
+        self.symbol = symbol
     }
 
     public var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: size, height: size)
+        if let symbol {
+            Image(systemName: symbol.systemImageName)
+                .font(.system(size: size * 1.25, weight: .heavy))
+                .foregroundStyle(color)
+                .frame(width: size, height: size)
+                .accessibilityLabel(Text(symbol.accessibilityLabel))
+                // The checkmark glyph otherwise gets the selected trait, which a status is not.
+                .accessibilityRemoveTraits(.isSelected)
+        } else {
+            Circle()
+                .fill(color)
+                .frame(width: size, height: size)
+        }
     }
 }
 
@@ -413,34 +455,65 @@ public struct KoalaStatusTag: View {
     public let text: Text
     public let tone: KoalaTagTone
     public let showDot: Bool
+    /// `nil` (the default) keeps the original look and a single text accessibility element.
+    /// With a symbol, the glyph replaces the dot (shown whether or not `showDot` is set) and
+    /// VoiceOver reads the status word followed by the tag text.
+    public let symbol: KoalaStatusSymbol?
 
-    public init(_ key: LocalizedStringKey, tone: KoalaTagTone = .neutral, showDot: Bool = false) {
+    public init(
+        _ key: LocalizedStringKey,
+        tone: KoalaTagTone = .neutral,
+        showDot: Bool = false,
+        symbol: KoalaStatusSymbol? = nil
+    ) {
         self.text = Text(key)
         self.tone = tone
         self.showDot = showDot
+        self.symbol = symbol
     }
 
     /// 运行时拼出的动态文字（路径名、显示名等），原样显示，不做本地化查找。
-    public init(verbatim text: String, tone: KoalaTagTone = .neutral, showDot: Bool = false) {
+    public init(
+        verbatim text: String,
+        tone: KoalaTagTone = .neutral,
+        showDot: Bool = false,
+        symbol: KoalaStatusSymbol? = nil
+    ) {
         self.text = Text(verbatim: text)
         self.tone = tone
         self.showDot = showDot
+        self.symbol = symbol
     }
 
     public var body: some View {
-        HStack(spacing: 5) {
-            if showDot {
-                KoalaStatusDot(color: tone.foreground, size: 6)
+        if let symbol {
+            HStack(spacing: 5) {
+                KoalaStatusDot(color: tone.foreground, size: 7, symbol: symbol)
+                text
+                    .font(DesignSystem.Typography.tag)
+                    .monospacedDigit()
+                    .foregroundStyle(tone.foreground)
             }
-            text
-                .font(DesignSystem.Typography.tag)
-                .monospacedDigit()
-                .foregroundStyle(tone.foreground)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(tone.background)
+            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.Radius.tag, style: .continuous))
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(spacing: 5) {
+                if showDot {
+                    KoalaStatusDot(color: tone.foreground, size: 6)
+                }
+                text
+                    .font(DesignSystem.Typography.tag)
+                    .monospacedDigit()
+                    .foregroundStyle(tone.foreground)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(tone.background)
+            .clipShape(RoundedRectangle(cornerRadius: DesignSystem.Radius.tag, style: .continuous))
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(tone.background)
-        .clipShape(RoundedRectangle(cornerRadius: DesignSystem.Radius.tag, style: .continuous))
     }
 }
 

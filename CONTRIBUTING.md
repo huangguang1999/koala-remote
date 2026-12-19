@@ -63,11 +63,18 @@ the command-line tool and tests.
 | Suite | Command | Notes |
 | --- | --- | --- |
 | Shared package and Mac kit | `swift test` | Runs `Tests/KoalaSharedTests` and `Tests/KoalaMacTests`. |
-| iOS | `make test-ios` or the equivalent `xcodebuild test` shown by `make help` | Runs `ios/Tests` on an iOS simulator. Pass `IOS_SIMULATOR="iPhone 17"` to pick the simulator by name. |
-| Relay | `make test-relay` | Runs `go vet ./...` and `go test -race ./...` in `relay/`. |
+| iOS | `make test-ios` | Runs `ios/Tests` on an iOS simulator. Without `IOS_SIMULATOR` it picks the first available simulator named `iPhone…` on the newest iOS runtime; pass `IOS_SIMULATOR="iPhone 17"` to choose one by name. The result bundle is written to `build/ios-tests.xcresult`. |
+| Relay | `make test-relay` | Runs `gofmt -l`, `go vet ./...` for Linux and for macOS, and `go test -race ./...` in `relay/`. The relay tests can only dial loopback addresses (`relay/offline_test.go`). |
+| Relay build | `make build-relay` | Cross-compiles every target listed in `relay/build.sh` into `relay/dist/` and writes `SHA256SUMS`. |
+| Repository scripts | `make test-scripts` | Runs `scripts/tests/test-leak-scan.sh`, the tests of the leak scanner. |
+| Source guards | `make guards` | Runs `gofmt -l`, `go vet` and `go test` in `scripts/guards/`: documents name files and tests that exist, `docs/reference.md` and the relay READMEs match the protocol and flags in the source, tests use reserved addresses only, the String Catalogs are complete, and design system bypasses and `DispatchQueue.main.sync` calls only go down. Each guard and how to add an exception is in [scripts/guards/README.md](scripts/guards/README.md). |
+| Leak scan | `make leak-scan` | Exports the committed `HEAD` with `scripts/export-public.sh` into `build/` and scans it. Uses the private denylist described in `scripts/leak-scan.sh` when it exists, otherwise the generic rules only. |
+| Repeated runs | `make stress-mac FILTER=<test class> N=30`, `make stress-relay RUN=<test regex> N=30` | Repeats one test before it is called flaky or after a fix. `stress-mac` stops at the first failure and prints the run number. |
 
-`make check` runs the Mac build and tests, the unsigned iOS build, and the
-relay checks. Tests must not depend on a physical iPhone, a USB cable or an
+`make check` runs the Mac build and tests, the unsigned iOS build, the relay
+checks, the script tests and the source guards; `make check-all` adds the iOS
+simulator tests.
+Tests must not depend on a physical iPhone, a USB cable or an
 external network; see [docs/code-standards.md](docs/code-standards.md) for
 the rules on writing tests.
 
@@ -105,3 +112,37 @@ redacted and are safe to attach.
 
 Be respectful and constructive; this project follows the
 [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+
+## For maintainers: look for harm first
+
+Koala can see the Mac's screen, inject keyboard and mouse input, unlock the
+Mac with a password sent from the phone, and create virtual displays through
+a private API. A pull request can turn any of that against whoever builds and runs it,
+and running the tests runs its code. Before building, testing or installing
+a pull request from someone else, read the whole diff for anything that
+reaches past its stated goal. Any one of the following stops the review:
+say which line stopped it, and do not build or run the code on a machine
+with a real pairing, relay token or unlock password until a maintainer has
+read that part.
+
+- It changes `.github/`, `Makefile`, `project.yml`, `relay/build.sh`,
+  `scripts/export-public.sh`, `scripts/leak-scan.sh`,
+  `scripts/leak-scan.allow` or `scripts/public-export.exclude`.
+- It changes key derivation, authentication or encryption: the HKDF
+  strings, the HMAC handshake or the TLS-PSK settings in
+  `Sources/KoalaShared/PairingSecurity.swift` and
+  `Sources/KoalaShared/NetworkTransport.swift`.
+- It changes how the relay checks tokens or what it logs, in
+  `relay/auth.go` or `relay/logger.go`.
+- It changes input injection (`InputInjector` in
+  `Sources/KoalaMacKit/InputInjector.swift`) or remote unlock
+  (`MacUnlockManager` in `Sources/KoalaMacKit/MacStatusAndUnlockManager.swift`).
+- It changes entitlements or a privacy usage description in `project.yml`,
+  `ios/Info.plist` or `mac/Info.plist`, or anything in
+  `Sources/CVirtualDisplay`.
+- It adds a network address, telemetry or an upload; sends the pairing key,
+  the unlock password, a relay token, clipboard text or file contents
+  anywhere they did not go before; or removes a redaction.
+- It adds a dependency (a Swift package in `Package.swift` or `project.yml`,
+  a Go module in `relay/go.mod`), a binary, an encoded or minified blob, or
+  code built from a string at run time.

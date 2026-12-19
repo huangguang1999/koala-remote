@@ -121,7 +121,7 @@ final class SavedHostStoreMultiMacTests: XCTestCase {
         let rows = MacSwitcherPresentation.rows(
             hosts: store.savedHosts,
             currentHostID: MacSwitcherPresentation.currentHostID(
-                activeCredentials: try store.mostRecentCredentials,
+                activeCredentials: store.mostRecentCredentials,
                 lastActiveHostID: store.lastActiveHostID
             ),
             activeConnectionPath: .usb,

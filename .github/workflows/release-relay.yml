@@ -1,0 +1,239 @@
+# Relay release
+#
+# Pushing a tag named relay-v<version> (for example relay-v1.2.0) on a commit
+# that is already on main publishes a GitHub release with one koala-relay
+# binary per target in relay/build.sh and a SHA256SUMS file for them.
+#
+# Three jobs, each with only the permissions it needs:
+#   verify   the tag is on main, and the relay checks pass on that commit
+#   build    builds the binaries; in the public repository it also attests them
+#   publish  creates the release from the build artifact. It runs no build
+#            script, so the only job that can write to the repository never
+#            executes code from the tag.
+#
+# The public and private repositories have unrelated histories, so the tag is
+# created in the repository that publishes the release, on the commit synced
+# there. The version is always passed to build.sh explicitly, because
+# `git describe` gives different answers in the two repositories.
+
+name: Release relay
+
+on:
+  push:
+    tags: ['relay-v*']
+
+# One run per tag at a time; a second push of the same tag waits instead of
+# racing the first one.
+concurrency:
+  group: release-relay-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify the tag and the relay checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the tagged commit with full history
+        uses: actions/checkout@v7
+        with:
+          # merge-base needs the history of main next to the tagged commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only commits that reached main are released; a tag on a side branch
+      # or on an unmerged commit stops the release here.
+      - name: Check the tag is on main
+        run: |
+          git rev-parse --verify --quiet origin/main >/dev/null || {
+            echo "::error::origin/main is missing from the checkout; cannot check where the tag points."
+            exit 1
+          }
+          tag_commit="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+          if ! git merge-base --is-ancestor "${tag_commit}" origin/main; then
+            echo "::error::${GITHUB_REF_NAME} points at ${tag_commit}, which is not on main. Tag a commit on main instead."
+            exit 1
+          fi
+          echo "${GITHUB_REF_NAME} points at ${tag_commit}, which is on main."
+
+      # The version becomes main.version in the binaries and part of the
+      # release title; an empty one would make build.sh fall back to git
+      # describe.
+      - name: Check the version in the tag name
+        run: |
+          version="${GITHUB_REF_NAME#relay-v}"
+          case "${version}" in
+            ''|*[!0-9A-Za-z.+-]*)
+              echo "::error::Tag ${GITHUB_REF_NAME} must be relay-v<version>, with a version of letters, digits, '.', '+' and '-'."
+              exit 1
+              ;;
+          esac
+          echo "Release version: ${version}"
+
+      - name: Install Go (version from relay/go.mod)
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: relay/go.mod
+          # Release jobs start from an empty module and build cache, so
+          # nothing restored from another run can reach a release.
+          cache: false
+
+      # The checks run again here rather than reading another workflow's
+      # result: this proves the code the tag points at, at release time.
+      - name: Check gofmt
+        working-directory: relay
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "${unformatted}" ]; then
+            echo "::error::These relay files are not gofmt-formatted; run gofmt -w on them:"
+            echo "${unformatted}"
+            exit 1
+          fi
+
+      # The release ships Linux and macOS binaries; vet both, because files
+      # with build constraints are only checked for the system being vetted.
+      - name: Vet for Linux and macOS
+        working-directory: relay
+        run: |
+          go vet ./...
+          GOOS=darwin go vet ./...
+
+      - name: Test with the race detector
+        working-directory: relay
+        run: go test -race ./...
+
+  build:
+    name: Build the release files
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Needed only by the provenance attestation (public repository).
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Go (version from relay/go.mod)
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: relay/go.mod
+          # Same reason as in verify: no cache restored into a release build.
+          cache: false
+
+      # build.sh builds every target it lists and writes SHA256SUMS next to
+      # the binaries, so the release carries exactly what a local build makes.
+      - name: Build every target with SHA256SUMS
+        run: VERSION="${GITHUB_REF_NAME#relay-v}" OUT_DIR=dist ./relay/build.sh
+
+      # Provenance lets users check with `gh attestation verify` that a binary
+      # was built by this workflow from this commit. It is free for public
+      # repositories; private ones need GitHub Enterprise Cloud, so it is
+      # skipped there.
+      - name: Attest build provenance (public repository)
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/koala-relay-*
+
+      # Hands the files to publish, which must not build anything itself.
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: relay-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Read-only use: the next step counts the targets in relay/build.sh.
+      # Nothing from this checkout is executed.
+      - name: Check out the tagged commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          name: relay-release
+          path: dist
+
+      # The expected count comes from the TARGETS list in build.sh, not from a
+      # number written here, so adding a target cannot leave this check stale.
+      # The checksums are checked before anything becomes public.
+      - name: Check the files before publishing
+        run: |
+          targets="$(awk '/^TARGETS=\(/ { inside = 1; next } inside && /^\)/ { exit } inside && /^[[:space:]]*"/ { n++ } END { print n + 0 }' relay/build.sh)"
+          if [ "${targets}" -lt 1 ]; then
+            echo "::error::Found no TARGETS entries in relay/build.sh."
+            exit 1
+          fi
+          expected=$((targets + 1))
+          actual="$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')"
+          if [ "${actual}" -ne "${expected}" ]; then
+            echo "::error::dist has ${actual} files, expected ${expected} (${targets} binaries and SHA256SUMS)."
+            ls -l dist
+            exit 1
+          fi
+          (cd dist && shasum -a 256 -c SHA256SUMS)
+          echo "EXPECTED_ASSETS=${expected}" >> "${GITHUB_ENV}"
+
+      # --verify-tag refuses to create a tag: the release only attaches to the
+      # tag that started this run. A version with a hyphen (relay-v1.0.0-rc.1)
+      # is marked as a pre-release.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPOSITORY_IS_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          version="${GITHUB_REF_NAME#relay-v}"
+          notes="${RUNNER_TEMP}/release-notes.md"
+          {
+            printf 'koala-relay %s.\n\n' "${version}"
+            printf 'Check a download from its directory with:\n\n'
+            printf '    shasum -a 256 -c SHA256SUMS --ignore-missing\n'
+            if [ "${REPOSITORY_IS_PRIVATE}" != "true" ]; then
+              printf '\nCheck where a binary was built with:\n\n'
+              printf '    gh attestation verify <file> --repo %s\n' "${GITHUB_REPOSITORY}"
+            fi
+          } > "${notes}"
+          prerelease=()
+          case "${version}" in
+            *-*) prerelease=(--prerelease) ;;
+          esac
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --verify-tag \
+            --title "koala-relay ${version}" \
+            --notes-file "${notes}" \
+            "${prerelease[@]}"
+
+      # A release counts as published only when every file is on the release
+      # page; a partial upload fails the run instead of looking finished.
+      - name: Check every file is on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          actual="$(gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets | length')"
+          if [ "${actual}" -ne "${EXPECTED_ASSETS}" ]; then
+            echo "::error::Release ${GITHUB_REF_NAME} has ${actual} assets, expected ${EXPECTED_ASSETS}."
+            exit 1
+          fi
+          echo "Release ${GITHUB_REF_NAME} has all ${actual} assets."

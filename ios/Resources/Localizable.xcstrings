@@ -641,6 +641,18 @@
         }
       }
     },
+    "成功": {
+      "comment": "VoiceOver status word for the success symbol of KoalaStatusDot and KoalaStatusTag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Success"
+          }
+        }
+      }
+    },
     "手机比例虚拟屏（默认）": {
       "extractionState": "manual",
       "localizations": {
@@ -1136,6 +1148,18 @@
         }
       }
     },
+    "警告": {
+      "comment": "VoiceOver status word for the warning symbol of KoalaStatusDot and KoalaStatusTag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        }
+      }
+    },
     "语音听写输入": {
       "extractionState": "manual",
       "localizations": {
@@ -1314,6 +1338,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reconnecting"
+          }
+        }
+      }
+    },
+    "错误": {
+      "comment": "VoiceOver status word for the danger symbol of KoalaStatusDot and KoalaStatusTag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
           }
         }
       }

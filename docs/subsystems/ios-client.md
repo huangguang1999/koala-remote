@@ -21,42 +21,44 @@ the design system, and only uses the public interface of `StreamCore`.
 
 ## Key types and files
 
-All paths are under `ios/`.
+Paths are written from the repository root. The `+Connection.swift` style
+names in the first row are the `KoalaSessionClient` extension files next to
+`ios/StreamCore/KoalaSessionClient.swift`.
 
 ### StreamCore
 
 | Type | File | Role |
 | --- | --- | --- |
-| `KoalaSessionClient` | `StreamCore/KoalaSessionClient.swift` (state and public API), with extensions in `+Connection.swift` (connection racing and reconnect), `+Inbound.swift` (incoming message handling), `+USB.swift` (USB auto-listening and Mac selection), `+Input.swift` (input sending), `+PictureInPicture.swift` (background picture in picture), and `+DisplayState.swift` (read-only display text) | Main-actor observable session object: connection and reconnect state, authentication, message handling, input sending, display source selection, USB auto-listening. |
-| `SavedHostStore`, `SavedMacHost` | `StreamCore/SavedHostStore.swift` | Saved Mac records, active host, USB auto-listen setting; relays stored via `RelayCredentialStore`. |
-| `BonjourHostBrowser`, `DiscoveredBonjourHost` | `StreamCore/SavedHostStore.swift` | Browses `_koala._tcp`. |
-| `RelayCredentialStore`, `SystemRelayKeychainStore`, `InMemoryRelayCredentialStore` | `StreamCore/RelayKeychainStore.swift` | Keychain-backed relay configuration per Mac. |
-| `ConnectionRacePlanner`, `ConnectionRaceAction`, `ConnectionRaceLeg` | `StreamCore/ConnectionRacePlanner.swift` | Pure state machine for LAN versus relay racing and retry policy. |
-| `PhoneRelayBridge` | `StreamCore/PhoneRelayBridge.swift` | Local TLS listener plus relay WebSocket for the phone side. |
-| `ConnectionDiagnosticsRecorder`, `ConnectionDiagnosticsTextBuilder`, `ConnectionStage` | `StreamCore/ConnectionDiagnostics.swift` | Staged connection diagnostics and redacted text export. |
-| `StreamSurfaceUIView`, `StreamSurfaceContainerUIView`, `StreamSurfaceRepresentable` | `StreamCore/StreamSurfaceView.swift` | `AVSampleBufferDisplayLayer` view backed by `IOSurface` for zero-black-bar display. |
-| `MacAudioPlaybackController`, `AVAudioEngineMacAudioOutput` | `StreamCore/MacAudioPlayback.swift` | Jitter buffer and playback of Mac system audio. |
-| `PhoneFileTransferController` | `StreamCore/PhoneFileTransferController.swift` | Upload and download state, SHA-256 checks, temporary file cleanup. |
-| `LastKnownMacState` | `StreamCore/LastKnownMacState.swift` | Last explicit session-ending reason reported by a Mac, persisted with the saved host and cleared after re-authentication. |
-| `DisplaySourceMemoryStore`, `DisplaySourceScaleFormatter` | `StreamCore/DisplaySourceSupport.swift` | In-memory per-Mac display source preference and scale formatting. |
-| `MacSwitcherRowModel`, `MacSwitcherPresentation` | `StreamCore/MacSwitcherSupport.swift` | Rows for switching between saved Macs. |
-| `StreamPictureInPictureController` | `StreamCore/PictureInPictureController.swift` | Picture in picture for the stream. |
-| `ViewportZoomTransform`, `TouchInteractionMode` | `StreamCore/ViewportZoomTransform.swift` | Local zoom state and input mode. |
+| `KoalaSessionClient` | `ios/StreamCore/KoalaSessionClient.swift` (state and public API), with extensions in `+Connection.swift` (connection racing and reconnect), `+Inbound.swift` (incoming message handling), `+USB.swift` (USB auto-listening and Mac selection), `+Input.swift` (input sending), `+PictureInPicture.swift` (background picture in picture), and `+DisplayState.swift` (read-only display text) | Main-actor observable session object: connection and reconnect state, authentication, message handling, input sending, display source selection, USB auto-listening. |
+| `SavedHostStore`, `SavedMacHost` | `ios/StreamCore/SavedHostStore.swift` | Saved Mac records, active host, USB auto-listen setting; relays stored via `RelayCredentialStore`. |
+| `BonjourHostBrowser`, `DiscoveredBonjourHost` | `ios/StreamCore/SavedHostStore.swift` | Browses `_koala._tcp`. |
+| `RelayCredentialStore`, `SystemRelayKeychainStore`, `InMemoryRelayCredentialStore` | `ios/StreamCore/RelayKeychainStore.swift` | Keychain-backed relay configuration per Mac. |
+| `ConnectionRacePlanner`, `ConnectionRaceAction`, `ConnectionRaceLeg` | `ios/StreamCore/ConnectionRacePlanner.swift` | Pure state machine for LAN versus relay racing and retry policy. |
+| `PhoneRelayBridge` | `ios/StreamCore/PhoneRelayBridge.swift` | Local TLS listener plus relay WebSocket for the phone side. |
+| `ConnectionDiagnosticsRecorder`, `ConnectionDiagnosticsTextBuilder`, `ConnectionStage` | `ios/StreamCore/ConnectionDiagnostics.swift` | Staged connection diagnostics and redacted text export. |
+| `StreamSurfaceUIView`, `StreamSurfaceContainerUIView`, `StreamSurfaceRepresentable` | `ios/StreamCore/StreamSurfaceView.swift` | `AVSampleBufferDisplayLayer` view backed by `IOSurface` for zero-black-bar display. |
+| `MacAudioPlaybackController`, `AVAudioEngineMacAudioOutput` | `ios/StreamCore/MacAudioPlayback.swift` | Jitter buffer and playback of Mac system audio. |
+| `PhoneFileTransferController` | `ios/StreamCore/PhoneFileTransferController.swift` | Upload and download state, SHA-256 checks, temporary file cleanup. |
+| `LastKnownMacState` | `ios/StreamCore/LastKnownMacState.swift` | Last explicit session-ending reason reported by a Mac, persisted with the saved host and cleared after re-authentication. |
+| `DisplaySourceMemoryStore`, `DisplaySourceScaleFormatter` | `ios/StreamCore/DisplaySourceSupport.swift` | In-memory per-Mac display source preference and scale formatting. |
+| `MacSwitcherRowModel`, `MacSwitcherPresentation` | `ios/StreamCore/MacSwitcherSupport.swift` | Rows for switching between saved Macs. |
+| `StreamPictureInPictureController` | `ios/StreamCore/PictureInPictureController.swift` | Picture in picture for the stream. |
+| `ViewportZoomTransform`, `TouchInteractionMode` | `ios/StreamCore/ViewportZoomTransform.swift` | Local zoom state and input mode. |
 
 ### Interaction
 
 | Type | File | Role |
 | --- | --- | --- |
-| `DesignSystem`, `AppBrand`, `DesignPalette` | `Interaction/DesignSystem.swift` | Colors, radii, shadows, typography, brand strings. |
-| `ConnectionHomeView` | `Interaction/ConnectionHomeView.swift` | Home screen: pairing input, saved Macs, LAN list, status. |
-| `StreamSettingsSheetView`, `AppStackSheetView`, `UnlockMacSheetView` | `Interaction/ControlSheetsAndPanels.swift` | Settings, application switcher, unlock panels. |
-| `RemoteStreamContainerView` | `Interaction/RemoteStreamContainerView.swift` | Hosts the stream surface, controls, and overlays. |
-| `TouchGestureOverlayUIView`, `TouchGestureOverlayRepresentable`, `DesktopSwipeGestureClassifier`, `MomentumScrollIntegrator` | `Interaction/TouchGestureOverlayView.swift` | Trackpad and direct touch gestures, desktop swipes, momentum scrolling. |
-| `FloatingMacShortcutBarView`, `FloatingKeyboardResponderViewController`, `RemoteHardwareAndIMETextView`, `SoftwareKeyboardFrameObserver`, `FloatingShortcutBarBottomLayout` | `Interaction/FloatingKeyboardBridgeView.swift` | Floating keyboard bridge, shortcut bar, hardware keyboard forwarding. |
-| `CommittedTextIMETracker`, `OneShotModifierBarState` | `Interaction/MacModifierAndIMEState.swift` | Committed text filtering for IME and one-shot modifiers. |
-| `FileTransferSheetView` | `Interaction/FileTransferSheetView.swift` | File panel. |
-| `QRCodeScannerSheet` | `Interaction/QRCodeScannerSheet.swift` | Camera QR scanner. |
-| `InputDebugLog` | `Interaction/InputDebugLog.swift` | Opt-in input event log. |
+| `DesignSystem`, `AppBrand`, `DesignPalette` | `ios/Interaction/DesignSystem.swift` | Colors, radii, shadows, typography, brand strings. |
+| `ConnectionHomeView` | `ios/Interaction/ConnectionHomeView.swift` | Home screen: pairing input, saved Macs, LAN list, status. |
+| `StreamSettingsSheetView`, `AppStackSheetView`, `UnlockMacSheetView` | `ios/Interaction/ControlSheetsAndPanels.swift` | Settings, application switcher, unlock panels. |
+| `RemoteStreamContainerView` | `ios/Interaction/RemoteStreamContainerView.swift` | Hosts the stream surface, controls, and overlays. |
+| `TouchGestureOverlayUIView`, `TouchGestureOverlayRepresentable`, `DesktopSwipeGestureClassifier`, `MomentumScrollIntegrator` | `ios/Interaction/TouchGestureOverlayView.swift` | Trackpad and direct touch gestures, desktop swipes, momentum scrolling. |
+| `FloatingMacShortcutBarView`, `FloatingKeyboardResponderViewController`, `RemoteHardwareAndIMETextView`, `SoftwareKeyboardFrameObserver`, `FloatingShortcutBarBottomLayout` | `ios/Interaction/FloatingKeyboardBridgeView.swift` | Floating keyboard bridge, shortcut bar, hardware keyboard forwarding. |
+| `CommittedTextIMETracker`, `OneShotModifierBarState` | `ios/Interaction/MacModifierAndIMEState.swift` | Committed text filtering for IME and one-shot modifiers. |
+| `FileTransferSheetView` | `ios/Interaction/FileTransferSheetView.swift` | File panel. |
+| `QRCodeScannerSheet` | `ios/Interaction/QRCodeScannerSheet.swift` | Camera QR scanner. |
+| `InputDebugLog` | `ios/Interaction/InputDebugLog.swift` | Opt-in input event log. |
 
 ### App
 

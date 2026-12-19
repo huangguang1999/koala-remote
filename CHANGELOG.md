@@ -42,6 +42,32 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - User-facing English and Simplified Chinese README, subsystem documentation
   under `docs/subsystems/`, security policy, contribution guide, and
   third-party notices.
+- `docs/reference.md`: every `koala-mac` and `koala-relay` option, every
+  protocol message with the version that introduced it, and every file,
+  Keychain item and setting Koala stores, with whether it can appear in logs.
+- The README now says who Koala is for, gives a three-step quick start, shows
+  the three connection paths in a diagram, and states what stays private.
+  The relay guide is now in English (`relay/README.md`), with the Chinese
+  version in `relay/README.zh-CN.md`.
+- Relay releases: pushing a `relay-v<version>` tag on `main` publishes the
+  `koala-relay` binaries for Linux amd64, Linux arm64 and macOS arm64 with a
+  `SHA256SUMS` file, and a build provenance attestation in the public
+  repository. `make build-relay` also writes `SHA256SUMS`.
+- `KoalaStatusDot` and `KoalaStatusTag` accept an optional `symbol` (✓, !, ×)
+  so a status is not told apart by color alone; VoiceOver reads the status
+  word. It is off by default and the current screens look the same.
+- For contributors: `LESSONS.md` and new sections in `docs/code-standards.md`
+  (change scope, acceptance criteria, review, releases), a harm review for
+  maintainers in `CONTRIBUTING.md`, `make check-all`, `make leak-scan`,
+  `make test-scripts`, `make stress-mac` and `make stress-relay`. CI now runs
+  the leak scan and its tests, the iOS unit tests, `gofmt`, `go vet` for
+  Linux and macOS and a relay cross-build, and the relay tests refuse to
+  dial anything but loopback. `make guards` (also part of `make check` and
+  CI) checks that documents name files and tests that exist, that
+  `docs/reference.md` and the relay guides match the source, that tests use
+  reserved addresses only and that the String Catalogs are complete, and it
+  keeps design-system bypasses and `DispatchQueue.main.sync` from growing. Pull requests that change `ios/Interaction`
+  can get design-system preview images from `.github/workflows/ui-preview.yml`.
 
 ### Security
 

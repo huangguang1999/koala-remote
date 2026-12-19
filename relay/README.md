@@ -1,72 +1,131 @@
-# koala-relay 自部署指南
+# koala-relay
 
-`koala-relay` 是 Koala 的跨网 WebSocket 中继服务。当 iPhone 与 Mac 不在同一局域网时，两端通过 `koala-relay` 建立字节转发通道，手机无需开启任何 VPN。
+[简体中文](README.zh-CN.md)
 
-Koala 客户端不内置任何默认公共中继地址；每台 Mac 连接用户自己部署的中继实例。
+`koala-relay` is the WebSocket relay Koala uses when the iPhone and the Mac
+are not on the same network. Both ends connect out to the relay, and the
+relay copies bytes between them; the phone does not need a VPN.
 
----
+Koala has no built-in public relay. Each Mac uses a relay that its owner
+deploys. The relay only sees the encrypted stream between the Mac and the
+phone; see [Security and privacy](#security-and-privacy).
 
-## 一、编译或获取二进制
+Every flag, endpoint and code is also listed in
+[docs/reference.md](../docs/reference.md#koala-relay).
 
-`koala-relay` 是零 CGO 依赖的静态二进制文件，只需一个可执行文件即可运行。
+## Get the binary
 
-### 1. 本地交叉编译（推荐）
+`koala-relay` is a static binary built without cgo. It needs no other files
+to run.
 
-在装有 Go 1.27+ 的机器上，进入仓库 `relay/` 目录执行构建脚本，一次生成 `linux/amd64`、`linux/arm64`、`darwin/arm64` 三个平台的静态二进制：
+### Build from source
+
+With the Go version from `relay/go.mod` installed, run the build script from
+the `relay/` directory. It builds `linux/amd64`, `linux/arm64` and
+`darwin/arm64` binaries named `koala-relay-<goos>-<goarch>`:
 
 ```bash
 cd relay
-chmod +x build.sh
 ./build.sh ./dist
 ```
 
-也可以单独编译指定平台（例如 Linux x86_64 服务器）：
+`make build-relay` from the repository root does the same and writes to
+`relay/dist/`. The script sets the version that `-version` prints from the
+`VERSION` environment variable, or from `git describe` when `VERSION` is not
+set.
+
+To build a single target, for example a Linux x86-64 server:
 
 ```bash
 cd relay
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o koala-relay .
 ```
 
-将对应架构的二进制上传到服务器的 `/usr/local/bin/koala-relay`，并赋予可执行权限：
+A binary built this way reports `dev` for `-version`.
+
+Copy the binary for your server's architecture to `/usr/local/bin/koala-relay`:
 
 ```bash
 sudo install -m 0755 koala-relay-linux-amd64 /usr/local/bin/koala-relay
 ```
 
----
+### Download a release
 
-## 二、生成访问令牌与权限设置
+This option is available once the first relay release is published.
 
-中继支持从令牌文件读取允许接入的 Bearer 令牌（每行一个令牌，空行与 `#` 开头注释行会被忽略）。建议为每台 Mac 单独生成一行令牌，方便独立发放与吊销。
-
-1. 创建专用系统用户与配置目录：
-
-```bash
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin koala-relay
-sudo mkdir -p /etc/koala-relay
-```
-
-2. 使用 `openssl rand -hex 32` 生成 256 位随机令牌并写入令牌文件，严格限制文件权限为 `600`：
+Relay releases are tagged `relay-v<version>`. Each release carries the three
+binaries (`koala-relay-linux-amd64`, `koala-relay-linux-arm64`,
+`koala-relay-darwin-arm64`) and a `SHA256SUMS` file. Download the binary you
+need together with `SHA256SUMS`, from the release page or with the GitHub
+CLI, then check it:
 
 ```bash
-sudo sh -c 'umask 077 && openssl rand -hex 32 >> /etc/koala-relay/tokens'
-sudo chown root:koala-relay /etc/koala-relay
-sudo chmod 0750 /etc/koala-relay
-sudo chown koala-relay:koala-relay /etc/koala-relay/tokens
-sudo chmod 0600 /etc/koala-relay/tokens
+gh release download relay-v<version> --repo <owner>/<repo> \
+  --pattern koala-relay-linux-amd64 --pattern SHA256SUMS
+shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 
-3. 新增或吊销令牌后，无需重启服务或打断已有连接，向进程发送 `SIGHUP`（或执行 `sudo systemctl reload koala-relay`）即可热重读令牌文件。
+`--ignore-missing` checks only the files you downloaded; the line for your
+binary must say `OK`. On Linux without `shasum`, `sha256sum -c SHA256SUMS
+--ignore-missing` does the same.
 
-> 注意：若未配置 `--token-file`，服务启动时会打印警告并允许无令牌连接，该模式仅适合受信内网联调，公网部署务必配置 `--token-file`。
+If the release has GitHub build attestations, you can also check that the
+file was built by the repository's release workflow:
 
----
+```bash
+gh attestation verify koala-relay-linux-amd64 --repo <owner>/<repo>
+```
 
-## 三、systemd 服务配置
+Then install it as in the previous section, and check the version:
 
-仓库已提供加固后的单元文件模板 `systemd/koala-relay.service`（专用低权限用户、`Environment=GOMEMLIMIT=48MiB`、`MemoryMax=64M`、`NoNewPrivileges=yes`、`ProtectSystem=strict`）。
+```bash
+koala-relay -version
+```
 
-其中 `MemoryMax=64M` 是 Linux `cgroup`（控制组）层面的内存硬上限；Go 运行时默认要等堆内存翻倍才触发垃圾回收（GC）。显式设置 `Environment=GOMEMLIMIT=48MiB` 后，进程内存接近 `48 MiB` 软上限时垃圾回收会更积极运行，避免瞬间触碰 `64 MiB` 硬上限而被内核 `OOM Killer`（内存耗尽终止机制）直接杀掉。
+## Tokens and file permissions
+
+The relay reads the bearer tokens it accepts from a token file: one token per
+line; empty lines and lines starting with `#` are ignored. Give each Mac its
+own line so that you can hand out and revoke tokens separately.
+
+1. Create a system user and a configuration folder:
+
+   ```bash
+   sudo useradd --system --no-create-home --shell /usr/sbin/nologin koala-relay
+   sudo mkdir -p /etc/koala-relay
+   ```
+
+2. Generate a 256-bit random token with `openssl rand -hex 32`, append it to
+   the token file, and restrict the permissions:
+
+   ```bash
+   sudo sh -c 'umask 077 && openssl rand -hex 32 >> /etc/koala-relay/tokens'
+   sudo chown root:koala-relay /etc/koala-relay
+   sudo chmod 0750 /etc/koala-relay
+   sudo chown koala-relay:koala-relay /etc/koala-relay/tokens
+   sudo chmod 0600 /etc/koala-relay/tokens
+   ```
+
+3. After adding or revoking a token, send `SIGHUP` to the process (or run
+   `sudo systemctl reload koala-relay`). The relay re-reads the token file
+   without a restart and without dropping open connections.
+
+> Without `-token-file` the relay logs a warning at startup and accepts
+> connections without a token. Use that only for testing on a network you
+> trust. A token file with no tokens makes the relay reject every client with
+> HTTP `401`.
+
+## systemd service
+
+`relay/systemd/koala-relay.service` is a hardened unit file: a dedicated user,
+`Environment=GOMEMLIMIT=48MiB`, `MemoryMax=64M`, `NoNewPrivileges=yes` and
+`ProtectSystem=strict`, among others.
+
+`MemoryMax=64M` is a hard memory limit enforced by the Linux control group.
+By default the Go runtime lets the heap double before it collects garbage.
+With `GOMEMLIMIT=48MiB` it collects more often as memory approaches 48 MiB,
+so the process is less likely to hit the 64 MiB limit and be killed by the
+kernel's out-of-memory killer.
 
 ```ini
 [Unit]
@@ -109,7 +168,7 @@ SyslogIdentifier=koala-relay
 WantedBy=multi-user.target
 ```
 
-安装并启动服务：
+Install and start the service:
 
 ```bash
 sudo cp systemd/koala-relay.service /etc/systemd/system/koala-relay.service
@@ -118,21 +177,24 @@ sudo systemctl enable --now koala-relay
 sudo systemctl status koala-relay
 ```
 
-验证本机健康检查接口（无需令牌，返回 HTTP `200` 与 `ok`）：
+Check the health endpoint on the server. It needs no token and returns HTTP
+`200` with the body `ok`:
 
 ```bash
 curl -i http://127.0.0.1:18700/koala-relay/healthz
 ```
 
----
+## Reverse proxy
 
-## 四、反向代理配置（Caddy / Nginx）
+By default `koala-relay` listens on `127.0.0.1:18700` only, so it can sit
+behind the reverse proxy that already terminates TLS on port 443, and no
+extra firewall port is needed. The proxy must keep the `/koala-relay` path
+prefix: the relay matches the full path.
 
-`koala-relay` 默认只监听本机回环地址 `127.0.0.1:18700`，可直接复用服务器上已有的 443 端口反向代理终止 TLS，无需额外开放防火墙端口。
+### Caddy
 
-### 1. Caddy 配置片段（保留路径前缀）
-
-请使用 `handle`（**不要使用 `handle_path`**，避免剥离 `/koala-relay` 路径前缀），并在 `reverse_proxy` 中开启实时流刷新与重载延迟关闭：
+Use `handle`, not `handle_path`, so that the prefix is kept, and turn on
+streaming in `reverse_proxy`:
 
 ```caddyfile
 relay.example.com {
@@ -146,13 +208,20 @@ relay.example.com {
 }
 ```
 
-- `flush_interval -1`：禁用响应缓冲，逐帧即时转发，保持端到端反压；
-- `stream_timeout 24h`：将长连接流最长保持时间放宽到 24 小时；
-- `stream_close_delay 5m`：在配置热重载期间保留存量流连接最多 5 分钟。**如果没有 `stream_close_delay`，每次执行 `caddy reload` 都会立刻断开所有正在进行的中继会话与待命连接。**
+- `flush_interval -1` turns off response buffering, so each frame is passed
+  on at once and backpressure reaches both ends.
+- `stream_timeout 24h` lets a stream stay open for up to 24 hours.
+- `stream_close_delay 5m` keeps existing streams open for up to 5 minutes
+  during a configuration reload. **Without it, every `caddy reload` closes
+  all relay sessions and standby connections at once.**
 
-### 2. Nginx 配置片段
+### Nginx
 
-注意保留 `/koala-relay` 路径前缀（`proxy_pass` 末尾不要加多余斜杠）、透传 WebSocket `Upgrade` 请求头、关闭代理缓冲并将 `proxy_read_timeout` 设为至少 `120s`（`koala-relay` 每 20 秒发送一次 WebSocket ping，60 秒无入站帧或 pong 判定断开）：
+Keep the `/koala-relay` prefix (no extra slash at the end of `proxy_pass`),
+pass the WebSocket `Upgrade` headers, turn off proxy buffering, and set
+`proxy_read_timeout` to at least `120s`. The relay sends a WebSocket ping
+every 20 seconds and closes a connection after 60 seconds without any
+incoming frame or pong.
 
 ```nginx
 server {
@@ -178,105 +247,166 @@ server {
 }
 ```
 
-> 说明：`X-Forwarded-For` 请使用 `$remote_addr` 而不是 `$proxy_add_x_forwarded_for`。`$proxy_add_x_forwarded_for` 会保留客户端自带的 `X-Forwarded-For` 请求头并在末尾追加，而中继读取该头的第一个 IP，若不覆盖则客户端可伪造日志中的来源 IP。
->
-> 若没有反向代理，也可直接使用 `--listen 0.0.0.0:18700 --tls-cert /path/to/fullchain.pem --tls-key /path/to/privkey.pem` 由 `koala-relay` 自行终止 TLS。
+> Set `X-Forwarded-For` to `$remote_addr`, not `$proxy_add_x_forwarded_for`.
+> The latter keeps any `X-Forwarded-For` header the client sent and appends
+> to it. The relay logs the first address in that header, so a client could
+> otherwise choose the address that appears in your logs.
 
----
+### Without a reverse proxy
 
-## 五、命令行参数与错误码一览
+The relay can terminate TLS itself. TLS 1.2 is the minimum version:
 
-### 1. 命令行参数
+```bash
+koala-relay -listen 0.0.0.0:18700 \
+  -tls-cert /path/to/fullchain.pem -tls-key /path/to/privkey.pem \
+  -token-file /etc/koala-relay/tokens
+```
 
-| 参数 | 默认值 | 说明 |
-|---|---|---|
-| `--listen` | `127.0.0.1:18700` | 监听地址 |
-| `--path-prefix` | `/koala-relay` | 路由前缀（暴露 `<前缀>/v1/mac`、`<前缀>/v1/phone`、`<前缀>/healthz`） |
-| `--token-file` | 空 | 令牌文件路径（每行一个令牌，收到 `SIGHUP` 重新加载） |
-| `--tls-cert` | 空 | TLS 证书路径（直连终止 TLS 时与 `--tls-key` 同时提供） |
-| `--tls-key` | 空 | TLS 私钥路径 |
-| `--stats-interval` | `1h` | 周期性流量汇总日志输出间隔 |
-| `--pair-timeout` | `10s` | 手机连入后等待 Mac 待命连接的超时时间（超时关闭码 `4404`） |
-| `--write-timeout` | `30s` | 单条转发或控制帧写操作的超时时间（超时关闭码 `4413`） |
-| `--max-message-bytes` | `1048576`（1 MiB） | 单条 WebSocket 消息最大字节数（超限关闭码 `4413`） |
-| `--max-backlog-bytes` | `8388608`（8 MiB） | 单方向待写出字节数硬上限（超限关闭码 `4413`） |
+## Flags and codes
 
-### 2. HTTP 状态码与 WebSocket 关闭码
+### Flags
 
-| 阶段 / 状态码 | 日志 `close_reason` | 触发条件与中继处理 |
-|---|---|---|
-| HTTP `401` | — | 缺少 `Authorization: Bearer <令牌>` 或令牌错误，握手直接拒绝 |
-| HTTP `400` | — | `room` 参数缺失或不是 64 位小写十六进制，握手直接拒绝 |
-| WebSocket `1008` | `data_before_paired` | 客户端在完成配对（收到 `paired`）之前发送了二进制数据，中继立即关闭该连接 |
-| WebSocket `4404` | `pair_timeout` | 手机连入后在 `--pair-timeout` 内没有可用的 Mac 待命连接 |
-| WebSocket `4413` | `message_too_large` / `write_timeout` / `backlog_exceeded` | 单条消息超过 `--max-message-bytes`、写操作阻塞超过 `--write-timeout`，或单方向待写出字节超过 `--max-backlog-bytes`，关闭整个配对 |
-| WebSocket `4429` | `standby_replaced` | 房间已有 2 条 Mac 待命连接时新 Mac 连入，中继关闭最旧的一条待命连接并保留最新 2 条 |
-| WebSocket `4429` | `room_limit_exceeded` | 房间进行中的配对数（含等待配对的手机连接）已达上限 2，拒绝新手机连接 |
-| WebSocket `1000` | `peer_closed` / `client_closed` | 对端断开后由中继联动关闭，或客户端主动正常关闭 |
-| WebSocket `1001` | `keepalive_timeout` / `server_shutdown` | 保活超时（60 秒内未收到任何入站帧或 Pong）或中继服务停机 |
+Go's flag parser accepts `-name` and `--name` alike; the unit file above uses
+the double-dash form.
 
----
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `-listen` | `127.0.0.1:18700` | Listen address. |
+| `-path-prefix` | `/koala-relay` | URL prefix. The relay serves `<prefix>/v1/mac`, `<prefix>/v1/phone` and `<prefix>/healthz`. |
+| `-token-file` | none | Token file, one token per line, re-read on `SIGHUP`. |
+| `-tls-cert` | none | TLS certificate, for terminating TLS in the relay. Give it together with `-tls-key`. |
+| `-tls-key` | none | TLS private key. |
+| `-stats-interval` | `1h` | Interval of the traffic summary log line. |
+| `-pair-timeout` | `10s` | How long a phone waits for a standby Mac before close code `4404`. |
+| `-write-timeout` | `30s` | How long one forwarded or control frame write may block before close code `4413`. |
+| `-max-message-bytes` | `1048576` (1 MiB) | Largest WebSocket message; larger ones cause close code `4413`. |
+| `-max-backlog-bytes` | `8388608` (8 MiB) | Largest number of bytes waiting to be written in one direction; more causes close code `4413`. |
+| `-version` | | Print the build version and exit. |
 
-## 六、Mac 端配置方式
+### Exit codes
 
-在 Mac 上创建权限为 `600` 的 JSON 配置文件（例如 `~/.config/koala/relay.json`），填入中继地址（含路径前缀）和前面生成的令牌：
+| Code | When |
+| --- | --- |
+| `0` | `-version` or `-h`; or a clean shutdown after `SIGINT` or `SIGTERM`. |
+| `1` | The token file cannot be read, or the listener fails (for example, the port is in use). |
+| `2` | A flag cannot be parsed, or the configuration is invalid: only one of `-tls-cert` and `-tls-key`, or a timeout or size that is not positive. |
+
+### HTTP status codes
+
+| Status | When |
+| --- | --- |
+| `401` | `Authorization: Bearer <token>` is missing or wrong. The handshake is refused. |
+| `400` | `room` is missing or is not 64 lowercase hexadecimal digits. The handshake is refused. |
+| `405` | The method is not `GET` (or `HEAD` for `/healthz`). |
+| `404` | The path is not one of the three endpoints. |
+
+### WebSocket close codes
+
+The `close_reason` column is the value in the relay's connection log.
+
+| Code | `close_reason` | When |
+| --- | --- | --- |
+| `1008` | `data_before_paired` | The client sent binary data before it received `paired`; the relay closes that connection. |
+| `4404` | `pair_timeout` | A phone connected, and no standby Mac was available within `-pair-timeout`. |
+| `4413` | `message_too_large`, `write_timeout`, `backlog_exceeded` | A message exceeded `-max-message-bytes`, a write blocked longer than `-write-timeout`, or one direction exceeded `-max-backlog-bytes`. Once paired, both sides are closed. |
+| `4429` | `standby_replaced` | A Mac connected while the room already had 2 standby Mac connections; the relay closes the oldest and keeps the newest 2. |
+| `4429` | `room_limit_exceeded` | The room already has 2 pairs (active pairs plus phones waiting for a Mac); the new phone is refused. |
+| `1000` | `peer_closed` | The other side of the pair went away, and the relay closed this side. |
+| client's code | `client_closed` | The client closed the connection. The log records the code the client sent, or `1006` when the TCP connection just ended. |
+| `1001` | `keepalive_timeout`, `server_shutdown` | No incoming frame or pong for 60 seconds, or the relay is stopping. |
+| `1006` | `io_error` | The connection failed. Logged only; no close frame is sent. |
+
+## Configure the Mac
+
+The Mac reads the relay URL (including the path prefix) and the token from a
+JSON file. The menu bar app reads `~/.config/koala/relay.json` and writes it
+with mode `0600` when you enter the relay in its setup window. For the
+command-line server, create the file yourself:
 
 ```json
 {
   "url": "wss://relay.example.com/koala-relay",
-  "token": "在此填入 openssl rand -hex 32 生成的 64 位十六进制令牌"
+  "token": "<the 64 hexadecimal digits from openssl rand -hex 32>"
 }
 ```
-
-设置文件权限并启动 Mac 端服务：
 
 ```bash
 chmod 0600 ~/.config/koala/relay.json
 koala-mac serve --relay-config ~/.config/koala/relay.json
 ```
 
-令牌放在独立的 JSON 文件中而不通过命令行参数传递，避免本机其他进程通过 `ps` 看到令牌。新扫码配对的手机会直接从配对串拿到中继配置；已配对过的手机在下次通过 USB 或局域网连接 Mac 完成认证后，会自动由加密通道同步中继配置。
+The URL must use `wss://`; plain `ws://` is accepted only for `127.0.0.1`,
+`::1` and `localhost`. The token lives in a file rather than on the command
+line so that other processes on the Mac cannot read it from `ps`.
 
----
+A phone that scans a new pairing string gets the relay settings from it. A
+phone that was paired before gets them from the Mac the next time it
+authenticates over USB or the local network.
 
-## 七、查看日志与流量统计
+## Logs and traffic statistics
 
-`koala-relay` 以单行 JSON 格式输出所有日志：
+`koala-relay` writes one JSON object per line to stdout:
 
-- **连接日志（`type: "connection"`）**：每次连接结束输出一行，仅包含房间号前 8 位（`room`）、角色（`role`）、对端 IP（`remote_ip`，仅当直接连接来自 `127.0.0.1` 时读取 `X-Forwarded-For` 第一个地址）、起止时间、双向转发字节数（`bytes_in`、`bytes_out`）以及关闭状态码与原因。
-- **周期汇总日志（`type: "stats"`）**：按 `--stats-interval`（默认每小时）输出一行，汇总该周期内的配对次数（`paired_count`）、双向字节数（`mac_to_phone_bytes`、`phone_to_mac_bytes`、`total_bytes`）以及累计总量。
+- **Connection lines (`"type": "connection"`)**, one per closed connection:
+  the first 8 characters of the room (`room`), the role (`role`), the remote
+  address (`remote_ip`), start and end time, bytes forwarded in each
+  direction (`bytes_in`, `bytes_out`), and the close code and reason.
+  `remote_ip` is taken from the first address in `X-Forwarded-For` only when
+  the direct connection comes from `127.0.0.1`.
+- **Summary lines (`"type": "stats"`)**, one per `-stats-interval` (hourly
+  by default): pairs made in the interval (`paired_count`), bytes in each
+  direction (`mac_to_phone_bytes`, `phone_to_mac_bytes`, `total_bytes`), and
+  running totals.
 
-实时查看服务日志：
+Follow the service log:
 
 ```bash
 sudo journalctl -u koala-relay -f
 ```
 
-只筛选每小时流量统计汇总行（结合 `jq`）：
+Show only the summary lines (needs `jq`):
 
 ```bash
 sudo journalctl -u koala-relay -o cat | jq -c 'select(.type == "stats")'
 ```
 
----
+## Bandwidth
 
-## 八、流量粗估
+Almost all relay traffic is video from the Mac to the phone:
 
-按照 Koala 当前编码策略：
+- While the screen changes, the Mac encodes at a target bitrate that depends
+  on the quality preset and the display's pixel count. For a 1052 × 2136
+  pixel display the targets are 8 Mbps (`automatic`), 16 Mbps (`crispText`)
+  and 2.5 Mbps (`dataSaver`); larger displays scale up, smaller ones scale
+  down to no less than 60 %.
+- When the screen stops changing, the Mac sends one sharper still frame at
+  a higher bitrate.
+- While nothing on the screen changes, the Mac sends no video frames.
+- On a congested network the target drops, down to 0.8 Mbps.
 
-- 画面持续变化时最高码率约 `10 Mbps`；
-- 画面停下后会按 `24 Mbps` 码率补一帧高清静止帧；
-- 画面完全静止时不发视频帧；
-- 网络条件较差时码率最低会自动降至 `0.8 Mbps`（中继采用同步逐帧转发，手机网络变慢时 TCP 反压会直接传回 Mac 触发降码率与丢帧，不会在中继内存里积压旧画面）。
+(`ScreenCaptureAndEncoder.targetParameters` and `AdaptiveStreamRateController`
+in `Sources/KoalaMacKit/`.)
 
-**粗略带宽消耗估算**：
-- 连续不停滚动画面时，最高约 **4.5 GB / 小时**；
-- 日常以阅读文档、看终端和打字为主时，静止期间不发帧，实际流量远低于上述峰值，可通过上一节的 `stats` 日志核对真实用量。
+As a rule of thumb, 1 Mbps sustained for an hour is about 0.45 GB. Reading
+and typing use far less than scrolling continuously. The `stats` log lines
+show what you actually use.
 
----
+The relay forwards one message at a time and reads the next only after the
+previous one is written, so when the phone's network slows down, the Mac
+side slows down too instead of old frames piling up in the relay.
 
-## 九、安全与隐私说明
+## Security and privacy
 
-1. **端到端加密，中继不可见内容**：Mac 与 iPhone 之间在配对通道之上运行端到端 `TLS-PSK` 加密与认证。`koala-relay` 只原样转发加密后的二进制密文，既看不到屏幕画面、剪贴板和触控键盘输入，也无法从 64 位十六进制房间号反推出配对密钥。
-2. **零敏感日志**：中继日志绝不记录 Bearer 令牌、完整房间号或任何转发载荷内容。
-3. **访问令牌的作用**：虽然未授权第三方即使连上中继也无法解密或接入你的 Mac 会话，但配置高强度随机令牌（并妥善设置 `0600` 权限）可以防止他人扫描并盗用你的云服务器带宽与配额。
+1. **The relay cannot read the session.** The Mac and the phone run TLS 1.2
+   with a pre-shared key derived from the pairing key, end to end, inside the
+   relay connection. The relay only copies the encrypted bytes. It cannot see
+   the screen, the clipboard or the input, and it cannot work out the pairing
+   key from the 64-digit room identifier.
+2. **No secrets in the relay log.** The relay never logs bearer tokens, full
+   room identifiers or forwarded payloads.
+3. **What the token is for.** Someone without the pairing key cannot decrypt
+   or join your session even if they reach your relay. The token stops
+   strangers from using your server's bandwidth. Use a long random token and
+   keep the token file at mode `0600`.
+
+See [SECURITY.md](../SECURITY.md) for the full threat model.

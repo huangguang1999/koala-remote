@@ -16,7 +16,7 @@ ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=3
 
-# 资源与安全加固
+# Resource limits and hardening
 Environment=GOMEMLIMIT=48MiB
 MemoryMax=64M
 NoNewPrivileges=yes

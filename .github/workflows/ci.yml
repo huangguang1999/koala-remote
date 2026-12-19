@@ -1,17 +1,23 @@
-# Koala 持续集成
+# Koala continuous integration
 #
-# macOS job 跑在 GitHub 的 `xcode-27` 标准 runner 上（arm64，镜像里装有 Xcode 27.0 到
-# 27.3，路径形如 /Applications/Xcode_27.2.app）。`macos-latest` 目前对应 macOS 26
-# 镜像，只带 Xcode 26，构建不了本项目（需要 Xcode 27、Swift 6.4，见 project.yml 和
-# Package.swift）。要换 Xcode 版本只改下面的 XCODE_APP；路径不存在时「选择 Xcode」
-# 一步会列出 runner 上已装的版本。
+# The macOS job runs on GitHub's standard `xcode-27` runner (arm64; the image
+# carries Xcode 27.0 to 27.3 under paths such as /Applications/Xcode_27.2.app).
+# `macos-latest` currently maps to the macOS 26 image, which only has Xcode 26
+# and cannot build this project (it needs Xcode 27 and Swift 6.4, see
+# project.yml and Package.swift). To change the Xcode version, edit XCODE_APP
+# below; when the path does not exist, the "Select Xcode" step lists the
+# versions installed on the runner.
 #
-# 私有仓库里 macOS runner 的分钟单价约是 Linux 的 10 倍，会很快用完账户的免费额度，
-# 所以 macOS job 只在公开仓库上自动运行；私有仓库推送时显示为跳过，需要时在 Actions
-# 页面手动触发（workflow_dispatch）。公开仓库使用标准 runner 不计费。
-# Linux job 的 Go 版本直接读取 relay/go.mod，不在此处写死。
+# In a private repository a macOS runner minute costs about ten times a Linux
+# minute and quickly uses up the account's free allowance, so the macOS job
+# runs automatically only in the public repository. In the private repository
+# it shows as skipped on push and can be started by hand from the Actions page
+# (workflow_dispatch). Public repositories use standard runners at no cost.
+# The Linux jobs run on every push and pull request; their Go version is read
+# from relay/go.mod rather than written here.
 #
-# 工作流只做无签名构建和测试，不使用任何密钥、Team ID 或签名证书。
+# The workflow only builds unsigned and runs tests. It uses no secrets, Team ID
+# or signing certificate.
 
 name: CI
 
@@ -21,30 +27,41 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Every run on main finishes: a relay release waits for a green run, and runs
+# cancelled by each following push would leave none to wait for. A pull
+# request's older run is cancelled by its next push, since only the newest
+# commit matters there. Runs that are not for a pull request get a group of
+# their own (the run id), so nothing replaces or cancels them; a shared group
+# with cancel-in-progress off would still drop a run that is waiting.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 env:
-  # Xcode 选择：全工作流只改这一处。值应为 runner 上 Xcode.app 的完整路径，
-  # 与本机开发使用的 Xcode 版本保持一致。
+  # The single place that selects Xcode for the whole workflow. The value is
+  # the full path of Xcode.app on the runner and should match the Xcode
+  # version used for local development.
   XCODE_APP: /Applications/Xcode_27.2.app
 
 jobs:
   macos:
-    name: macOS（SwiftPM、iOS 无签名构建）
-    # 私有仓库只在手动触发时运行，原因见文件开头。
+    name: macOS (SwiftPM, iOS build and tests)
+    # Private repository: manual runs only; see the top of this file.
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - name: 检出代码
+      - name: Check out code
         uses: actions/checkout@v7
 
-      - name: 选择 Xcode
+      - name: Select Xcode
         run: |
           echo "XCODE_APP=${XCODE_APP}"
           if [ ! -d "${XCODE_APP}" ]; then
-            echo "::error::找不到 Xcode：${XCODE_APP}。请查看 runner 上的 /Applications 并在 .github/workflows/ci.yml 顶部修改 XCODE_APP。"
+            echo "::error::Xcode not found: ${XCODE_APP}. Check /Applications on the runner and change XCODE_APP at the top of .github/workflows/ci.yml."
             ls -1 /Applications | grep -i xcode || true
             exit 1
           fi
@@ -52,13 +69,13 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Mac 端构建
+      - name: Build the Mac package
         run: swift build
 
-      - name: Mac 端测试
+      - name: Test the Mac package
         run: swift test
 
-      - name: 安装 XcodeGen（如镜像未预装）
+      - name: Install XcodeGen if the image lacks it
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
@@ -66,7 +83,7 @@ jobs:
           xcodegen --version
           xcodegen generate
 
-      - name: iOS 无签名通用构建
+      - name: Build iOS (unsigned, generic device)
         run: |
           xcodebuild build \
             -project Koala.xcodeproj \
@@ -75,25 +92,146 @@ jobs:
             -derivedDataPath build/ios-derived \
             CODE_SIGNING_ALLOWED=NO
 
+      # The Makefile picks the simulator so that CI and `make test-ios` choose
+      # the same way: it reads `xcrun simctl list devices available -j` and
+      # takes the first available iPhone on the newest iOS runtime, by UDID,
+      # with no model name or UDID written here. The runner image may lack an
+      # iOS simulator runtime for this Xcode; then the step prints
+      # `xcrun simctl list runtimes` and fails. The fix is a step before this
+      # one that runs `xcodebuild -downloadPlatform iOS` (adds 5 to 10 minutes).
+      - name: Test iOS on a simulator
+        run: make test-ios IOS_RESULT_BUNDLE=build/ios-tests.xcresult
+
+      # The result bundle holds each failing assertion, logs and attachments,
+      # which the console output alone does not show.
+      - name: Upload the iOS test results on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-tests-xcresult
+          path: build/ios-tests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
   linux-relay:
-    name: Linux（中继 go vet 与测试）
+    name: Linux (relay format, vet, build and tests)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
         working-directory: relay
     steps:
-      - name: 检出代码
+      - name: Check out code
         uses: actions/checkout@v7
 
-      - name: 安装 Go（版本取自 relay/go.mod）
+      - name: Install Go (version from relay/go.mod)
         uses: actions/setup-go@v7
         with:
           go-version-file: relay/go.mod
           cache-dependency-path: relay/go.sum
 
-      - name: 静态检查
+      # Unformatted Go reaches main whenever nobody runs gofmt locally, and the
+      # next unrelated change then carries a formatting diff. Fail here and
+      # list the files instead.
+      - name: Check gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "${unformatted}" ]; then
+            echo "::error::These relay files are not gofmt-formatted; run gofmt -w on them:"
+            echo "${unformatted}"
+            exit 1
+          fi
+
+      # go.mod and go.sum must already be tidy; a diff here means a dependency
+      # change was committed without running go mod tidy.
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+      - name: Vet for Linux
         run: go vet ./...
 
-      - name: 竞态检测测试
+      # The relay also ships for macOS. Files with build constraints (such as
+      # sockbuf_unix_test.go and sockbuf_other_test.go) are only checked for
+      # the system being vetted, and a cross build skips _test.go files.
+      - name: Vet for macOS
+        run: GOOS=darwin go vet ./...
+
+      - name: Test with the race detector
         run: go test -race ./...
+
+      # Builds every target listed in relay/build.sh, the same way a release
+      # does, so a target that stops compiling is caught before a tag.
+      - name: Cross-compile every release target
+        working-directory: .
+        run: OUT_DIR="$RUNNER_TEMP/relay" VERSION=ci ./relay/build.sh
+
+  guards:
+    name: Linux (source guards, leak scan and script tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          # The leak scan reads every file; keep the job token out of .git/config.
+          persist-credentials: false
+
+      # The scanner's own tests: a broken rule would otherwise let leaks
+      # through without any failure.
+      - name: Test the leak scanner
+        run: bash scripts/tests/test-leak-scan.sh
+
+      # Source guard tests (scripts/guards/README.md): documents name files and
+      # tests that exist, the protocol and CLI references match the source,
+      # tests use reserved addresses only, the String Catalogs are complete,
+      # and two ratchets. They read the checked-out tree and use no git
+      # command, so they run before the leak scan below, which moves .git
+      # aside in the public repository. They use only the standard library,
+      # so there is no go.sum and no module cache to restore.
+      - name: Install Go (version from scripts/guards/go.mod)
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: scripts/guards/go.mod
+          cache: false
+
+      - name: Check gofmt of the source guards
+        working-directory: scripts/guards
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "${unformatted}" ]; then
+            echo "::error::These guard files are not gofmt-formatted; run gofmt -w on them:"
+            echo "${unformatted}"
+            exit 1
+          fi
+
+      - name: Vet the source guards
+        working-directory: scripts/guards
+        run: go vet ./...
+
+      # -count=1: go test caches results and only rechecks files inside the
+      # scripts/guards module, not the repository files the guards read.
+      - name: Run the source guards
+        working-directory: scripts/guards
+        run: go test -count=1 ./...
+
+      # Both repositories run the generic rules only. The private denylist
+      # stays on maintainers' machines; it is neither committed nor stored as
+      # an Actions secret.
+      #
+      # The private repository holds files that are never published (for
+      # example PROGRESS.md), so scan the snapshot that export-public.sh would
+      # publish. The export runs the scan itself.
+      - name: Leak scan of the public export (private repository)
+        if: ${{ github.event.repository.private }}
+        run: scripts/export-public.sh --allow-missing-denylist "$RUNNER_TEMP/public-export" HEAD
+
+      # The public repository is the published tree, so scan it as checked
+      # out, including any file a change adds that the export would drop.
+      # .git is moved aside first: it holds commit hashes and reflog entries
+      # that the hex40 and email rules would report, and it is not published.
+      - name: Leak scan of the checked-out tree (public repository)
+        if: ${{ !github.event.repository.private }}
+        run: |
+          mv .git "$RUNNER_TEMP/dot-git"
+          trap 'mv "$RUNNER_TEMP/dot-git" .git' EXIT
+          scripts/leak-scan.sh --allow-missing-denylist .

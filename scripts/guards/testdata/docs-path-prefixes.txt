@@ -1,0 +1,11 @@
+# Path prefixes that documents may name although they do not exist in a fresh
+# checkout. Used by TestDocsBacktickPathsExist (docs_test.go).
+#
+# Format: <prefix> | <reason>
+# A backticked path that starts with <prefix> is not checked. Only build
+# outputs belong here: they appear after a build and are ignored by git, so a
+# path under them exists on one machine and not on another.
+
+build/ | Makefile build directory (BUILD_DIR); holds the iOS derived data, the test result bundle and leak-scan exports only after make runs; ignored by .gitignore
+.build/ | SwiftPM build directory; .build/debug and .build/release exist only after swift build; ignored by .gitignore
+relay/dist/ | output of relay/build.sh and make build-relay; exists only after a relay build; ignored by relay/.gitignore
