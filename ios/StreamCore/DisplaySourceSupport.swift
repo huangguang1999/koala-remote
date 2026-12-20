@@ -29,11 +29,11 @@ internal enum DisplaySourceRowPresentation {
         showsDisplayIdentifier: Bool = false
     ) -> String {
         let identifierSuffix = showsDisplayIdentifier ? " · #\(display.displayIdentifier)" : ""
-        return "\(display.name) · \(display.logicalWidth)×\(display.logicalHeight) 点\(identifierSuffix)"
+        return String(localized: "\(display.name) · \(String(display.logicalWidth))×\(String(display.logicalHeight)) 点\(identifierSuffix)")
     }
 
     internal static func secondaryTitle(for display: PhysicalDisplayInfo) -> String {
-        "渲染 \(display.renderedPixelWidth)×\(display.renderedPixelHeight) 像素"
+        String(localized: "渲染 \(String(display.renderedPixelWidth))×\(String(display.renderedPixelHeight)) 像素")
     }
 }
 

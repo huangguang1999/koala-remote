@@ -5,18 +5,19 @@ import KoalaShared
 extension MacStreamServer {
     // MARK: - Overflowing Child Sheet / Standalone Panel Temporary Widening
 
-    public static func temporaryPanelWideningFeedbackMessage(
+    public static func temporaryPanelWideningFeedbackReason(
         panelWidth: Double,
         widenedDisplayWidth: Double
-    ) -> String {
-        let panelInt = Int(panelWidth.rounded())
-        let widenedInt = Int(widenedDisplayWidth.rounded())
-        return "弹出的面板宽 \(panelInt) pt，手机屏已临时放宽到 \(widenedInt) pt，面板关闭后恢复"
+    ) -> ProtocolReason {
+        ProtocolReason(
+            .displayWidenedForPanel,
+            String(Int(panelWidth.rounded())),
+            String(Int(widenedDisplayWidth.rounded()))
+        )
     }
 
-    public static func temporaryPanelCeilingFeedbackMessage(panelWidth: Double) -> String {
-        let panelInt = Int(panelWidth.rounded())
-        return "弹出的面板宽 \(panelInt) pt，超过手机屏上限，右侧仍有部分超出"
+    public static func temporaryPanelCeilingFeedbackReason(panelWidth: Double) -> ProtocolReason {
+        ProtocolReason(.panelWiderThanDisplayLimit, String(Int(panelWidth.rounded())))
     }
 
     public static func overflowingPanelWideningLogLine(
@@ -430,13 +431,13 @@ extension MacStreamServer {
             }
             displaySourceStateLock.unlock()
             guard stillVirtualIdle else { return }
-            let feedback = Self.temporaryPanelCeilingFeedbackMessage(panelWidth: notice.panelWidth)
+            let feedback = Self.temporaryPanelCeilingFeedbackReason(panelWidth: notice.panelWidth)
             context.channel.send(
                 .activateApplicationResponse(
                     ActivateApplicationResponsePayload(
                         processIdentifier: notice.panelOwnerPID,
                         succeeded: false,
-                        message: feedback
+                        reason: feedback
                     )
                 )
             )
@@ -710,7 +711,7 @@ extension MacStreamServer {
                     widenedWidth: actualWidenedWidth
                 )
             )
-            let feedback = Self.temporaryPanelWideningFeedbackMessage(
+            let feedback = Self.temporaryPanelWideningFeedbackReason(
                 panelWidth: request.panelWidth,
                 widenedDisplayWidth: actualWidenedWidth
             )
@@ -719,7 +720,7 @@ extension MacStreamServer {
                     ActivateApplicationResponsePayload(
                         processIdentifier: request.panelOwnerPID,
                         succeeded: true,
-                        message: feedback
+                        reason: feedback
                     )
                 )
             )

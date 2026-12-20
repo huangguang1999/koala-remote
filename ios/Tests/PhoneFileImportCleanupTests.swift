@@ -3,6 +3,41 @@ import CryptoKit
 @testable import Koala
 @testable import KoalaShared
 
+/// Fails the chosen reads so the launch Inbox sweep can be tested against a directory it
+/// cannot list and an entry whose type it cannot read. Every other call goes to FileManager.
+private final class InboxReadFailingFileManager: FileManager {
+    private let unlistableDirectoryPaths: Set<String>
+    private let unidentifiableEntryPaths: Set<String>
+
+    init(unlistableDirectories: [URL], unidentifiableEntries: [URL]) {
+        unlistableDirectoryPaths = Set(unlistableDirectories.map(Self.canonicalPath))
+        unidentifiableEntryPaths = Set(unidentifiableEntries.map(Self.canonicalPath))
+        super.init()
+    }
+
+    private static func canonicalPath(_ url: URL) -> String {
+        PhoneFileTransferStorage.canonicalFilePath(for: url, fileManager: .default)
+    }
+
+    override func contentsOfDirectory(
+        at url: URL,
+        includingPropertiesForKeys keys: [URLResourceKey]?,
+        options mask: FileManager.DirectoryEnumerationOptions = []
+    ) throws -> [URL] {
+        if unlistableDirectoryPaths.contains(Self.canonicalPath(url)) {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+    }
+
+    override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+        if unidentifiableEntryPaths.contains(Self.canonicalPath(URL(fileURLWithPath: path))) {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        return try super.attributesOfItem(atPath: path)
+    }
+}
+
 @MainActor
 final class PhoneFileImportCleanupTests: XCTestCase {
     private let testBundleID = "com.example.koala"
@@ -697,7 +732,7 @@ final class PhoneFileImportCleanupTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: customShortDir.path))
     }
 
-    func testLaunchInboxCleanupUsesAddedDateWithCreationFallbackAndTreatsMissingDatesAsOld() throws {
+    func testLaunchInboxCleanupUsesAddedDateWithCreationFallbackAndKeepsEntriesWithUnknownDates() throws {
         let sandbox = try makeSimulatedSandbox()
         let fm = FileManager.default
 
@@ -718,7 +753,7 @@ final class PhoneFileImportCleanupTests: XCTestCase {
         let fallbackCreationRecentDir = tmpInbox.appendingPathComponent("FallbackRecentDir", isDirectory: true)
         // 3) addedToDirectoryDateKey 缺失，退回 creationDateKey（15 分钟前）：删除
         let fallbackCreationOldFile = tmpInbox.appendingPathComponent("fallback-creation-old.pdf")
-        // 4) 两个时间都取不到：按旧条目删除（覆盖文件与目录）
+        // 4) 两个时间都取不到：放入时间未知，可能是还没导入的分享，文件与目录都保留
         let missingDatesFile = tmpInbox.appendingPathComponent("missing-dates.bin")
         let missingDatesDir = tmpInbox.appendingPathComponent("MissingDatesDir", isDirectory: true)
         let missingDatesDirChild = missingDatesDir.appendingPathComponent("inside.bin")
@@ -792,13 +827,15 @@ final class PhoneFileImportCleanupTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: fallbackCreationRecentFile.path), "addedToDirectoryDateKey 缺失时应退回使用 creationDateKey 保留近期文件")
         XCTAssertTrue(fm.fileExists(atPath: fallbackCreationRecentDir.path), "addedToDirectoryDateKey 缺失时目录条目也应退回使用 creationDateKey 保留")
         XCTAssertFalse(fm.fileExists(atPath: fallbackCreationOldFile.path), "退回 creationDateKey 后已满 10 分钟的文件应被清理")
-        XCTAssertFalse(fm.fileExists(atPath: missingDatesFile.path), "两个时间都取不到的文件应按旧文件清理")
-        XCTAssertFalse(fm.fileExists(atPath: missingDatesDir.path), "两个时间都取不到的目录应按旧目录清理")
+        XCTAssertTrue(fm.fileExists(atPath: missingDatesFile.path), "两个时间都取不到的文件放入时间未知，不能当旧文件删除")
+        XCTAssertTrue(fm.fileExists(atPath: missingDatesDir.path), "两个时间都取不到的目录放入时间未知，不能当旧目录删除")
+        XCTAssertTrue(fm.fileExists(atPath: missingDatesDirChild.path), "放入时间未知的目录要整体保留，里面的文件也不能删")
         XCTAssertFalse(fm.fileExists(atPath: oldChildInOldParent.path), "旧子目录中的旧文件应被清理")
         XCTAssertTrue(fm.fileExists(atPath: recentChildInOldParent.path), "旧子目录中刚放入的新文件应保留")
         XCTAssertTrue(fm.fileExists(atPath: oldParentDir.path))
 
-        // 时间推进 11 分钟后再次清扫，此前保留的条目也全部超过 10 分钟并被清空
+        // 时间推进 11 分钟后再次清扫，此前因放入时间较近而保留的条目也超过 10 分钟并被清空；
+        // 放入时间仍然读不到的条目继续保留。
         PhoneFileTransferStorage.cleanUpInboxes(
             temporaryDirectory: sandbox.realTmp,
             documentsDirectory: sandbox.realDocuments,
@@ -816,6 +853,78 @@ final class PhoneFileImportCleanupTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: fallbackCreationRecentDir.path))
         XCTAssertFalse(fm.fileExists(atPath: recentChildInOldParent.path))
         XCTAssertFalse(fm.fileExists(atPath: oldParentDir.path))
+        XCTAssertTrue(fm.fileExists(atPath: missingDatesFile.path))
+        XCTAssertTrue(fm.fileExists(atPath: missingDatesDirChild.path))
+    }
+
+    func testLaunchInboxCleanupKeepsDirectoriesItCannotListOrIdentify() throws {
+        let sandbox = try makeSimulatedSandbox()
+        let fm = FileManager.default
+
+        let tmpInbox = try XCTUnwrap(
+            PhoneFileTransferStorage.temporaryInboxDirectory(
+                in: sandbox.realTmp,
+                bundleIdentifier: testBundleID
+            )
+        )
+        try fm.createDirectory(at: tmpInbox, withIntermediateDirectories: true)
+
+        // 1) 2 小时前放入的子目录，里面有 1 分钟前刚放入的文件，但这次列不出子目录的内容
+        let unlistableDir = tmpInbox.appendingPathComponent("UnlistableFolder", isDirectory: true)
+        let unlistableChild = unlistableDir.appendingPathComponent("recent-share.pdf")
+        // 2) 2 小时前放入的子目录，里面有刚放入的文件，但读不到它是文件还是目录
+        let unidentifiableDir = tmpInbox.appendingPathComponent("UnidentifiableFolder", isDirectory: true)
+        let unidentifiableChild = unidentifiableDir.appendingPathComponent("recent-photo.heic")
+        // 3) 对照：日期和类型都读得到的旧文件照常删除
+        let oldReadableFile = tmpInbox.appendingPathComponent("old-readable.bin")
+        // 4) 旧的符号链接指向 Inbox 外的目录：只删链接本身，不进入链接，也不碰它指向的内容
+        let outsideDir = sandbox.root.appendingPathComponent("OutsideInbox", isDirectory: true)
+        let outsideFile = outsideDir.appendingPathComponent("keep.txt")
+        let oldLink = tmpInbox.appendingPathComponent("old-link")
+
+        try fm.createDirectory(at: unlistableDir, withIntermediateDirectories: true)
+        try Data("unlistable".utf8).write(to: unlistableChild)
+        try fm.createDirectory(at: unidentifiableDir, withIntermediateDirectories: true)
+        try Data("unidentifiable".utf8).write(to: unidentifiableChild)
+        try Data("old".utf8).write(to: oldReadableFile)
+        try fm.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        try Data("outside".utf8).write(to: outsideFile)
+        try fm.createSymbolicLink(at: oldLink, withDestinationURL: outsideDir)
+
+        func canonical(_ url: URL) -> String {
+            PhoneFileTransferStorage.canonicalFilePath(for: url, fileManager: fm)
+        }
+
+        let baseNow = Date(timeIntervalSince1970: 1_800_000_000)
+        let recentPaths: Set<String> = [canonical(unlistableChild), canonical(unidentifiableChild)]
+        let failingFileManager = InboxReadFailingFileManager(
+            unlistableDirectories: [unlistableDir],
+            unidentifiableEntries: [unidentifiableDir]
+        )
+
+        PhoneFileTransferStorage.cleanUpInboxes(
+            temporaryDirectory: sandbox.realTmp,
+            documentsDirectory: sandbox.realDocuments,
+            bundleIdentifier: testBundleID,
+            now: baseNow,
+            minimumRetentionAge: 10 * 60,
+            entryResourceDates: { url in
+                let added = recentPaths.contains(canonical(url))
+                    ? baseNow.addingTimeInterval(-60)
+                    : baseNow.addingTimeInterval(-2 * 3600)
+                return (addedToDirectoryDate: added, creationDate: added)
+            },
+            fileManager: failingFileManager
+        )
+
+        XCTAssertTrue(fm.fileExists(atPath: unlistableDir.path), "列不出内容的目录不能当空目录删除")
+        XCTAssertTrue(fm.fileExists(atPath: unlistableChild.path), "列不出内容的目录里刚放入的文件必须保留")
+        XCTAssertTrue(fm.fileExists(atPath: unidentifiableDir.path), "读不到类型的条目不能当普通文件删除")
+        XCTAssertTrue(fm.fileExists(atPath: unidentifiableChild.path), "读不到类型的目录里刚放入的文件必须保留")
+        XCTAssertFalse(fm.fileExists(atPath: oldReadableFile.path), "日期和类型都读得到的旧文件应照常清理")
+        XCTAssertNil(try? fm.destinationOfSymbolicLink(atPath: oldLink.path), "旧的符号链接本身应被清理")
+        XCTAssertTrue(fm.fileExists(atPath: outsideFile.path), "清理不能经符号链接删除 Inbox 外的文件")
+        XCTAssertTrue(fm.fileExists(atPath: tmpInbox.path), "Inbox 根目录本身仍保留")
     }
 
     private func makeSimulatedSandbox() throws -> SimulatedSandbox {

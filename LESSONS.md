@@ -34,29 +34,6 @@ here until they either come back or expire.
 
 ## Lessons
 
-**A failed read, decode or operation means "unknown": keep what was saved,
-and treat it neither as empty nor as old.**
-- Why: a lost pairing record or window restore record makes the user pair
-  again or find the window by hand, which costs far more than one error.
-- 2026-12-17: when a second pull of a full-screen window failed, the failure
-  path deleted the restore record that the first pull had saved.
-  `testFailedSubsequentPullPreservesExistingPulledWindowRecord`.
-- 2026-12-19: moving the phone's pairing key into the Keychain stopped
-  writing the `secretKeyHex` field that the previous release requires, so
-  that release could not decode any saved Mac after a downgrade; a failed
-  migration could also pick a stale Keychain value.
-  `testPersistedJSONStillDecodesWithLegacyStrictDecoderRequiringSecretKeyHex`,
-  `testWhenKeychainWriteFailsLoadUsesUserDefaultsSecretNotStaleKeychainValue`.
-- Done right: `PairingKeyStore.loadOrCreateSecretKey` throws when the stored
-  key cannot be read instead of generating a new one, and
-  `RelayConfigurationFileStore.loadState` returns `.invalid` for a file that
-  does not parse, separate from `.notConfigured`.
-- Rules: "A failed read or decode means unknown" in
-  [What a change contains](docs/code-standards.md#what-a-change-contains)
-  and "Stored data stays readable by the previous release" in
-  [Protocol and storage changes](docs/code-standards.md#protocol-and-storage-changes).
-- Seen 2× (2026-12-17, 2026-12-19).
-
 **Measure before calling a test flaky, fix the cause rather than the
 timeout, and when the result depends on an operating system default, let CI
 on that system decide.**
@@ -80,9 +57,31 @@ on that system decide.**
   sent, so on a slow machine the count rose by 2. A 0.1 s delay on the file
   transfer queue failed it 5 of 5 runs; after the test waits for the
   automatic request it passed 20 of 20 with the delay.
+- 2026-12-20: `testProtocolV5SessionNeverSendsOrAcceptsFileTransferMessages`
+  failed 2 of 150 runs because the failed items and the list error were
+  published in two main-queue blocks; after one block it passed 150 of 150.
+  The listener tests in `KoalaMacAppSupportTests` probed a port by binding
+  port 0 and closing it, and under load another process took it in 10 of
+  900 starts; picking a port below the automatic range failed 0 of 1800.
 - Rules: the flaky-test and operating-system rows in
   [Tests](docs/code-standards.md#tests).
 - Seen 2× (2026-12-19, 2026-12-20).
+
+**Publish a change that others observe as one step: related values go out
+in one main-queue block, and a replacement is live before what it replaces
+is invalidated.**
+- Why: an observer that runs between two steps sees a state that should
+  never exist, and acts on it.
+- 2026-12-20: for a Mac without file transfer, the phone failed the queued
+  transfers and set the list error in separate main-queue blocks, so the
+  panel could show failed items without a reason.
+  `testOldMacFailsQueuedTransfersAndShowsListErrorInOneMainQueueUpdate`.
+- 2026-12-20: replacing the video decoder invalidated the old one before
+  the new one and its generation were published, so a frame still decoding
+  on the old decoder counted as a decode failure and asked the Mac for an
+  extra keyframe.
+  `testDecoderReplacementIgnoresInFlightFrameFailingBecauseOldDecoderWasInvalidated`.
+- Seen 1× (2026-12-20).
 
 **When a file or symbol moves, splits or is renamed, the same commit updates
 every document that names it, and a fact a document states (a protocol
@@ -120,6 +119,13 @@ name.**
 
 ## Moved to the code standards
 
+- **A failed read, decode or operation means "unknown": keep what was saved,
+  and treat it neither as empty nor as old** (Seen 3×: 2026-12-17,
+  2026-12-19, 2026-12-20). Now in
+  [What a change contains](docs/code-standards.md#what-a-change-contains)
+  and [Protocol and storage changes](docs/code-standards.md#protocol-and-storage-changes).
+  No guard: whether a failure path keeps or deletes data depends on what
+  the data is, which a script cannot tell.
 - **A fix covers every path and entry point with the same behavior** (Seen 3×:
   2026-12-10, 2026-12-17, 2026-12-18). Now in
   [What a change contains](docs/code-standards.md#what-a-change-contains).

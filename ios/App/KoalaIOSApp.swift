@@ -266,7 +266,7 @@ struct KoalaIOSApp: App {
                                 sourceFilesAreOwnedCopies: true
                             )
                         } catch {
-                            session.fileTransferController.reportImportFailure("无法读取或拷贝分享来的文件")
+                            session.fileTransferController.reportImportFailure(String(localized: "无法读取或拷贝分享来的文件"))
                         }
                         session.isFileSheetPresented = true
                     }

@@ -154,12 +154,12 @@ public final class WindowAndApplicationManager {
         /// Width the window refused to shrink below; 0 when it fits the virtual display.
         public let minimumWidth: Double
         /// User-facing failure reason when `moved == false`; nil when `moved == true` or for `.ownWindow`.
-        public let failureMessage: String?
+        public let failureReason: ProtocolReason?
 
-        public init(moved: Bool, minimumWidth: Double, failureMessage: String? = nil) {
+        public init(moved: Bool, minimumWidth: Double, failureReason: ProtocolReason? = nil) {
             self.moved = moved
             self.minimumWidth = minimumWidth
-            self.failureMessage = failureMessage
+            self.failureReason = failureReason
         }
     }
 
@@ -288,7 +288,7 @@ public final class WindowAndApplicationManager {
                 MoveWindowResponsePayload(
                     windowIdentifier: request.windowIdentifier,
                     succeeded: false,
-                    message: "测试模式安全限制：禁止移动非本进程窗口"
+                    reason: ProtocolReason(.testModeWindowMoveBlocked)
                 ),
                 0
             )
@@ -302,7 +302,7 @@ public final class WindowAndApplicationManager {
                     MoveWindowResponsePayload(
                         windowIdentifier: request.windowIdentifier,
                         succeeded: false,
-                        message: "虚拟显示器未就绪"
+                        reason: ProtocolReason(.virtualDisplayNotReady)
                     ),
                     0
                 )
@@ -336,7 +336,7 @@ public final class WindowAndApplicationManager {
                     MoveWindowResponsePayload(
                         windowIdentifier: request.windowIdentifier,
                         succeeded: pullResult.moved,
-                        message: pullResult.moved ? "已移动本进程窗口" : "移动本进程窗口失败"
+                        reason: ProtocolReason(pullResult.moved ? .ownWindowMoved : .ownWindowMoveFailed)
                     ),
                     pullResult.minimumWidth
                 )
@@ -357,7 +357,7 @@ public final class WindowAndApplicationManager {
                     MoveWindowResponsePayload(
                         windowIdentifier: request.windowIdentifier,
                         succeeded: result.succeeded,
-                        message: result.succeeded ? "已移动本进程窗口" : "移动本进程窗口失败"
+                        reason: ProtocolReason(result.succeeded ? .ownWindowMoved : .ownWindowMoveFailed)
                     ),
                     0
                 )
@@ -372,14 +372,14 @@ public final class WindowAndApplicationManager {
                 MoveWindowResponsePayload(
                     windowIdentifier: request.windowIdentifier,
                     succeeded: false,
-                    message: "未找到目标 AXUIElement 窗口"
+                    reason: ProtocolReason(.windowNotFound)
                 ),
                 0
             )
         }
 
         let ok: Bool
-        let responseMessage: String
+        let responseReason: ProtocolReason
         var pulledMinimumWidth: Double = 0
         switch request.target {
         case .toVirtualDisplay:
@@ -396,7 +396,7 @@ public final class WindowAndApplicationManager {
             )
             ok = pullResult.moved
             pulledMinimumWidth = pullResult.minimumWidth
-            responseMessage = Self.moveWindowToVirtualDisplayResponseMessage(
+            responseReason = Self.moveWindowToVirtualDisplayResponseReason(
                 pullResult: pullResult,
                 applicationName: appName
             )
@@ -413,7 +413,7 @@ public final class WindowAndApplicationManager {
                 targetRect: restoreTarget,
                 operations: Self.frameOperations(for: .axWindow(axWindow))
             ).succeeded
-            responseMessage = ok ? "窗口移动完成" : "AX 设置窗口位置失败"
+            responseReason = ProtocolReason(ok ? .windowMoved : .windowPositionFailed)
         }
         if ok {
             _ = AXUIElementPerformAction(axWindow, kAXRaiseAction as CFString)
@@ -422,7 +422,7 @@ public final class WindowAndApplicationManager {
             MoveWindowResponsePayload(
                 windowIdentifier: request.windowIdentifier,
                 succeeded: ok,
-                message: responseMessage
+                reason: responseReason
             ),
             pulledMinimumWidth
         )
@@ -501,8 +501,8 @@ public final class WindowAndApplicationManager {
                 break
             case .exited:
                 exitedFullScreen = true
-            case .failed(let message):
-                return PullResult(moved: false, minimumWidth: 0, failureMessage: message)
+            case .failed(let reason):
+                return PullResult(moved: false, minimumWidth: 0, failureReason: reason)
             }
         }
 
@@ -515,10 +515,10 @@ public final class WindowAndApplicationManager {
         )
         let moved = (outcome == .landed)
         guard moved else {
-            let failureMessage: String? = target.usesAccessibilityWindowFlow
-                ? "\(applicationName) 的窗口没能移到手机屏"
+            let failureReason: ProtocolReason? = target.usesAccessibilityWindowFlow
+                ? ProtocolReason(.windowPullFailed, ProtocolReason.applicationNameArgument(applicationName))
                 : nil
-            return PullResult(moved: false, minimumWidth: 0, failureMessage: failureMessage)
+            return PullResult(moved: false, minimumWidth: 0, failureReason: failureReason)
         }
 
         var minimumWidth = Self.measuredMinimumWidth(appliedFrame: operations.readFrame(), requestedRect: targetRect)
@@ -557,7 +557,7 @@ public final class WindowAndApplicationManager {
             recentlyRestoredWindows.removeValue(forKey: windowIdentifier)
             pulledWindowsLock.unlock()
         }
-        return PullResult(moved: true, minimumWidth: minimumWidth, failureMessage: nil)
+        return PullResult(moved: true, minimumWidth: minimumWidth, failureReason: nil)
     }
 
     public struct PulledWindowsMonitoringSummary: Equatable, Sendable {
@@ -768,14 +768,14 @@ public final class WindowAndApplicationManager {
         )
         return (
             pullResult: pullResult,
-            activateMessage: Self.activateApplicationPullResponseMessage(
+            activateMessage: Self.activateApplicationPullResponseReason(
                 pullResult: pullResult,
                 applicationName: applicationName
-            ),
-            moveMessage: Self.moveWindowToVirtualDisplayResponseMessage(
+            ).chineseText,
+            moveMessage: Self.moveWindowToVirtualDisplayResponseReason(
                 pullResult: pullResult,
                 applicationName: applicationName
-            )
+            ).chineseText
         )
     }
 
@@ -1271,7 +1271,7 @@ public final class WindowAndApplicationManager {
     private enum FullScreenExitOutcome: Equatable {
         case notFullScreen
         case exited
-        case failed(message: String)
+        case failed(reason: ProtocolReason)
     }
 
     private static func exitFullScreenIfNeeded(
@@ -1286,9 +1286,9 @@ public final class WindowAndApplicationManager {
             return .notFullScreen
         }
         logSink("[Window] \(applicationName) 的窗口处于全屏，先退出全屏")
-        let failMessage = "\(applicationName) 正在全屏显示，没能退出全屏。请先在 Mac 上退出全屏再试"
+        let failReason = ProtocolReason(.fullScreenExitFailed, ProtocolReason.applicationNameArgument(applicationName))
         guard operations.isFullScreenSettable(), operations.setFullScreen(false) else {
-            return .failed(message: failMessage)
+            return .failed(reason: failReason)
         }
 
         let effectiveTimeout = max(0, timeout)
@@ -1318,7 +1318,7 @@ public final class WindowAndApplicationManager {
                     logSink("[Window] \(applicationName) 的窗口退出全屏后 \(timeoutText) 秒内过渡没有结束，仍尝试移动")
                     return .exited
                 }
-                return .failed(message: failMessage)
+                return .failed(reason: failReason)
             }
             let step = min(effectivePollInterval, remainingBudget)
             operations.sleep(step)
@@ -1407,7 +1407,7 @@ public final class WindowAndApplicationManager {
            !bundleID.isEmpty {
             return bundleID
         }
-        return "该应用"
+        return ProtocolReason.unnamedApplicationChineseName
     }
 
     private static func readAXFrame(_ axWindow: AXUIElement) -> CGRect? {
@@ -1507,7 +1507,7 @@ public final class WindowAndApplicationManager {
             return ActivateApplicationResponsePayload(
                 processIdentifier: request.processIdentifier,
                 succeeded: false,
-                message: "测试模式安全限制：禁止激活非本进程应用"
+                reason: ProtocolReason(.testModeActivationBlocked)
             )
         }
         let runningApp = NSRunningApplication(processIdentifier: request.processIdentifier)
@@ -1516,14 +1516,14 @@ public final class WindowAndApplicationManager {
             return ActivateApplicationResponsePayload(
                 processIdentifier: request.processIdentifier,
                 succeeded: false,
-                message: "目标应用未运行"
+                reason: ProtocolReason(.applicationNotRunning)
             )
         }
         _ = app.activate()
         return ActivateApplicationResponsePayload(
             processIdentifier: app.processIdentifier,
             succeeded: true,
-            message: "已激活应用"
+            reason: ProtocolReason(.applicationActivated)
         )
     }
 
@@ -1545,7 +1545,7 @@ public final class WindowAndApplicationManager {
                 ActivateApplicationResponsePayload(
                     processIdentifier: request.processIdentifier,
                     succeeded: false,
-                    message: "测试模式安全限制：禁止激活或移动非本进程应用"
+                    reason: ProtocolReason(.testModeActivationAndMoveBlocked)
                 ),
                 0
             )
@@ -1555,7 +1555,7 @@ public final class WindowAndApplicationManager {
                 ActivateApplicationResponsePayload(
                     processIdentifier: request.processIdentifier,
                     succeeded: false,
-                    message: "虚拟显示器未就绪"
+                    reason: ProtocolReason(.virtualDisplayNotReady)
                 ),
                 0
             )
@@ -1569,7 +1569,7 @@ public final class WindowAndApplicationManager {
                 ActivateApplicationResponsePayload(
                     processIdentifier: request.processIdentifier,
                     succeeded: false,
-                    message: "目标应用未运行"
+                    reason: ProtocolReason(.applicationNotRunning)
                 ),
                 0
             )
@@ -1584,7 +1584,7 @@ public final class WindowAndApplicationManager {
                     ActivateApplicationResponsePayload(
                         processIdentifier: app.processIdentifier,
                         succeeded: false,
-                        message: "应用已激活，但当前无可移动窗口"
+                        reason: ProtocolReason(.applicationHasNoMovableWindow)
                     ),
                     0
                 )
@@ -1616,7 +1616,7 @@ public final class WindowAndApplicationManager {
                 ActivateApplicationResponsePayload(
                     processIdentifier: app.processIdentifier,
                     succeeded: anyMoved,
-                    message: anyMoved ? "已激活并铺满手机屏" : "应用窗口设置位置失败"
+                    reason: ProtocolReason(anyMoved ? .applicationActivatedAndFilled : .applicationWindowPositionFailed)
                 ),
                 widestMinimumWidth
             )
@@ -1683,19 +1683,19 @@ public final class WindowAndApplicationManager {
                 ActivateApplicationResponsePayload(
                     processIdentifier: processIdentifier,
                     succeeded: pullResult.moved,
-                    message: Self.activateApplicationPullResponseMessage(
+                    reason: Self.activateApplicationPullResponseReason(
                         pullResult: pullResult,
                         applicationName: applicationName
                     )
                 ),
                 pullResult.minimumWidth
             )
-        case .notFound(let userMessage, _):
+        case .notFound(let reason, _):
             return (
                 ActivateApplicationResponsePayload(
                     processIdentifier: processIdentifier,
                     succeeded: false,
-                    message: userMessage
+                    reason: reason
                 ),
                 0
             )

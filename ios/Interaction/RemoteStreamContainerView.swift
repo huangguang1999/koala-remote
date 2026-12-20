@@ -500,7 +500,7 @@ public struct RemoteStreamContainerView: View {
                     VStack(spacing: 2) {
                         HStack(spacing: 3) {
                             KoalaStatusDot(color: connectionPathDotColor, size: 5)
-                            Text(path.displayTitle)
+                            Text(path.localizedTitle)
                                 .font(.system(size: 9.5, weight: .semibold))
                                 .foregroundStyle(DesignSystem.Colors.secondaryText)
                                 .lineLimit(1)
@@ -517,7 +517,7 @@ public struct RemoteStreamContainerView: View {
                     .clipShape(RoundedRectangle(cornerRadius: DesignSystem.Radius.tag, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("连接路径与延迟：\(path.displayTitle) \(session.formattedRTTDisplayText)")
+                .accessibilityLabel("连接路径与延迟：\(path.localizedTitle) \(session.formattedRTTDisplayText)")
             }
 
             streamBarIconButton(
@@ -604,7 +604,7 @@ public struct RemoteStreamContainerView: View {
         )
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         session.interactionMode = (session.interactionMode == .trackpad) ? .directTouch : .trackpad
-        showToast(String(localized: "已切换为\(session.interactionMode.displayTitle)模式"))
+        showToast(String(localized: "已切换为\(String(localized: session.interactionMode.localizedTitle))模式"))
     }
 
     private func activateDictationInput() {

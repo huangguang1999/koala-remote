@@ -78,6 +78,7 @@ adjustment appends a `[RATE_ADAPT]` line.
 | `MacServerOptions`, `parseServeArguments` | `ServeArguments.swift` |
 | `AccessibilityApplicationLocator`, `MacActiveSessionSummary` | `AccessibilityApplicationLocator.swift`, `MacActiveSessionSummary.swift` |
 | `FairMessageTransportChannel` | `Sources/KoalaShared/FairMessageTransportChannel.swift` |
+| `PeerVersionGatedChannel` | `PeerVersionGatedChannel.swift` (wraps each session's channel and removes protocol 9 reason codes for older phones) |
 | `MacAudioStream.swift` internals: `MacAudioSessionController`, `ScreenCaptureMacAudioCaptureSource` | `MacAudioStream.swift` |
 | `MacFileTransferController` | `MacFileTransferController.swift` |
 | `MacStatusMonitor`, `MacUnlockManager`, `ASCIIKeyboardLayoutReverseMapper`, `HIDLockScreenKeystrokeTyper` | `MacStatusAndUnlockManager.swift` |
@@ -149,6 +150,16 @@ and the relay from `RelayConfigurationFileStore` (`~/.config/koala/relay.json`)
 when present, and does not open a LAN listener. It shows the pairing QR
 code, polls permissions, and manages login item and keep-awake settings.
 
+The app's text is looked up in `mac/App/Localizable.xcstrings` (source
+language zh-Hans). Text it takes from `KoalaMacKit` goes through
+`String(localized:)` as well: `SessionConnectionPath.localizedTitle` and
+`RelayConfigurationStoreError.localizedMessage` in
+`Sources/KoalaMacKit/MacAppLocalizedText.swift`, and the listener failure
+reason from `MacStreamServer.describeListenerFailure`. `koala-mac` has no
+String Catalog, so the same lookups return the Chinese key there, and
+`displayTitle` and `errorDescription`, which the command-line output and
+the logs print, stay Chinese.
+
 ## Data flow
 
 1. A phone connects (LAN listener, USB tunnel, or relay loopback). The
@@ -163,6 +174,9 @@ code, polls permissions, and manages login item and keep-awake settings.
 4. Input, clipboard, window, application, unlock, audio, and file messages
    are handled on the session; file messages go through
    `FairMessageTransportChannel` so control messages are not blocked.
+   Results report their reason as a `ProtocolReason`; the session channel,
+   a `PeerVersionGatedChannel`, drops the code for a phone below protocol 9,
+   which then reads the same Chinese text as before.
 5. When the session ends, pulled windows are restored, the virtual display
    is destroyed, and `PowerAssertionManager` and audio are stopped.
 
@@ -181,6 +195,11 @@ Under `Tests/KoalaMacTests/`:
 - `MacFileTransferControllerTests.swift`
 - `MacUnlockManagerTests.swift`
 - `ClipboardSyncManagerTests.swift`
+- `ProtocolReasonGateTests.swift`: a phone below protocol 9 receives the
+  protocol 8 payload with the Chinese reason; a phone on protocol 9 also gets
+  the reason code.
 - `FinalFrameDeliveryTrackerTests.swift`, `VideoDiagnosticsReporterTests.swift`
 - `UsbmuxdDeviceConnectorLifecycleTests.swift`, `UsbmuxdDeviceConnectorRetryTests.swift`
 - `KoalaMacAppSupportTests.swift`, `KoalaLogLineTimestamperTests.swift`, `KoalaLogRedactionTests.swift`
+- `MacAppLocalizedTextTests.swift`: the texts the menu bar app looks up in
+  its String Catalog are the Chinese texts the code produced before.

@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 import CryptoKit
 @testable import Koala
 @testable import KoalaShared
@@ -101,6 +102,43 @@ final class PhoneFileTransferControllerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: documents.appendingPathComponent("cancel.txt").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: documents.appendingPathComponent("cancel.txt.koala-part").path))
         XCTAssertTrue(partFiles(in: downloadsTemporaryDirectory).isEmpty)
+    }
+
+    func testOldMacFailsQueuedTransfersAndShowsListErrorInOneMainQueueUpdate() async throws {
+        let root = try temporaryDirectory()
+        let uploadURL = root.appendingPathComponent("queued.txt")
+        try Data("queued".utf8).write(to: uploadURL)
+        let controller = PhoneFileTransferController(
+            uploadsDirectory: root.appendingPathComponent("uploads"),
+            documentsDirectory: root.appendingPathComponent("documents"),
+            downloadsTemporaryDirectory: root.appendingPathComponent("download-parts")
+        )
+        controller.enqueueIncomingFiles([uploadURL])
+        controller.download(.init(name: "remote.txt", size: 1, modificationTimestampNanoseconds: 1))
+        await drain(controller)
+        XCTAssertEqual(controller.items.map(\.state), [.waitingForConnection, .waitingForConnection])
+
+        // Record the list error every time a failed item is published. When items and the error are
+        // published in separate main-queue blocks, the first failed items arrive with no error.
+        let reason = "Mac 版本较旧不支持传文件"
+        var listErrorsSeenWithFailedItems: [String?] = []
+        let subscription = controller.$items.sink { items in
+            if items.contains(where: { $0.state == .failed(reason) }) {
+                listErrorsSeenWithFailedItems.append(controller.remoteListError)
+            }
+        }
+        defer { subscription.cancel() }
+
+        controller.updateConnection(isAuthenticated: true, supportsFiles: false, path: .lan)
+        await drain(controller)
+
+        XCTAssertEqual(controller.items.map(\.state), [.failed(reason), .failed(reason)])
+        XCTAssertEqual(controller.remoteListError, reason)
+        XCTAssertEqual(
+            listErrorsSeenWithFailedItems,
+            [reason],
+            "两个条目的失败应在一次更新里发布，并且发布时列表错误已经是同一个原因"
+        )
     }
 
     func testOwnedImportMovesOnceAndCancellationOrFailureRemovesTemporaryCopies() async throws {

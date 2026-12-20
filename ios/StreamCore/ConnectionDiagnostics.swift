@@ -14,19 +14,19 @@ enum ConnectionStage: String, Equatable, Sendable {
     var displayTitle: String {
         switch self {
         case .connectingMac:
-            return "连接 Mac"
+            return String(localized: "连接 Mac")
         case .connectingRelay:
-            return "连接中继服务器"
+            return String(localized: "连接中继服务器")
         case .waitingForMac:
-            return "等待 Mac 上线"
+            return String(localized: "等待 Mac 上线")
         case .waitingForUSB:
-            return "等待 Mac 经 USB 连入"
+            return String(localized: "等待 Mac 经 USB 连入")
         case .authenticating:
-            return "端到端认证"
+            return String(localized: "端到端认证")
         case .waitingForFirstFrame:
-            return "等待首帧"
+            return String(localized: "等待首帧")
         case .operational:
-            return "可操作"
+            return String(localized: "可操作")
         }
     }
 
@@ -67,15 +67,15 @@ enum ConnectionDiagnosticEventResult: Equatable, Sendable {
     var displayText: String {
         switch self {
         case .started:
-            return "开始"
+            return String(localized: "开始")
         case .inProgress:
-            return "进行中"
+            return String(localized: "进行中")
         case .succeeded:
-            return "成功"
+            return String(localized: "成功")
         case .failed(let reason):
-            return "失败：\(reason)"
+            return String(localized: "失败：\(reason)")
         case .automaticReconnect(let count):
-            return "第 \(count) 次自动重连"
+            return String(localized: "第 \(String(count)) 次自动重连")
         }
     }
 }
@@ -382,31 +382,31 @@ enum ConnectionDiagnosticsTextBuilder {
     ) -> String {
         let relaySummary = relayAddressSummary(report.relayHost)
         var lines = [
-            "Koala 连接诊断",
-            "生成时间：\(eventTimestamp(report.generatedAt))",
-            "App 版本：\(report.appVersion)（构建号 \(report.buildNumber)）",
-            "iOS 版本：\(report.systemVersion)",
-            "机型：\(report.deviceModel)",
-            "当前路径：\(report.currentPath)",
-            "往返延迟：\(report.roundTripTime)",
-            "帧率：\(report.framesPerSecond) fps",
-            "接收码率：\(formatBitrate(report.receiveBitrateMbps))",
-            "Mac 声音：\(report.audioStatistics.displayText)",
-            "编码与刷新率：\(report.codecAndRefreshRate)",
-            "显示器尺寸：\(report.virtualDisplaySize)",
-            "中继地址：\(relaySummary)",
-            "中继状态：\(relayStatusSummary(report.relayStatus))",
-            "最近一次已知的 Mac 状态：\(report.lastKnownMacState)",
-            "本次运行自动重连次数：\(report.automaticReconnectCount)",
-            "本次连接耗时：\(report.connectionDuration.map(formatDuration) ?? "--")",
-            "最近连接事件（最多 20 条）："
+            String(localized: "Koala 连接诊断"),
+            String(localized: "生成时间：\(eventTimestamp(report.generatedAt))"),
+            String(localized: "App 版本：\(report.appVersion)（构建号 \(report.buildNumber)）"),
+            String(localized: "iOS 版本：\(report.systemVersion)"),
+            String(localized: "机型：\(report.deviceModel)"),
+            String(localized: "当前路径：\(report.currentPath)"),
+            String(localized: "往返延迟：\(report.roundTripTime)"),
+            String(localized: "帧率：\(String(report.framesPerSecond)) fps"),
+            String(localized: "接收码率：\(formatBitrate(report.receiveBitrateMbps))"),
+            String(localized: "Mac 声音：\(report.audioStatistics.displayText)"),
+            String(localized: "编码与刷新率：\(report.codecAndRefreshRate)"),
+            String(localized: "显示器尺寸：\(report.virtualDisplaySize)"),
+            String(localized: "中继地址：\(relaySummary)"),
+            String(localized: "中继状态：\(relayStatusSummary(report.relayStatus))"),
+            String(localized: "最近一次已知的 Mac 状态：\(report.lastKnownMacState)"),
+            String(localized: "本次运行自动重连次数：\(String(report.automaticReconnectCount))"),
+            String(localized: "本次连接耗时：\(report.connectionDuration.map(formatDuration) ?? "--")"),
+            String(localized: "最近连接事件（最多 20 条）：")
         ]
         if report.events.isEmpty {
-            lines.append("无")
+            lines.append(String(localized: "无"))
         } else {
             for event in report.events.suffix(20) {
                 lines.append(
-                    "\(eventTimestamp(event.timestamp)) | \(event.path.displayTitle) | \(event.stage.displayTitle) | \(event.result.displayText)"
+                    "\(eventTimestamp(event.timestamp)) | \(event.path.localizedTitle) | \(event.stage.displayTitle) | \(event.result.displayText)"
                 )
             }
         }
@@ -421,39 +421,40 @@ enum ConnectionDiagnosticsTextBuilder {
     /// 不回显主机名、路径、端口或查询参数。
     static func relayAddressSummary(_ rawValue: String) -> String {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != "未配置" else {
-            return "未配置"
+        let notConfigured = String(localized: "未配置")
+        guard !trimmed.isEmpty, trimmed != notConfigured else {
+            return notConfigured
         }
         let lowered = trimmed.lowercased()
         if lowered.hasPrefix("wss://") {
-            return "已配置（wss）"
+            return String(localized: "已配置（wss）")
         }
         if lowered.hasPrefix("ws://") {
-            return "已配置（ws）"
+            return String(localized: "已配置（ws）")
         }
-        return "已配置"
+        return String(localized: "已配置")
     }
 
     /// 中继状态字段只允许已知固定文案与带数字的固定模板，其余一律收敛为「未知」。
     static func relayStatusSummary(_ rawValue: String) -> String {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fixedValues: Set<String> = [
-            "未配置",
-            "待命（当前走USB）",
-            "待命（当前走局域网）",
-            "待命（当前走中继）",
-            "已配置（待命）",
-            "正在连接中继…",
-            "已通过中继连接",
-            "Mac 不在线：中继上没有这台 Mac",
-            "中继令牌错误",
-            "中继请求无效：房间号格式不正确",
-            "中继繁忙：当前房间的连接数已达上限，请稍后重试",
-            "中继连接已断开：单条消息或转发积压超过上限",
-            "中继协议错误：配对完成前发送了数据（1008）",
-            "连不上中继服务器",
-            "未配置中继服务器：请先在 Mac 端配置中继并同步配对信息"
+        var fixedValues: Set<String> = [
+            String(localized: "未配置"),
+            String(localized: "已配置（待命）"),
+            String(localized: "正在连接中继…"),
+            String(localized: "已通过中继连接"),
+            RelayConnectionError.macOffline.userFacingMessage,
+            RelayConnectionError.unauthorizedToken.userFacingMessage,
+            RelayConnectionError.invalidRoomIdentifier.userFacingMessage,
+            RelayConnectionError.roomLimitExceeded.userFacingMessage,
+            RelayConnectionError.payloadOrBacklogTooLarge.userFacingMessage,
+            RelayConnectionError.dataBeforePaired.userFacingMessage,
+            RelayConnectionError.unreachable(nil).userFacingMessage,
+            RelayConnectionError.notConfigured.userFacingMessage
         ]
+        for path in SessionConnectionPath.allCases {
+            fixedValues.insert(String(localized: "待命（当前走\(path.localizedTitle)）"))
+        }
         if fixedValues.contains(trimmed) {
             return trimmed
         }
@@ -465,15 +466,15 @@ enum ConnectionDiagnosticsTextBuilder {
         if trimmed.hasPrefix("中继连接已断开（代码 "),
            trimmed.hasSuffix("）"),
            let code = Int(trimmed.dropFirst("中继连接已断开（代码 ".count).dropLast()) {
-            return "中继连接已断开（代码 \(code)）"
+            return RelayConnectionError.unexpectedCloseCode(code).userFacingMessage
         }
-        return "未知"
+        return String(localized: "未知")
     }
 
     /// 如果中继原始值里带有主机名或地址，导出文本中任何位置出现它都要隐藏。
     private static func relayLiteralCandidates(_ rawRelayHost: String) -> [String] {
         let trimmed = rawRelayHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != "未配置" else { return [] }
+        guard !trimmed.isEmpty, trimmed != String(localized: "未配置") else { return [] }
         var candidates: [String] = [trimmed]
         if let components = URLComponents(string: trimmed) {
             if let host = components.host, !host.isEmpty {
@@ -495,12 +496,12 @@ enum ConnectionDiagnosticsTextBuilder {
     ) -> String {
         var result = LogRedaction.redact(
             text,
-            placeholder: "[已隐藏]",
+            placeholder: String(localized: "[已隐藏]"),
             sensitiveValues: additionalLiteralsToHide + sensitiveValues,
             expandSensitiveValueVariants: true
         )
         // 最终兜底：无论各字段内容如何变化，整段导出文本最后再经过一次统一脱敏。
-        result = LogRedaction.redact(result, placeholder: "[已隐藏]")
+        result = LogRedaction.redact(result, placeholder: String(localized: "[已隐藏]"))
         return result
     }
 
@@ -509,24 +510,22 @@ enum ConnectionDiagnosticsTextBuilder {
     }
 
     static func formatDuration(_ value: TimeInterval) -> String {
-        if value < 10 {
-            return String(format: "%.2f 秒", max(0, value))
-        }
-        return String(format: "%.1f 秒", max(0, value))
+        let seconds = String(format: value < 10 ? "%.2f" : "%.1f", max(0, value))
+        return String(localized: "\(seconds) 秒")
     }
 
     static func relativeFailureTime(since timestamp: Date, now: Date) -> String {
         let elapsed = max(0, now.timeIntervalSince(timestamp))
         if elapsed < 5 {
-            return "刚刚"
+            return String(localized: "刚刚")
         }
         if elapsed < 60 {
-            return "\(Int(elapsed)) 秒前"
+            return String(localized: "\(String(Int(elapsed))) 秒前")
         }
         if elapsed < 3_600 {
-            return "\(Int(elapsed / 60)) 分钟前"
+            return String(localized: "\(String(Int(elapsed / 60))) 分钟前")
         }
-        return "\(Int(elapsed / 3_600)) 小时前"
+        return String(localized: "\(String(Int(elapsed / 3_600))) 小时前")
     }
 
     private static func eventTimestamp(_ date: Date) -> String {

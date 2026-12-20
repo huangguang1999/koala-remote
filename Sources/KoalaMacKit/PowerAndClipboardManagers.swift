@@ -141,18 +141,18 @@ public final class ClipboardSyncManager {
     /// 在同一个串行队列内完成写入、读回核对和 ⌘V，避免输入注入越过剪贴板写入。
     public func pasteRemoteClipboard(
         _ payload: ClipboardPasteRequestPayload,
-        preflight: (() -> String?)? = nil,
+        preflight: (() -> ProtocolReason?)? = nil,
         injectPasteCommand: @escaping () -> Bool,
         completion: @escaping (ClipboardPasteResultPayload) -> Void
     ) {
         let receivedAtUptimeNs = nowProvider()
         queue.async { [weak self] in
             guard let self = self else { return }
-            func fail(_ message: String) {
+            func fail(_ reason: ProtocolReason) {
                 completion(ClipboardPasteResultPayload(
                     sequenceNumber: payload.sequenceNumber,
                     succeeded: false,
-                    message: message
+                    reason: reason
                 ))
             }
             func isWithinProcessingBudget() -> Bool {
@@ -161,33 +161,33 @@ public final class ClipboardSyncManager {
                 return elapsed <= self.pasteProcessingBudgetNanoseconds
             }
             guard isWithinProcessingBudget() else {
-                fail("Mac 处理超时，未粘贴")
+                fail(ProtocolReason(.pasteTimedOut))
                 return
             }
             guard payload.text.utf8.count <= ProtocolConstants.maximumClipboardTextByteCount else {
-                fail("剪贴板文字超过 2 MB，未粘贴")
+                fail(ProtocolReason(.pasteTextTooLarge))
                 return
             }
-            if let rejectionMessage = preflight?() {
-                fail(rejectionMessage)
+            if let rejection = preflight?() {
+                fail(rejection)
                 return
             }
             guard self.writeTextHandler(self.pasteboard, payload.text) else {
-                fail("Mac 剪贴板写入失败，未粘贴")
+                fail(ProtocolReason(.pasteClipboardWriteFailed))
                 return
             }
             guard self.pasteboard.string(forType: .string) == payload.text else {
-                fail("Mac 剪贴板读回核对失败，未粘贴")
+                fail(ProtocolReason(.pasteClipboardCheckFailed))
                 return
             }
             self.lastAppliedRemoteText = payload.text
             self.lastObservedSystemChangeCount = self.pasteboard.changeCount
             guard isWithinProcessingBudget() else {
-                fail("Mac 处理超时，未粘贴")
+                fail(ProtocolReason(.pasteTimedOut))
                 return
             }
             guard injectPasteCommand() else {
-                fail("Mac 无法发送 ⌘V，请检查辅助功能权限")
+                fail(ProtocolReason(.pasteKeystrokeFailed))
                 return
             }
             completion(ClipboardPasteResultPayload(

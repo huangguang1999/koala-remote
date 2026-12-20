@@ -191,7 +191,7 @@ final class ClipboardSyncManagerTests: XCTestCase {
         func paste(text: String, sequenceNumber: UInt64) {
             manager.pasteRemoteClipboard(
                 ClipboardPasteRequestPayload(text: text, sequenceNumber: sequenceNumber),
-                preflight: { isSwitching ? "正在切换显示内容" : nil },
+                preflight: { isSwitching ? ProtocolReason(.pasteDisplaySourceSwitching) : nil },
                 injectPasteCommand: {
                     injectedSequences.append(sequenceNumber)
                     return true

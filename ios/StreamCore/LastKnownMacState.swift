@@ -18,13 +18,13 @@ public struct LastKnownMacState: Codable, Equatable, Sendable {
     public var displayText: String {
         switch reason {
         case .systemSleep:
-            return "Mac 已睡眠（\(timeText)）：唤醒后会自动重连"
+            return String(localized: "Mac 已睡眠（\(timeText)）：唤醒后会自动重连")
         case .serviceStopping:
-            return "Mac 上的 Koala 服务已停止（\(timeText)）：重新运行 serve 后会自动重连"
+            return String(localized: "Mac 上的 Koala 服务已停止（\(timeText)）：重新运行 serve 后会自动重连")
         case .systemPowerOff:
-            return "Mac 已关机或注销（\(timeText)）"
+            return String(localized: "Mac 已关机或注销（\(timeText)）")
         case .screenCapturePermissionMissing:
-            return "Mac 缺少屏幕录制权限：在系统设置的隐私与安全性里允许后重新运行 serve"
+            return String(localized: "Mac 缺少屏幕录制权限：在系统设置的隐私与安全性里允许后重新运行 serve")
         }
     }
 

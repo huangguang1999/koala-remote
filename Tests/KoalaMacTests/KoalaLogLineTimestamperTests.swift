@@ -111,7 +111,7 @@ final class KoalaLogLineTimestamperTests: XCTestCase {
     /// 覆盖：从一对独立 POSIX 管道读数据并加时间戳写进临时文件（不重定向测试进程自身的 stdout）。
     func testPipeRelayReadsFromPipeAndWritesTimestampedLinesToTemporaryFile() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("koala-t41-pipe-test-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("koala-log-timestamper-pipe-test-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         addTeardownBlock {
             try? FileManager.default.removeItem(at: tempDir)
@@ -185,7 +185,7 @@ final class KoalaLogLineTimestamperTests: XCTestCase {
     /// 覆盖：关闭写端并等待转发完成时，没有末尾换行的最后半行也能带时间戳写进文件，且写端被 `/dev/null` 覆盖后继续写入不会出错也不会污染日志。
     func testCloseWriteEndAndWaitFlushesTrailingHalfLineWithoutNewline() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("koala-t41-drain-halfline-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("koala-log-timestamper-drain-halfline-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         addTeardownBlock {
             try? FileManager.default.removeItem(at: tempDir)
@@ -254,7 +254,7 @@ final class KoalaLogLineTimestamperTests: XCTestCase {
     /// 覆盖：当有另一个 fd 一直持有管道写端导致 EOF 不到来时，关闭写端并等待会在超时后返回 false，不会卡死。
     func testCloseWriteEndAndWaitReturnsAfterTimeoutWhenAnotherFDHoldsWriteEnd() throws {
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("koala-t41-drain-timeout-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("koala-log-timestamper-drain-timeout-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         addTeardownBlock {
             try? FileManager.default.removeItem(at: tempDir)

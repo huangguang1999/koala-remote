@@ -21,6 +21,248 @@
         }
       }
     },
+    "%@ · %@×%@ 点%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@×%3$@ pt%4$@"
+          }
+        }
+      }
+    },
+    "%@ · %@（失败回退 USB）%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ (USB fallback)%3$@"
+          }
+        }
+      }
+    },
+    "%@ · USB 自动连接%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Auto-connect over USB%2$@"
+          }
+        }
+      }
+    },
+    "%@ · 已取消": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Cancelled"
+          }
+        }
+      }
+    },
+    "%@ · 排队中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Queued"
+          }
+        }
+      }
+    },
+    "%@ · 等待连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Waiting for connection"
+          }
+        }
+      }
+    },
+    "%@ 分钟前": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ min ago"
+          }
+        }
+      }
+    },
+    "%@ 小时前": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ h ago"
+          }
+        }
+      }
+    },
+    "%@ 已激活，但辅助功能里找不到它的窗口，暂时没法移到手机屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activated %@, but Accessibility can't find its window, so it can't be moved to the phone screen yet."
+          }
+        }
+      }
+    },
+    "%@ 帧 · %@ ms · 断续 %@ 次": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames: %1$@ · %2$@ ms · dropouts: %3$@"
+          }
+        }
+      }
+    },
+    "%@ 次": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@"
+          }
+        }
+      }
+    },
+    "%@ 正在全屏显示，没能退出全屏。请先在 Mac 上退出全屏再试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't take %@ out of full screen. Exit full screen on the Mac, then try again."
+          }
+        }
+      }
+    },
+    "%@ 的窗口没能移到手机屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't move %@'s window to the phone screen"
+          }
+        }
+      }
+    },
+    "%@ 秒": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s"
+          }
+        }
+      }
+    },
+    "%@ 秒前": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s ago"
+          }
+        }
+      }
+    },
+    "%@，%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@，当前，%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, current, %2$@"
+          }
+        }
+      }
+    },
+    "%@，正在切换": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, switching"
+          }
+        }
+      }
+    },
+    "AX 设置窗口位置失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't set the window position through Accessibility"
+          }
+        }
+      }
+    },
+    "App 切到后台导致传输中断": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted: the app moved to the background"
+          }
+        }
+      }
+    },
+    "App 版本：%@（构建号 %@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App version: %1$@ (build %2$@)"
+          }
+        }
+      }
+    },
+    "HMAC 校验失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HMAC verification failed"
+          }
+        }
+      }
+    },
     "Koala 设置": {
       "extractionState": "manual",
       "localizations": {
@@ -32,8 +274,118 @@
         }
       }
     },
+    "Koala 连接诊断": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koala Connection Diagnostics"
+          }
+        }
+      }
+    },
     "Mac": {
       "shouldTranslate": false
+    },
+    "Mac 上的 Koala 服务已停止（%@）：重新运行 serve 后会自动重连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koala stopped on the Mac (%@). Koala reconnects when serve runs again."
+          }
+        }
+      }
+    },
+    "Mac 仍处于锁屏状态，可能密码错误，请重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac is still locked. The password may be wrong; try again."
+          }
+        }
+      }
+    },
+    "Mac 关闭了文件传输": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File transfer is turned off on the Mac"
+          }
+        }
+      }
+    },
+    "Mac 写入接收文件失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac couldn't write the received file"
+          }
+        }
+      }
+    },
+    "Mac 剪贴板写入失败，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't write to the Mac clipboard; not pasted"
+          }
+        }
+      }
+    },
+    "Mac 剪贴板读回核对失败，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't verify the Mac clipboard; not pasted"
+          }
+        }
+      }
+    },
+    "Mac 发送文件失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac couldn't send the file"
+          }
+        }
+      }
+    },
+    "Mac 声音：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac audio: %@"
+          }
+        }
+      }
+    },
+    "Mac 处理超时，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac timed out; not pasted"
+          }
+        }
+      }
     },
     "Mac 屏幕": {
       "extractionState": "manual",
@@ -42,6 +394,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac screen"
+          }
+        }
+      }
+    },
+    "Mac 已关机或注销（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac shut down or logged out (%@)"
+          }
+        }
+      }
+    },
+    "Mac 已睡眠（%@）：唤醒后会自动重连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac went to sleep (%@). Koala reconnects when it wakes."
+          }
+        }
+      }
+    },
+    "Mac 已解锁": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac unlocked"
           }
         }
       }
@@ -68,6 +453,72 @@
         }
       }
     },
+    "Mac 当前未锁屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac isn't locked"
+          }
+        }
+      }
+    },
+    "Mac 无法创建接收文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac couldn't create the received file"
+          }
+        }
+      }
+    },
+    "Mac 无法发送 ⌘V，请检查辅助功能权限": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac couldn't send ⌘V. Check Accessibility permission."
+          }
+        }
+      }
+    },
+    "Mac 无法完成接收文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac couldn't finish the received file"
+          }
+        }
+      }
+    },
+    "Mac 没有及时回应，未确认是否已粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac didn't respond in time; the paste is unconfirmed"
+          }
+        }
+      }
+    },
+    "Mac 版本较旧不支持传文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac's version of Koala is too old for file transfer"
+          }
+        }
+      }
+    },
     "Mac 登录密码": {
       "extractionState": "manual",
       "localizations": {
@@ -90,6 +541,72 @@
         }
       }
     },
+    "Mac 磁盘空间不足": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac is out of disk space"
+          }
+        }
+      }
+    },
+    "Mac 粘贴失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste on the Mac failed"
+          }
+        }
+      }
+    },
+    "Mac 缺少屏幕录制权限：在系统设置的隐私与安全性里允许后重新运行 serve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac is missing Screen Recording permission. Allow it under Privacy & Security in System Settings, then run serve again."
+          }
+        }
+      }
+    },
+    "Mac 缺少辅助功能或事件发送权限，无法远程解锁": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac is missing Accessibility or event-posting permission, so it can't be unlocked remotely."
+          }
+        }
+      }
+    },
+    "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac is missing Accessibility permission, so touch and keyboard input won't work. On the Mac, turn on Koala in System Settings → Privacy & Security → Accessibility. If you run koala-mac in Terminal, turn on Terminal instead."
+          }
+        }
+      }
+    },
+    "Mac 读取文件失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac couldn't read the file"
+          }
+        }
+      }
+    },
     "Mac 运行中应用（轻点拉到手机屏并铺满）": {
       "extractionState": "manual",
       "localizations": {
@@ -97,6 +614,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apps running on Mac (tap to move to the phone screen and fill it)"
+          }
+        }
+      }
+    },
+    "Mac 返回了这个版本不认识的原因（代码 %@），请把 App 更新到最新版本": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac reported a reason this version doesn't recognize (code %@). Update the app to the latest version."
+          }
+        }
+      }
+    },
+    "TLS 或认证失败：配对密钥不匹配，请重新扫码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TLS or authentication failed: the pairing key doesn't match. Scan the QR code again."
           }
         }
       }
@@ -145,6 +684,28 @@
         }
       }
     },
+    "[已隐藏]": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[hidden]"
+          }
+        }
+      }
+    },
+    "iOS 版本：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS version: %@"
+          }
+        }
+      }
+    },
     "上方向键": {
       "extractionState": "manual",
       "localizations": {
@@ -156,6 +717,17 @@
         }
       }
     },
+    "上次连接 · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last connected · %@"
+          }
+        }
+      }
+    },
     "下方向键": {
       "extractionState": "manual",
       "localizations": {
@@ -163,6 +735,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Down arrow"
+          }
+        }
+      }
+    },
+    "中继": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
+          }
+        }
+      }
+    },
+    "中继地址：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay address: %@"
+          }
+        }
+      }
+    },
+    "中继已配置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay configured"
           }
         }
       }
@@ -189,6 +794,17 @@
         }
       }
     },
+    "中继状态：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay status: %@"
+          }
+        }
+      }
+    },
     "主屏": {
       "extractionState": "manual",
       "localizations": {
@@ -211,6 +827,17 @@
         }
       }
     },
+    "也可以插上数据线走 USB": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also connect a USB cable."
+          }
+        }
+      }
+    },
     "仅手机比例虚拟屏生效，切回后应用": {
       "extractionState": "manual",
       "localizations": {
@@ -218,6 +845,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applies only to the phone-aspect virtual display; takes effect after switching back"
+          }
+        }
+      }
+    },
+    "从 Mac 下载": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download from Mac"
           }
         }
       }
@@ -266,6 +904,17 @@
         }
       }
     },
+    "保存的配对密钥已损坏，请重新扫码或粘贴配对串": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved pairing key is damaged. Scan the QR code or paste the pairing string again."
+          }
+        }
+      }
+    },
     "关闭": {
       "extractionState": "manual",
       "localizations": {
@@ -284,6 +933,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dismiss accessibility permission banner"
+          }
+        }
+      }
+    },
+    "写入下载文件失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't write the downloaded file"
           }
         }
       }
@@ -321,6 +981,17 @@
         }
       }
     },
+    "刚刚": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "just now"
+          }
+        }
+      }
+    },
     "刷新": {
       "extractionState": "manual",
       "localizations": {
@@ -339,6 +1010,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Active"
+          }
+        }
+      }
+    },
+    "剪贴板文字超过 2 MB，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard text is over 2 MB; not pasted"
+          }
+        }
+      }
+    },
+    "协议版本不匹配：客户端 v%@，服务端 v%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protocol version mismatch: iPhone v%1$@, Mac v%2$@"
           }
         }
       }
@@ -394,6 +1087,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find it in the Files app › On My iPhone › Koala"
+          }
+        }
+      }
+    },
+    "可操作": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
           }
         }
       }
@@ -475,6 +1179,17 @@
         }
       }
     },
+    "大字": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Text"
+          }
+        }
+      }
+    },
     "失败阶段：%@ · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -488,6 +1203,17 @@
           "stringUnit": {
             "state": "new",
             "value": "失败阶段：%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "失败：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed: %@"
           }
         }
       }
@@ -525,6 +1251,39 @@
         }
       }
     },
+    "密码包含无法键入的字符": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The password contains characters that can't be typed"
+          }
+        }
+      }
+    },
+    "尚未连接 Mac，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected to a Mac; not pasted"
+          }
+        }
+      }
+    },
+    "局域网": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LAN"
+          }
+        }
+      }
+    },
     "局域网发现 (Bonjour)": {
       "extractionState": "manual",
       "localizations": {
@@ -532,6 +1291,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "LAN discovery (Bonjour)"
+          }
+        }
+      }
+    },
+    "局域网没连上：可以点上方「重试」再试一次，或插上数据线走 USB": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't connect over LAN. Tap “Retry” above to try again, or connect a USB cable."
           }
         }
       }
@@ -547,6 +1317,17 @@
         }
       }
     },
+    "已保存 · 校验一致": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved · checksum verified"
+          }
+        }
+      }
+    },
     "已切换为%@模式": {
       "extractionState": "manual",
       "localizations": {
@@ -554,6 +1335,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Switched to %@ mode"
+          }
+        }
+      }
+    },
+    "已发到 Mac · 校验一致": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to Mac · checksum verified"
+          }
+        }
+      }
+    },
+    "已取消": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        }
+      }
+    },
+    "已同步剪贴板并发送 ⌘V": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard synced and ⌘V sent"
           }
         }
       }
@@ -580,6 +1394,83 @@
         }
       }
     },
+    "已接收 %@ 帧 · 缓冲 %@ ms · 断续 %@ 次": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames received: %1$@ · buffer: %2$@ ms · dropouts: %3$@"
+          }
+        }
+      }
+    },
+    "已激活并铺满手机屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App activated and fills the phone screen"
+          }
+        }
+      }
+    },
+    "已激活应用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App activated"
+          }
+        }
+      }
+    },
+    "已移动本进程窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved the server's own window"
+          }
+        }
+      }
+    },
+    "已粘贴到 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasted on the Mac"
+          }
+        }
+      }
+    },
+    "已连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        }
+      }
+    },
+    "已连接 · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · %@"
+          }
+        }
+      }
+    },
     "已退出观看模式": {
       "extractionState": "manual",
       "localizations": {
@@ -587,6 +1478,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exited view-only mode"
+          }
+        }
+      }
+    },
+    "已通过中继连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected via relay"
+          }
+        }
+      }
+    },
+    "已配置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configured"
+          }
+        }
+      }
+    },
+    "已配置（wss）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configured (wss)"
+          }
+        }
+      }
+    },
+    "已配置（ws）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configured (ws)"
+          }
+        }
+      }
+    },
+    "已配置（待命）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configured (standby)"
+          }
+        }
+      }
+    },
+    "帧率：%@ fps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame rate: %@ fps"
+          }
+        }
+      }
+    },
+    "应用已激活，但当前无可移动窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App activated, but it has no window to move"
           }
         }
       }
@@ -602,6 +1570,17 @@
         }
       }
     },
+    "应用窗口设置位置失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't position the app's window"
+          }
+        }
+      }
+    },
     "开关悬浮键盘": {
       "extractionState": "manual",
       "localizations": {
@@ -613,6 +1592,72 @@
         }
       }
     },
+    "开启 USB 模式前请先粘贴或扫描一次 Mac 配对串保存密钥": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before turning on USB mode, paste or scan the Mac's pairing string once to save the key."
+          }
+        }
+      }
+    },
+    "开始": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started"
+          }
+        }
+      }
+    },
+    "弹出的面板宽 %@ pt，手机屏已临时放宽到 %@ pt，面板关闭后恢复": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The panel is %1$@ pt wide; the phone screen was widened to %2$@ pt until the panel closes."
+          }
+        }
+      }
+    },
+    "弹出的面板宽 %@ pt，超过手机屏上限，右侧仍有部分超出": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The panel is %@ pt wide, wider than the phone screen's limit; part of it extends past the right edge."
+          }
+        }
+      }
+    },
+    "当前会话缺少安全随机数，请重新连接后再试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This session has no security nonce. Reconnect, then try again."
+          }
+        }
+      }
+    },
+    "当前未处于已认证会话，无法发送解锁请求": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in an authenticated session; can't send the unlock request"
+          }
+        }
+      }
+    },
     "当前设备（如模拟器）无可用相机，请直接粘贴配对串。": {
       "extractionState": "manual",
       "localizations": {
@@ -620,6 +1665,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "No camera is available on this device (such as the Simulator). Paste a pairing string instead."
+          }
+        }
+      }
+    },
+    "当前路径：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current path: %@"
           }
         }
       }
@@ -641,6 +1697,39 @@
         }
       }
     },
+    "当前链路": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current path"
+          }
+        }
+      }
+    },
+    "往返延迟：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Round-trip time: %@"
+          }
+        }
+      }
+    },
+    "待命（当前走%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standby (using %@)"
+          }
+        }
+      }
+    },
     "成功": {
       "comment": "VoiceOver status word for the success symbol of KoalaStatusDot and KoalaStatusTag.",
       "extractionState": "manual",
@@ -653,6 +1742,28 @@
         }
       }
     },
+    "所选物理屏已断开，已切回手机比例虚拟屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected physical display was disconnected. Switched back to the phone-aspect virtual display."
+          }
+        }
+      }
+    },
+    "手机剪贴板里没有文字": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No text on the phone's clipboard"
+          }
+        }
+      }
+    },
     "手机比例虚拟屏（默认）": {
       "extractionState": "manual",
       "localizations": {
@@ -660,6 +1771,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Phone-aspect virtual display (default)"
+          }
+        }
+      }
+    },
+    "手机没有网络连接：恢复网络后会自动重连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The phone has no network connection. Koala reconnects when the network is back."
+          }
+        }
+      }
+    },
+    "手机网络不可用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone network unavailable"
           }
         }
       }
@@ -697,6 +1830,28 @@
         }
       }
     },
+    "拒绝未认证连接发送的消息（type=0x%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected a message sent before authentication (type=0x%@)"
+          }
+        }
+      }
+    },
+    "接收方校验结果不一致": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The receiver's checksum doesn't match"
+          }
+        }
+      }
+    },
     "接收码率": {
       "extractionState": "manual",
       "localizations": {
@@ -704,6 +1859,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Receive bitrate"
+          }
+        }
+      }
+    },
+    "接收码率：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receive bitrate: %@"
           }
         }
       }
@@ -763,6 +1929,83 @@
         }
       }
     },
+    "文件传输不可用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File transfer is unavailable"
+          }
+        }
+      }
+    },
+    "文件名或路径无效": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid file name or path"
+          }
+        }
+      }
+    },
+    "文件名无效": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid file name"
+          }
+        }
+      }
+    },
+    "文件已变化，请刷新": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file changed; refresh the list"
+          }
+        }
+      }
+    },
+    "文件数据偏移无效": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid file data offset"
+          }
+        }
+      }
+    },
+    "文件超过 2 GB": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File is larger than 2 GB"
+          }
+        }
+      }
+    },
+    "文字更清晰": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharper Text"
+          }
+        }
+      }
+    },
     "断开当前 Mac 连接": {
       "extractionState": "manual",
       "localizations": {
@@ -770,6 +2013,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disconnect from This Mac"
+          }
+        }
+      }
+    },
+    "无": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        }
+      }
+    },
+    "无法创建下载文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't create the downloaded file"
+          }
+        }
+      }
+    },
+    "无法向系统发送键盘事件，请检查 Mac 辅助功能权限": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send keyboard events. Check Accessibility permission on the Mac."
+          }
+        }
+      }
+    },
+    "无法完成下载文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't finish the downloaded file"
+          }
+        }
+      }
+    },
+    "无法打开待发送文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open the file to send"
+          }
+        }
+      }
+    },
+    "无法读取 Mac 发到手机目录": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the Mac's “Send to Phone” folder"
+          }
+        }
+      }
+    },
+    "无法读取或拷贝分享来的文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read or copy the shared file"
+          }
+        }
+      }
+    },
+    "无法读取或拷贝待发送文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read or copy the file to send"
+          }
+        }
+      }
+    },
+    "无法读取或拷贝所选文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read or copy the selected file"
+          }
+        }
+      }
+    },
+    "无法读取或拷贝照片原始文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read or copy the original photo file"
+          }
+        }
+      }
+    },
+    "明文直连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unencrypted"
           }
         }
       }
@@ -792,6 +2156,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Display dimensions"
+          }
+        }
+      }
+    },
+    "显示器尺寸：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display dimensions: %@"
           }
         }
       }
@@ -829,6 +2204,17 @@
         }
       }
     },
+    "更多空间": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Space"
+          }
+        }
+      }
+    },
     "更多设置": {
       "extractionState": "manual",
       "localizations": {
@@ -851,6 +2237,28 @@
         }
       }
     },
+    "最近一次已知的 Mac 状态：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last known Mac state: %@"
+          }
+        }
+      }
+    },
+    "最近连接事件（最多 20 条）：": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent connection events (up to 20):"
+          }
+        }
+      }
+    },
     "最近连接过的 Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -858,6 +2266,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recent Macs"
+          }
+        }
+      }
+    },
+    "未找到目标 AXUIElement 窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't find the window through Accessibility"
+          }
+        }
+      }
+    },
+    "未知": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown"
+          }
+        }
+      }
+    },
+    "未连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        }
+      }
+    },
+    "未连接 · USB 监听 :%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected · listening on USB :%@"
+          }
+        }
+      }
+    },
+    "未连接 · 中继 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected · Relay %@"
+          }
+        }
+      }
+    },
+    "未配置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not configured"
           }
         }
       }
@@ -884,6 +2358,61 @@
         }
       }
     },
+    "本次运行自动重连次数：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-reconnects this session: %@"
+          }
+        }
+      }
+    },
+    "本次连接耗时：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection time: %@"
+          }
+        }
+      }
+    },
+    "机型：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model: %@"
+          }
+        }
+      }
+    },
+    "标准": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        }
+      }
+    },
+    "校验不一致已删除": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checksum mismatch; file deleted"
+          }
+        }
+      }
+    },
     "正在切换…": {
       "extractionState": "manual",
       "localizations": {
@@ -891,6 +2420,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Switching…"
+          }
+        }
+      }
+    },
+    "正在切换显示内容": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching display content"
           }
         }
       }
@@ -906,6 +2446,17 @@
         }
       }
     },
+    "正在切换显示内容，请稍候": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching display content. Please wait."
+          }
+        }
+      }
+    },
     "正在唤醒 Mac 并尝试解锁…": {
       "extractionState": "manual",
       "localizations": {
@@ -913,6 +2464,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waking Mac and trying to unlock…"
+          }
+        }
+      }
+    },
+    "正在处理上一次解锁请求，请稍候": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still working on the previous unlock request. Please wait."
+          }
+        }
+      }
+    },
+    "正在经中继重试连接…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying via relay…"
           }
         }
       }
@@ -950,6 +2523,116 @@
         }
       }
     },
+    "正在连接 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to %@"
+          }
+        }
+      }
+    },
+    "正在连接中继…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to relay…"
+          }
+        }
+      }
+    },
+    "正在通过中继连接 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to %@ via relay"
+          }
+        }
+      }
+    },
+    "正在重试局域网连接…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying LAN connection…"
+          }
+        }
+      }
+    },
+    "正在重试连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying connection"
+          }
+        }
+      }
+    },
+    "正在重试连接（局域网 / 中继）…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying (LAN / relay)…"
+          }
+        }
+      }
+    },
+    "测试模式安全限制：禁止激活或移动非本进程应用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test mode: other apps can't be activated or moved"
+          }
+        }
+      }
+    },
+    "测试模式安全限制：禁止激活非本进程应用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test mode: other apps can't be activated"
+          }
+        }
+      }
+    },
+    "测试模式安全限制：禁止移动非本进程窗口": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test mode: other apps' windows can't be moved"
+          }
+        }
+      }
+    },
+    "渲染 %@×%@ 像素": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rendered at %1$@×%2$@ px"
+          }
+        }
+      }
+    },
     "点击键盘右下角麦克风即可语音输入到 Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -972,6 +2655,39 @@
         }
       }
     },
+    "物理屏模式下不需要拉窗口，切回手机比例虚拟屏后再拉": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows don't need to be moved while a physical display is shown. Switch back to the phone-aspect virtual display first."
+          }
+        }
+      }
+    },
+    "物理屏采集失败，已切回手机比例虚拟屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't capture the physical display. Switched back to the phone-aspect virtual display."
+          }
+        }
+      }
+    },
+    "生成时间：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generated: %@"
+          }
+        }
+      }
+    },
     "监听本机 127.0.0.1:%@，插上数据线且 Mac 运行 `serve --usb` 时自动建立低延迟画面。": {
       "extractionState": "manual",
       "localizations": {
@@ -979,6 +2695,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Listens on 127.0.0.1:%@ on this device and automatically starts a low-latency stream once a USB cable is connected and the Mac is running `serve --usb`."
+          }
+        }
+      }
+    },
+    "目标应用未运行": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app isn't running"
+          }
+        }
+      }
+    },
+    "直接触控": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct Touch"
+          }
+        }
+      }
+    },
+    "直连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct"
+          }
+        }
+      }
+    },
+    "省流量": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data Saver"
           }
         }
       }
@@ -1005,6 +2765,17 @@
         }
       }
     },
+    "移动本进程窗口失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't move the server's own window"
+          }
+        }
+      }
+    },
     "移回主屏": {
       "extractionState": "manual",
       "localizations": {
@@ -1012,6 +2783,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move to Main Display"
+          }
+        }
+      }
+    },
+    "窗口移动完成": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window moved"
           }
         }
       }
@@ -1034,6 +2816,105 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start USB Listening Now"
+          }
+        }
+      }
+    },
+    "端到端认证": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End-to-end authentication"
+          }
+        }
+      }
+    },
+    "第 %@ 次自动重连": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-reconnect #%@"
+          }
+        }
+      }
+    },
+    "等待 Mac 上线": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait for Mac"
+          }
+        }
+      }
+    },
+    "等待 Mac 经 USB 连入": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait for Mac over USB"
+          }
+        }
+      }
+    },
+    "等待 Mac 解锁结果超时，请重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed out waiting for the Mac to unlock. Try again."
+          }
+        }
+      }
+    },
+    "等待 Mac 通过 USB 连接…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the Mac over USB…"
+          }
+        }
+      }
+    },
+    "等待手机恢复网络": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the phone's network"
+          }
+        }
+      }
+    },
+    "等待手机确认显示内容超时": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed out waiting for the phone to confirm the display content"
+          }
+        }
+      }
+    },
+    "等待首帧": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait for first frame"
           }
         }
       }
@@ -1082,6 +2963,50 @@
         }
       }
     },
+    "编码与刷新率：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codec & refresh rate: %@"
+          }
+        }
+      }
+    },
+    "网络已切换，显示内容确认前断线": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network changed; disconnected before the display content was confirmed"
+          }
+        }
+      }
+    },
+    "网络已切换，正在重新连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network changed; reconnecting"
+          }
+        }
+      }
+    },
+    "自动": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
     "自动重连": {
       "extractionState": "manual",
       "localizations": {
@@ -1093,6 +3018,17 @@
         }
       }
     },
+    "虚拟显示器未就绪": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The virtual display isn't ready"
+          }
+        }
+      }
+    },
     "观看模式": {
       "extractionState": "manual",
       "localizations": {
@@ -1100,6 +3036,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "View-only mode"
+          }
+        }
+      }
+    },
+    "观看模式下不发送到 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sent to the Mac in view-only mode"
+          }
+        }
+      }
+    },
+    "观看模式：触摸不会发给 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View-only mode: touches aren't sent to the Mac"
           }
         }
       }
@@ -1137,6 +3095,50 @@
         }
       }
     },
+    "解锁密码为空": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The unlock password is empty"
+          }
+        }
+      }
+    },
+    "解锁请求加密失败，请重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't encrypt the unlock request. Try again."
+          }
+        }
+      }
+    },
+    "解锁请求校验失败，请重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The unlock request failed verification. Try again."
+          }
+        }
+      }
+    },
+    "解锁请求过于频繁，请 3 秒后再试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many unlock requests. Try again in 3 seconds."
+          }
+        }
+      }
+    },
     "触控方式": {
       "extractionState": "manual",
       "localizations": {
@@ -1144,6 +3146,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Touch mode"
+          }
+        }
+      }
+    },
+    "触控板": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trackpad"
           }
         }
       }
@@ -1160,6 +3173,17 @@
         }
       }
     },
+    "该应用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this app"
+          }
+        }
+      }
+    },
     "语音听写输入": {
       "extractionState": "manual",
       "localizations": {
@@ -1167,6 +3191,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voice dictation"
+          }
+        }
+      }
+    },
+    "请确认数据线已连接，并且 Mac 上的 Koala 正在运行": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make sure the cable is connected and Koala is running on the Mac."
+          }
+        }
+      }
+    },
+    "请输入 Mac 登录密码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the Mac login password"
+          }
+        }
+      }
+    },
+    "读取待发送文件失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the file to send"
           }
         }
       }
@@ -1193,6 +3250,61 @@
         }
       }
     },
+    "这个窗口最窄 %@ pt，手机屏已放宽到 %@ pt 以完整显示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window is at least %1$@ pt wide; the phone screen was widened to %2$@ pt to fit it."
+          }
+        }
+      }
+    },
+    "这个窗口最窄 %@ pt，手机屏已放宽到上限 %@ pt，右侧仍超出约 %@ pt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window is at least %1$@ pt wide; the phone screen was widened to its limit of %2$@ pt, and about %3$@ pt still extends past the right edge."
+          }
+        }
+      }
+    },
+    "这个窗口最窄 %@ pt，手机屏已达上限 %@ pt，右侧仍超出约 %@ pt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This window is at least %1$@ pt wide; the phone screen is at its limit of %2$@ pt, and about %3$@ pt still extends past the right edge."
+          }
+        }
+      }
+    },
+    "进行中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        }
+      }
+    },
+    "连上 Mac 后再刷新": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to a Mac, then refresh"
+          }
+        }
+      }
+    },
     "连接 Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -1215,6 +3327,17 @@
         }
       }
     },
+    "连接中继服务器": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to relay server"
+          }
+        }
+      }
+    },
     "连接失败": {
       "extractionState": "manual",
       "localizations": {
@@ -1226,6 +3349,39 @@
         }
       }
     },
+    "连接失败：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't connect: %@"
+          }
+        }
+      }
+    },
+    "连接局域网 Mac 前请先粘贴或扫码输入一次配对串密钥。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before connecting to a Mac on the LAN, paste or scan its pairing string once."
+          }
+        }
+      }
+    },
+    "连接已结束，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection ended; not pasted"
+          }
+        }
+      }
+    },
     "连接提示": {
       "extractionState": "manual",
       "localizations": {
@@ -1233,6 +3389,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connection notice"
+          }
+        }
+      }
+    },
+    "连接断开导致传输中断": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted: the connection was lost"
+          }
+        }
+      }
+    },
+    "连接断开，传输中断": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost; transfer interrupted"
           }
         }
       }
@@ -1287,6 +3465,17 @@
         }
       }
     },
+    "那块屏幕已断开，已切回手机比例虚拟屏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That display was disconnected. Switched back to the phone-aspect virtual display."
+          }
+        }
+      }
+    },
     "配对与直连": {
       "extractionState": "manual",
       "localizations": {
@@ -1294,6 +3483,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pairing & Direct Connection"
+          }
+        }
+      }
+    },
+    "配对串格式错误：剪贴板为空，请先复制 Mac 终端输出的配对串": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid pairing string: the clipboard is empty. Copy the pairing string from the Mac's Terminal first."
           }
         }
       }
@@ -1331,6 +3531,17 @@
         }
       }
     },
+    "重试中 · USB 监听 :%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying · listening on USB :%@"
+          }
+        }
+      }
+    },
     "重连中": {
       "extractionState": "manual",
       "localizations": {
@@ -1361,6 +3572,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio stats"
+          }
+        }
+      }
+    },
+    "首次连接请粘贴或扫描 Mac 终端打印的配对串": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For the first connection, paste or scan the pairing string printed in the Mac's Terminal."
           }
         }
       }

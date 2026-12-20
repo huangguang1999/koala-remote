@@ -227,6 +227,8 @@ public struct DisplaySourceSelectionResultPayload: Equatable, Sendable {
     public var outcome: DisplaySourceSelectionOutcome
     public var actualTarget: DisplaySourceTarget
     public var message: String
+    /// From protocol 9, the reason as a code (`ProtocolReason`); `message` keeps the Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(
         requestID: UInt64?,
@@ -242,6 +244,24 @@ public struct DisplaySourceSelectionResultPayload: Equatable, Sendable {
         self.message = message
     }
 
+    /// A result whose `message` is the reason's Chinese text, or empty without a reason.
+    public init(
+        requestID: UInt64?,
+        changeID: UInt64,
+        outcome: DisplaySourceSelectionOutcome,
+        actualTarget: DisplaySourceTarget,
+        reason: ProtocolReason?
+    ) {
+        self.init(
+            requestID: requestID,
+            changeID: changeID,
+            outcome: outcome,
+            actualTarget: actualTarget,
+            message: reason?.chineseText ?? ""
+        )
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         if let requestID {
             encoder.writeBool(true)
@@ -253,6 +273,7 @@ public struct DisplaySourceSelectionResultPayload: Equatable, Sendable {
         encoder.writeUInt8(outcome.rawValue)
         actualTarget.encode(into: &encoder)
         encoder.writeString(message)
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> Self {
@@ -265,13 +286,15 @@ public struct DisplaySourceSelectionResultPayload: Equatable, Sendable {
                 rawValue: Int(rawOutcome)
             )
         }
-        return Self(
+        var payload = Self(
             requestID: requestID,
             changeID: changeID,
             outcome: outcome,
             actualTarget: try DisplaySourceTarget.decode(from: &decoder),
             message: try decoder.readString(maximumBytes: ProtocolConstants.maximumDisplaySourceMessageUTF8ByteCount)
         )
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 

@@ -159,21 +159,21 @@ final class UIPreviewSnapshotTests: XCTestCase {
                 KoalaSegmentedControl(
                     options: TouchInteractionMode.allCases,
                     selection: .constant(TouchInteractionMode.trackpad),
-                    title: { $0.displayTitle }
+                    title: { $0.localizedTitle }
                 )
                 .koalaCard()
                 KoalaSectionHeader("显示尺寸")
                 KoalaSegmentedControl(
                     options: DisplaySizeTier.allCases,
                     selection: .constant(DisplaySizeTier.standard),
-                    title: { $0.displayTitle }
+                    title: { $0.localizedTitle }
                 )
                 .koalaCard()
                 KoalaSectionHeader("视频画质档位")
                 KoalaSegmentedControl(
                     options: VideoQualityPreset.allCases,
                     selection: .constant(VideoQualityPreset.automatic),
-                    title: { $0.displayTitle }
+                    title: { $0.localizedTitle }
                 )
                 .koalaCard()
             }

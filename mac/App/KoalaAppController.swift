@@ -97,7 +97,7 @@ final class KoalaAppController: ObservableObject {
             return String(localized: "需要授权，点「设置…」")
         }
         if let summary = activeSession {
-            return String(localized: "已连接：\(summary.deviceModel)（\(summary.connectionPathTitle)）")
+            return String(localized: "已连接：\(summary.deviceModel)（\(summary.connectionPath.localizedTitle)）")
         }
         return String(localized: "等待手机连接")
     }

@@ -123,7 +123,7 @@ extension MacStreamServer {
         // When `--test-window-min-width <pt>` exceeds the provisional virtual display width, immediately
         // run the same own-process pull + `widenDisplayIfWindowsNeedIt` path right after building the
         // test window so it never lingers spilled onto the main display, and still notifies the phone.
-        var deferredStartupWideningMessage: String?
+        var deferredStartupWideningReason: ProtocolReason?
         if !isWideningPass,
            overflowingPanelPass == .none,
            let testWin = testWindowController,
@@ -150,13 +150,13 @@ extension MacStreamServer {
                    bringBackRecentlyRestoredWindows: bringBackRecentlyRestoredWindows
                ) {
                 if wideningResult.didWiden {
-                    if let feedbackMessage = wideningResult.feedbackMessage {
+                    if let feedbackReason = wideningResult.feedbackReason {
                         context.channel.send(
                             .activateApplicationResponse(
                                 ActivateApplicationResponsePayload(
                                     processIdentifier: ownPID,
                                     succeeded: true,
-                                    message: feedbackMessage
+                                    reason: feedbackReason
                                 )
                             )
                         )
@@ -165,7 +165,7 @@ extension MacStreamServer {
                         activeCodec: self.captureAndEncoder.activeCodec
                     )
                 }
-                deferredStartupWideningMessage = wideningResult.feedbackMessage
+                deferredStartupWideningReason = wideningResult.feedbackReason
             }
         }
 
@@ -195,14 +195,14 @@ extension MacStreamServer {
 
         context.channel.send(.displayConfiguration(finalConfig))
         updateVirtualDisplaySnapshotIfIdle(finalConfig, for: context)
-        if let deferredStartupWideningMessage {
+        if let deferredStartupWideningReason {
             let ownPID = ProcessInfo.processInfo.processIdentifier
             context.channel.send(
                 .activateApplicationResponse(
                     ActivateApplicationResponsePayload(
                         processIdentifier: ownPID,
                         succeeded: true,
-                        message: deferredStartupWideningMessage
+                        reason: deferredStartupWideningReason
                     )
                 )
             )
@@ -286,7 +286,7 @@ extension MacStreamServer {
                 changeID: 0,
                 outcome: .failure,
                 actualTarget: state.currentTarget,
-                message: "正在切换显示内容，请稍候",
+                reason: ProtocolReason(.displaySourceSwitchInProgress),
                 to: context
             )
             return
@@ -330,7 +330,7 @@ extension MacStreamServer {
                 changeID: changeID,
                 requestID: request.requestID,
                 outcome: .success,
-                message: "",
+                reason: nil,
                 for: context
             )
         case .physicalDisplay(let displayIdentifier):
@@ -404,7 +404,7 @@ extension MacStreamServer {
                 changeID: changeID,
                 requestID: requestID,
                 outcome: .failure,
-                message: "物理屏采集失败，已切回手机比例虚拟屏",
+                reason: ProtocolReason(.physicalCaptureFailed),
                 for: context
             )
             return
@@ -422,7 +422,7 @@ extension MacStreamServer {
                 changeID: changeID,
                 requestID: requestID,
                 outcome: .physicalDisplayDisconnected,
-                message: "所选物理屏已断开，已切回手机比例虚拟屏",
+                reason: ProtocolReason(.selectedPhysicalDisplayDisconnected),
                 for: context
             )
             return
@@ -445,7 +445,7 @@ extension MacStreamServer {
                 changeID: changeID,
                 requestID: requestID,
                 outcome: .failure,
-                message: "物理屏采集失败，已切回手机比例虚拟屏",
+                reason: ProtocolReason(.physicalCaptureFailed),
                 for: context
             )
             return
@@ -486,7 +486,7 @@ extension MacStreamServer {
         changeID: UInt64,
         requestID: UInt64?,
         outcome: DisplaySourceSelectionOutcome,
-        message: String,
+        reason: ProtocolReason?,
         for context: ClientSessionContext
     ) {
         cancelReadyTimeout()
@@ -535,7 +535,7 @@ extension MacStreamServer {
                     changeID: changeID,
                     current: .virtualDisplay,
                     requestID: requestID,
-                    noticeReason: message.isEmpty ? nil : message
+                    noticeReason: reason?.chineseText
                 ),
                 snapshot: snapshot,
                 sessionIdentifier: context.identifier
@@ -545,7 +545,7 @@ extension MacStreamServer {
                 changeID: changeID,
                 outcome: outcome,
                 actualTarget: .virtualDisplay,
-                message: message,
+                reason: reason,
                 to: context
             )
             scheduleReadyTimeout(changeID: changeID, for: context)
@@ -578,7 +578,7 @@ extension MacStreamServer {
         changeID: UInt64,
         outcome: DisplaySourceSelectionOutcome,
         actualTarget: DisplaySourceTarget,
-        message: String = "",
+        reason: ProtocolReason? = nil,
         to context: ClientSessionContext
     ) {
         recordDisplaySourceOperation("sendSelectionResult")
@@ -587,7 +587,7 @@ extension MacStreamServer {
             changeID: changeID,
             outcome: outcome,
             actualTarget: actualTarget,
-            message: message
+            reason: reason
         )))
     }
 
@@ -631,7 +631,7 @@ extension MacStreamServer {
             changeID: changeID,
             outcome: .failure,
             actualTarget: current,
-            message: "等待手机确认显示内容超时",
+            reason: ProtocolReason(.displaySourceReadyTimedOut),
             to: context
         )
         context.channel.close()
@@ -686,7 +686,7 @@ extension MacStreamServer {
                 changeID: changeID,
                 requestID: nil,
                 outcome: .physicalDisplayDisconnected,
-                message: "那块屏幕已断开，已切回手机比例虚拟屏",
+                reason: ProtocolReason(.physicalDisplayDisconnected),
                 for: context
             )
             return

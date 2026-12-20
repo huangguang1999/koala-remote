@@ -152,8 +152,7 @@ public final class PhoneFileTransferController: ObservableObject {
             self.supportsFiles = supportsFiles
             self.connectionPath = path
             if isAuthenticated, !supportsFiles {
-                self.failAllWaiting(with: "Mac 版本较旧不支持传文件")
-                self.updateMain { self.remoteListError = "Mac 版本较旧不支持传文件" }
+                self.failAllWaitingAndShowListError(String(localized: "Mac 版本较旧不支持传文件"))
             } else if isAuthenticated {
                 self.updateMain { self.remoteListError = nil }
                 self.startNextUploadIfPossible()
@@ -178,7 +177,7 @@ public final class PhoneFileTransferController: ObservableObject {
     public func refreshRemoteFiles() {
         ioQueue.async {
             guard self.isAuthenticated, self.supportsFiles else {
-                let reason = self.supportsFiles ? "连上 Mac 后再刷新" : "Mac 版本较旧不支持传文件"
+                let reason = self.supportsFiles ? String(localized: "连上 Mac 后再刷新") : String(localized: "Mac 版本较旧不支持传文件")
                 self.updateMain { self.remoteListError = reason }
                 return
             }
@@ -217,12 +216,12 @@ public final class PhoneFileTransferController: ObservableObject {
         ioQueue.async {
             if let upload = self.activeUpload, upload.identifier == identifier {
                 self.send(.fileTransferCancel(.init(transferID: identifier)))
-                self.failUpload(upload, reason: "已取消", state: .cancelled)
+                self.failUpload(upload, reason: String(localized: "已取消"), state: .cancelled)
                 return
             }
             if let download = self.activeDownload, download.request.transferID == identifier {
                 self.send(.fileTransferCancel(.init(transferID: identifier)))
-                self.failDownload(download, reason: "已取消", state: .cancelled)
+                self.failDownload(download, reason: String(localized: "已取消"), state: .cancelled)
                 return
             }
             if let index = self.pendingUploads.firstIndex(where: { $0.identifier == identifier }) {
@@ -240,7 +239,7 @@ public final class PhoneFileTransferController: ObservableObject {
             switch message {
             case .fileTransferListResult(let result):
                 self.updateMain {
-                    self.remoteListError = result.unavailableReason
+                    self.remoteListError = result.localizedUnavailableReason
                     if result.unavailableReason == nil { self.remoteFiles = result.entries }
                 }
             case .fileTransferStart(let start):
@@ -266,10 +265,13 @@ public final class PhoneFileTransferController: ObservableObject {
         }
     }
 
+    /// Returns after every block queued on `ioQueue` before the call has run. `sync` lends the
+    /// caller's priority to the utility queue, so a test on the main thread does not wait at a
+    /// higher priority than the work it waits for, as it did with a semaphore. It cannot
+    /// deadlock: `ioQueue` reaches the main thread only through `DispatchQueue.main.async`, in
+    /// `updateMain` and in the session's `messageSender`.
     public func flushForTesting() {
-        let expectation = DispatchSemaphore(value: 0)
-        ioQueue.async { expectation.signal() }
-        expectation.wait()
+        ioQueue.sync {}
     }
 
     private func allocateIdentifier() -> UInt64 {
@@ -337,14 +339,14 @@ public final class PhoneFileTransferController: ObservableObject {
                 $0.state = preparedState
             }
             if isAuthenticated, !supportsFiles {
-                failUpload(upload, reason: "Mac 版本较旧不支持传文件")
+                failUpload(upload, reason: String(localized: "Mac 版本较旧不支持传文件"))
                 pendingUploads.removeAll { $0.identifier == identifier }
             } else {
                 startNextUploadIfPossible()
             }
         } catch {
             updateItem(identifier: identifier) {
-                $0.state = .failed((error as? PhoneFileError) == .fileTooLarge ? "文件超过 2 GB" : "无法读取或拷贝待发送文件")
+                $0.state = .failed((error as? PhoneFileError) == .fileTooLarge ? String(localized: "文件超过 2 GB") : String(localized: "无法读取或拷贝待发送文件"))
             }
         }
     }
@@ -370,7 +372,7 @@ public final class PhoneFileTransferController: ObservableObject {
                 pumpUpload(upload)
             }
         } catch {
-            failUpload(upload, reason: "无法打开待发送文件")
+            failUpload(upload, reason: String(localized: "无法打开待发送文件"))
         }
     }
 
@@ -395,7 +397,7 @@ public final class PhoneFileTransferController: ObservableObject {
                 sendUploadEnd(upload)
             }
         } catch {
-            failUpload(upload, reason: "读取待发送文件失败")
+            failUpload(upload, reason: String(localized: "读取待发送文件失败"))
         }
     }
 
@@ -419,7 +421,7 @@ public final class PhoneFileTransferController: ObservableObject {
     private func failUploadFromCallback(identifier: UInt64) {
         ioQueue.async {
             guard let upload = self.activeUpload, upload.identifier == identifier else { return }
-            self.failUpload(upload, reason: "连接断开，传输中断")
+            self.failUpload(upload, reason: String(localized: "连接断开，传输中断"))
         }
     }
 
@@ -473,7 +475,7 @@ public final class PhoneFileTransferController: ObservableObject {
             download.temporaryURL = temporaryURL
             download.finalURL = finalURL
         } catch {
-            let reason = (error as? PhoneFileError) == .changed ? "文件已变化，请刷新" : "无法创建下载文件"
+            let reason = (error as? PhoneFileError) == .changed ? String(localized: "文件已变化，请刷新") : String(localized: "无法创建下载文件")
             failDownload(download, reason: reason)
         }
     }
@@ -483,7 +485,7 @@ public final class PhoneFileTransferController: ObservableObject {
               download.fileHandle != nil else { return }
         guard data.offset == download.receivedByteCount,
               UInt64(data.data.count) <= download.request.expectedSize - download.receivedByteCount else {
-            failDownload(download, reason: "文件数据偏移无效")
+            failDownload(download, reason: String(localized: "文件数据偏移无效"))
             return
         }
         do {
@@ -496,7 +498,7 @@ public final class PhoneFileTransferController: ObservableObject {
                 receivedByteCount: download.receivedByteCount
             )))
         } catch {
-            failDownload(download, reason: "写入下载文件失败")
+            failDownload(download, reason: String(localized: "写入下载文件失败"))
         }
     }
 
@@ -504,7 +506,7 @@ public final class PhoneFileTransferController: ObservableObject {
         guard let download = activeDownload, download.request.transferID == end.transferID else { return }
         let digest = Data(download.hasher.finalize())
         guard download.receivedByteCount == download.request.expectedSize, digest == end.sha256 else {
-            failDownload(download, reason: "校验不一致已删除")
+            failDownload(download, reason: String(localized: "校验不一致已删除"))
             return
         }
         do {
@@ -526,7 +528,7 @@ public final class PhoneFileTransferController: ObservableObject {
             }
             startNextDownloadIfPossible()
         } catch {
-            failDownload(download, reason: "无法完成下载文件")
+            failDownload(download, reason: String(localized: "无法完成下载文件"))
         }
     }
 
@@ -543,12 +545,12 @@ public final class PhoneFileTransferController: ObservableObject {
                 }
                 startNextUploadIfPossible()
             } else {
-                failUpload(upload, reason: result.failureReason ?? "接收方校验结果不一致")
+                failUpload(upload, reason: result.localizedFailureReason ?? String(localized: "接收方校验结果不一致"))
             }
             return
         }
         if let download = activeDownload, download.request.transferID == result.transferID, !result.isSuccess {
-            failDownload(download, reason: result.failureReason ?? "Mac 发送文件失败")
+            failDownload(download, reason: result.localizedFailureReason ?? String(localized: "Mac 发送文件失败"))
         }
     }
 
@@ -564,17 +566,28 @@ public final class PhoneFileTransferController: ObservableObject {
         startNextDownloadIfPossible()
     }
 
-    private func failAllWaiting(with reason: String) {
+    /// Fails every queued upload and download with `reason` and shows the same reason above the
+    /// Mac file list. Both are published in one main-queue block, so the panel never shows the
+    /// failed items without the reason, or the reason while items still wait. The reason is stored
+    /// before the items, so a subscriber to `items` that reads `remoteListError` already finds it.
+    private func failAllWaitingAndShowListError(_ reason: String) {
         let uploads = pendingUploads
         pendingUploads.removeAll()
         for upload in uploads {
             try? fileManager.removeItem(at: upload.fileURL)
-            updateItem(identifier: upload.identifier) { $0.state = .failed(reason) }
         }
-        let downloadIDs = pendingDownloads.map { $0.request.transferID }
+        let failedIdentifiers = Set(
+            uploads.map(\.identifier) + pendingDownloads.map { $0.request.transferID }
+        )
         pendingDownloads.removeAll()
-        for identifier in downloadIDs {
-            updateItem(identifier: identifier) { $0.state = .failed(reason) }
+        updateMain {
+            self.remoteListError = reason
+            guard !failedIdentifiers.isEmpty else { return }
+            var items = self.items
+            for index in items.indices where failedIdentifiers.contains(items[index].id) {
+                items[index].state = .failed(reason)
+            }
+            self.items = items
         }
     }
 
@@ -917,17 +930,26 @@ enum PhoneFileTransferStorage {
         return (try? entry.resourceValues(forKeys: [.creationDateKey]))?.creationDate
     }
 
+    /// Keeps an entry added less than `minimumRetentionAge` ago, and an entry whose added date
+    /// cannot be read: an unknown date may belong to a share that `onOpenURL` has not imported
+    /// yet, so it is never treated as old.
     private static func shouldPreserveRecentInboxEntry(
         addedDate: Date?,
         now: Date,
         minimumRetentionAge: TimeInterval
     ) -> Bool {
-        guard minimumRetentionAge > 0, let addedDate else {
+        guard minimumRetentionAge > 0 else {
             return false
+        }
+        guard let addedDate else {
+            return true
         }
         return now.timeIntervalSince(addedDate) < minimumRetentionAge
     }
 
+    /// Sweeps one Inbox directory and returns true when it may still hold something: an entry
+    /// was kept, or the directory could not be listed. A directory that cannot be listed is
+    /// unknown, not empty, so the caller must not remove it with entries it could not see.
     @discardableResult
     private static func sweepInboxDirectory(
         _ directory: URL,
@@ -939,15 +961,10 @@ enum PhoneFileTransferStorage {
     ) -> Bool {
         guard let entries = try? fileManager.contentsOfDirectory(
             at: directory,
-            includingPropertiesForKeys: [
-                .addedToDirectoryDateKey,
-                .creationDateKey,
-                .isDirectoryKey,
-                .isSymbolicLinkKey
-            ],
+            includingPropertiesForKeys: [.addedToDirectoryDateKey, .creationDateKey],
             options: []
         ) else {
-            return false
+            return true
         }
 
         var keptAnyEntry = false
@@ -977,13 +994,16 @@ enum PhoneFileTransferStorage {
                 continue
             }
 
-            let resourceValues = try? entry.resourceValues(
-                forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
-            )
-            let isRealDirectory = (resourceValues?.isDirectory == true)
-                && (resourceValues?.isSymbolicLink != true)
+            // attributesOfItem does not follow a symbolic link, so a link is never swept as the
+            // directory it points to. When the type cannot be read the entry is kept: removing
+            // it as a file could delete a directory of entries that were never checked.
+            guard let entryType = (try? fileManager.attributesOfItem(atPath: entry.path))?[.type]
+                as? FileAttributeType else {
+                keptAnyEntry = true
+                continue
+            }
 
-            if isRealDirectory {
+            if entryType == .typeDirectory {
                 let childKept = sweepInboxDirectory(
                     entry,
                     preservingCanonicalPaths: preservingCanonicalPaths,

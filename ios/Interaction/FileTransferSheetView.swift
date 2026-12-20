@@ -11,22 +11,22 @@ enum FileTransferPresentation {
     }
 
     static func statusText(_ item: PhoneFileTransferItem) -> String {
-        let direction = item.direction == .upload ? "发到 Mac" : "从 Mac 下载"
+        let direction = item.direction == .upload ? String(localized: "发到 Mac") : String(localized: "从 Mac 下载")
         switch item.state {
         case .waitingForConnection:
-            return "\(direction) · 等待连接"
+            return String(localized: "\(direction) · 等待连接")
         case .queued:
-            return "\(direction) · 排队中"
+            return String(localized: "\(direction) · 排队中")
         case .transferring:
-            let path = item.path?.displayTitle ?? "当前链路"
+            let path = item.path?.localizedTitle ?? String(localized: "当前链路")
             let speed = byteCount(UInt64(max(0, item.bytesPerSecond)))
             return "\(direction) · \(Int(item.progress * 100))% · \(speed)/s · \(path)"
         case .completed:
-            return item.direction == .upload ? "已发到 Mac · 校验一致" : "已保存 · 校验一致"
+            return item.direction == .upload ? String(localized: "已发到 Mac · 校验一致") : String(localized: "已保存 · 校验一致")
         case .failed(let reason):
             return "\(direction) · \(reason)"
         case .cancelled:
-            return "\(direction) · 已取消"
+            return String(localized: "\(direction) · 已取消")
         }
     }
 
@@ -84,7 +84,7 @@ public struct FileTransferSheetView: View {
                 FileDocumentPicker { urls in
                     controller.enqueueIncomingFiles(urls, sourceFilesAreOwnedCopies: true)
                 } onFailure: {
-                    controller.reportImportFailure("无法读取或拷贝所选文件")
+                    controller.reportImportFailure(String(localized: "无法读取或拷贝所选文件"))
                 }
             }
             .sheet(item: $activityItem) { item in
@@ -137,7 +137,7 @@ public struct FileTransferSheetView: View {
                 if urls.count == items.count {
                     controller.enqueueIncomingFiles(urls, sourceFilesAreOwnedCopies: true)
                 } else {
-                    controller.reportImportFailure("无法读取或拷贝照片原始文件")
+                    controller.reportImportFailure(String(localized: "无法读取或拷贝照片原始文件"))
                 }
             }
         }

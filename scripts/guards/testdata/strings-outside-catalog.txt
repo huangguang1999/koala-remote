@@ -1,0 +1,29 @@
+# Ratchet baseline for TestChineseTextOutsideCatalogOnlyGoesDown
+# (strings_catalog_test.go).
+#
+# Format: <swift file> chinese-not-in-catalog <count>
+#
+# Each line is how many string literals with Chinese text in a Swift file of
+# an app target (ios/StreamCore, ios/Interaction, ios/App, mac/App) are not a
+# key of that target's String Catalog. Such text is shown in Chinese on every
+# device. A count may only go down: when a change removes one, lower the
+# count in the same change (delete the line at zero). A new one fails the
+# test; put text people see through the catalog instead.
+
+# Matched against Chinese text that KoalaShared or the Mac produces: relay
+# error texts, the protocol version mismatch reason, the display widening
+# reply. KoalaSessionClient+Connection.swift also has one detail of
+# RelayConnectionError.unreachable.
+ios/StreamCore/ConnectionDiagnostics.swift chinese-not-in-catalog 4
+ios/StreamCore/KoalaSessionClient+Connection.swift chinese-not-in-catalog 3
+ios/StreamCore/KoalaSessionClient+USB.swift chinese-not-in-catalog 2
+ios/StreamCore/KoalaSessionClient.swift chinese-not-in-catalog 1
+
+# Details of KoalaShared errors (RelayConnectionError.unreachable,
+# TransportError, PairingSecurityError), whose texts are not localized yet.
+ios/StreamCore/PhoneRelayBridge.swift chinese-not-in-catalog 2
+ios/StreamCore/SavedHostStore.swift chinese-not-in-catalog 1
+
+# Log messages.
+ios/StreamCore/MacAudioPlayback.swift chinese-not-in-catalog 1
+mac/App/KoalaAppController.swift chinese-not-in-catalog 1

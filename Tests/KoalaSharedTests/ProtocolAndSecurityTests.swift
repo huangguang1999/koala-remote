@@ -1198,7 +1198,8 @@ final class ProtocolAndSecurityTests: XCTestCase {
     }
 
     func testRelayConfigurationMessageCodecAndProtocolVersionCompatibility() throws {
-        XCTAssertEqual(ProtocolConstants.protocolVersion, 8)
+        XCTAssertEqual(ProtocolConstants.protocolVersion, 9)
+        XCTAssertEqual(ProtocolConstants.reasonCodeMinimumProtocolVersion, 9)
         XCTAssertEqual(ProtocolConstants.sessionEndingMinimumProtocolVersion, 3)
         XCTAssertEqual(ProtocolConstants.atomicClipboardPasteMinimumProtocolVersion, 4)
         XCTAssertEqual(ProtocolConstants.audioMinimumProtocolVersion, 5)
@@ -1747,5 +1748,24 @@ final class ProtocolAndSecurityTests: XCTestCase {
         XCTAssertEqual(racingSessionCount, 0, "锁外创建 formatDescription 期间作废后，加锁内不得再创建 VTDecompressionSession")
         XCTAssertNil(racingDecoder.currentFormatDescription())
         XCTAssertNil(try racingDecoder.decode(keyframe))
+    }
+
+    func testHardwareVideoDecoderInvalidatedWhileDecodingReturnsNilInsteadOfThrowing() throws {
+        let (parameterSets, keyframe) = try makeEncodedH264Sample()
+        let decoder = HardwareVideoDecoder()
+        try decoder.updateParameterSets(parameterSets)
+        var decodedFrameCount = 0
+        decoder.onDecodedFrame = { _, _, _, _ in decodedFrameCount += 1 }
+
+        // decode 在锁内取到解码会话后、真正解码前被作废：VideoToolbox 在已作废的会话上报错，
+        // 这次报错来自作废本身，必须和作废后再调用 decode 一样返回 nil，不能抛给会话层记成解码失败。
+        decoder.didCaptureDecodeSessionForTesting = { [weak decoder] in
+            decoder?.invalidate()
+        }
+        var result: CVPixelBuffer?
+        XCTAssertNoThrow(result = try decoder.decode(keyframe), "解码期间被作废时不得抛出解码错误")
+        XCTAssertNil(result)
+        XCTAssertEqual(decodedFrameCount, 0)
+        XCTAssertNil(decoder.currentFormatDescription())
     }
 }

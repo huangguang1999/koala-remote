@@ -345,6 +345,31 @@ final class DisplaySourceSessionTests: XCTestCase {
         return (harness, try XCTUnwrap(harness.channelBox.channels.last))
     }
 
+    /// From protocol 9 the phone shows the text of the reason code; a Mac before protocol 9 sends only its own text.
+    func testDisconnectNoticeShowsTheReasonCodeOrTheTextOfAnOlderMac() async throws {
+        let cases: [(reason: ProtocolReason?, message: String, expected: String)] = [
+            (ProtocolReason(.physicalDisplayDisconnected), "旧版 Mac 的原因", "那块屏幕已断开，已切回手机比例虚拟屏"),
+            (nil, "旧版 Mac 的原因", "旧版 Mac 的原因"),
+            (ProtocolReason(rawCode: 60_000), "新版 Mac 的原因", "Mac 返回了这个版本不认识的原因（代码 60000），请把 App 更新到最新版本"),
+        ]
+        for item in cases {
+            let (harness, channel) = try await makeStablePhysicalSession()
+            defer { harness.cleanup() }
+            XCTAssertNil(harness.client.displaySourceNotice)
+            var result = DisplaySourceSelectionResultPayload(
+                requestID: nil,
+                changeID: 2,
+                outcome: .physicalDisplayDisconnected,
+                actualTarget: .virtualDisplay,
+                message: item.message
+            )
+            result.reason = item.reason
+            channel.onMessage?(.displaySourceSelectionResult(result))
+            try await waitUntil { harness.client.displaySourceNotice != nil }
+            XCTAssertEqual(harness.client.displaySourceNotice?.text, item.expected)
+        }
+    }
+
     private func makeStablePhysicalSession(
         displayIdentifier: UInt32 = 42,
         backingScaleFactor: Double = 2

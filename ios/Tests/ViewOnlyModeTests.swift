@@ -235,6 +235,22 @@ final class ViewOnlyModeTests: XCTestCase {
         return channel
     }
 
+    /// 在已挂载的视图层级里找到触控覆盖层，返回它手势识别器的委托，即持有容器绑定的 Coordinator。
+    private func touchOverlayCoordinator(in view: UIView) -> TouchGestureOverlayRepresentable.Coordinator? {
+        if view is TouchGestureOverlayUIView {
+            return view.gestureRecognizers?
+                .lazy
+                .compactMap { $0.delegate as? TouchGestureOverlayRepresentable.Coordinator }
+                .first
+        }
+        for subview in view.subviews {
+            if let coordinator = touchOverlayCoordinator(in: subview) {
+                return coordinator
+            }
+        }
+        return nil
+    }
+
     private func sentInputs(_ channel: ViewOnlyFakeChannel) -> [InputEventPayload] {
         channel.sentMessages.compactMap { message in
             if case .inputEvent(let payload) = message {
@@ -847,23 +863,52 @@ final class ViewOnlyModeTests: XCTestCase {
         XCTAssertFalse(localZoomActive)
         XCTAssertTrue(overlay.gestureRecognizers?.contains(where: { $0 === coordinator.singleDoubleTapRecognizerForTesting }) == true)
 
-        // 验证 RemoteStreamContainerView 与 StreamSettingsSheetView 在观看模式初始开启和切换时正常挂载布局
+        // 2. 不再由 installRecognizers 写入后，挂载 RemoteStreamContainerView 时由容器自己的 onChange(initial: true)
+        //    把它的 isLocalZoomModeActive 同步为当前放大状态。容器状态经覆盖层 Coordinator 的绑定读取。
         let containerHost = UIHostingController(rootView: RemoteStreamContainerView(session: harness.client))
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
         window.rootViewController = containerHost
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         containerHost.view.frame = window.bounds
-        containerHost.view.setNeedsLayout()
-        containerHost.view.layoutIfNeeded()
-        try await Task.sleep(nanoseconds: 30_000_000)
+        func layoutContainer() {
+            containerHost.view.setNeedsLayout()
+            containerHost.view.layoutIfNeeded()
+        }
+        layoutContainer()
+        try await waitUntil(timeoutSeconds: 1) { self.touchOverlayCoordinator(in: containerHost.view) != nil }
+        let containerCoordinator = try XCTUnwrap(touchOverlayCoordinator(in: containerHost.view))
+        func containerLocalZoomActive() -> Bool {
+            containerCoordinator.isLocalZoomModeActive.wrappedValue
+        }
+        try await waitUntil(timeoutSeconds: 1) { containerLocalZoomActive() }
+        XCTAssertTrue(
+            containerLocalZoomActive(),
+            "观看模式下以 2 倍挂载容器时，容器必须把 isLocalZoomModeActive 同步为 true"
+        )
 
+        // 3. 观看模式中恢复 1 倍：容器的 onChange(of: zoomTransform) 把它清为 false
+        harness.client.zoomTransform = .identity
+        layoutContainer()
+        try await waitUntil(timeoutSeconds: 1) { !containerLocalZoomActive() }
+        XCTAssertFalse(containerLocalZoomActive(), "缩放恢复 1 倍后，容器必须把 isLocalZoomModeActive 清为 false")
+
+        // 4. 退出观看模式后放大，再次进入观看模式：Coordinator 进入观看模式时不写该值，只有容器的同步把它改为 true
         harness.client.isViewOnlyModeEnabled = false
-        containerHost.view.setNeedsLayout()
-        containerHost.view.layoutIfNeeded()
-        try await Task.sleep(nanoseconds: 30_000_000)
-
+        layoutContainer()
+        harness.client.zoomTransform = .init(scale: 2.0, offset: .zero)
+        layoutContainer()
+        await Task.yield()
+        XCTAssertFalse(containerLocalZoomActive(), "观看模式外直接改缩放不经过容器同步，应保持 false")
         harness.client.isViewOnlyModeEnabled = true
+        layoutContainer()
+        try await waitUntil(timeoutSeconds: 1) { containerLocalZoomActive() }
+        XCTAssertTrue(
+            containerLocalZoomActive(),
+            "以 2 倍进入观看模式时，容器必须把 isLocalZoomModeActive 同步为 true"
+        )
+
+        // 5. StreamSettingsSheetView 在观看模式开启时正常挂载布局
         let settingsHost = UIHostingController(
             rootView: StreamSettingsSheetView(
                 session: harness.client,

@@ -174,7 +174,7 @@ extension MacStreamServer {
                     context.channel.send(.moveWindowResponse(MoveWindowResponsePayload(
                         windowIdentifier: request.windowIdentifier,
                         succeeded: false,
-                        message: "物理屏模式下不需要拉窗口，切回手机比例虚拟屏后再拉"
+                        reason: ProtocolReason(.windowPullNotNeededOnPhysicalDisplay)
                     )))
                     return
                 }
@@ -184,14 +184,14 @@ extension MacStreamServer {
                 )
                 var response = outcome.response
                 if response.succeeded, request.target == .toVirtualDisplay,
-                   let feedbackMessage = self.widenDisplayIfWindowsNeedIt(
+                   let feedbackReason = self.widenDisplayIfWindowsNeedIt(
                        for: context,
                        pulledWindowMinimumWidth: outcome.pulledMinimumWidth
                    ) {
                     response = MoveWindowResponsePayload(
                         windowIdentifier: response.windowIdentifier,
                         succeeded: true,
-                        message: feedbackMessage
+                        reason: feedbackReason
                     )
                 }
                 self.reconcileOverflowingPanelMonitor(restoreDisplayIfNoPulledWindowsFor: context)
@@ -222,14 +222,14 @@ extension MacStreamServer {
                 )
                 var response = outcome.response
                 if response.succeeded,
-                   let feedbackMessage = self.widenDisplayIfWindowsNeedIt(
+                   let feedbackReason = self.widenDisplayIfWindowsNeedIt(
                        for: context,
                        pulledWindowMinimumWidth: outcome.pulledMinimumWidth
                    ) {
                     response = ActivateApplicationResponsePayload(
                         processIdentifier: response.processIdentifier,
                         succeeded: true,
-                        message: feedbackMessage
+                        reason: feedbackReason
                     )
                 }
                 print("[Window] 手机请求拉取应用：\(request.bundleIdentifier) pid=\(request.processIdentifier) 结果=\(response.succeeded ? "成功" : "失败")（\(response.message)）")
@@ -253,7 +253,7 @@ extension MacStreamServer {
                 context.channel.send(.clipboardPasteResult(ClipboardPasteResultPayload(
                     sequenceNumber: payload.sequenceNumber,
                     succeeded: false,
-                    message: "正在切换显示内容"
+                    reason: ProtocolReason(.pasteDisplaySourceSwitching)
                 )))
                 return
             }
@@ -261,12 +261,12 @@ extension MacStreamServer {
                 payload,
                 preflight: { [weak self, weak context] in
                     guard let self, let context, self.isActiveSession(context) else {
-                        return "连接已结束，未粘贴"
+                        return ProtocolReason(.pasteSessionEnded)
                     }
                     self.displaySourceStateLock.lock()
                     let isSwitching = self.displaySourceState.isSwitching
                     self.displaySourceStateLock.unlock()
-                    return isSwitching ? "正在切换显示内容" : nil
+                    return isSwitching ? ProtocolReason(.pasteDisplaySourceSwitching) : nil
                 },
                 injectPasteCommand: { [weak self] in
                     guard let self else { return false }
@@ -306,7 +306,7 @@ extension MacStreamServer {
             guard let nonces = context.securityGate.authenticatedNonces else {
                 let response = UnlockMacResponsePayload(
                     status: .decryptionFailed,
-                    message: "当前会话缺少安全随机数，请重新连接后再试"
+                    reason: ProtocolReason(.unlockSessionNonceMissing)
                 )
                 print("[Unlock] 结果：\(response.status.logLabel)")
                 fflush(stdout)

@@ -29,10 +29,8 @@ public enum PairingSecurityError: Error, Equatable, LocalizedError {
             return "密钥文件读写失败：\(detail)"
         case .invalidPairingString(let detail):
             return "配对串格式无效：\(detail)"
-        case .protocolVersionMismatch(let clientVersion, let serverVersion):
-            return "协议版本不匹配：客户端 v\(clientVersion)，服务端 v\(serverVersion)"
-        case .unauthenticatedMessageRejected(let messageType):
-            return "拒绝未认证连接发送的消息（type=0x\(String(format: "%02X", messageType.rawValue))）"
+        case .protocolVersionMismatch, .unauthenticatedMessageRejected:
+            return protocolReason?.chineseText
         case .authenticationFailed:
             return "HMAC 挑战应答认证失败"
         case .serverAuthenticationFailed:
@@ -43,6 +41,19 @@ public enum PairingSecurityError: Error, Equatable, LocalizedError {
             return "解锁密码加密失败：\(detail)"
         case .unlockDecryptionFailed:
             return "解锁请求密文校验失败"
+        }
+    }
+
+    /// The reason the Mac sends in `authenticationResult` when it rejects a connection for this error, or nil
+    /// when it sends only the text.
+    public var protocolReason: ProtocolReason? {
+        switch self {
+        case .protocolVersionMismatch(let clientVersion, let serverVersion):
+            return ProtocolReason(.protocolVersionMismatch, String(clientVersion), String(serverVersion))
+        case .unauthenticatedMessageRejected(let messageType):
+            return ProtocolReason(.unexpectedMessage, String(format: "%02X", messageType.rawValue))
+        default:
+            return nil
         }
     }
 }
@@ -859,6 +870,16 @@ public final class ServerSessionSecurityGate {
     private let masterSecret: Data
     public private(set) var state: State = .awaitingHello
     public private(set) var authenticatedInitialDisplaySource: DisplaySourceTarget?
+    private let peerProtocolVersionLock = NSLock()
+    private var recordedPeerProtocolVersion: UInt16?
+
+    /// The protocol version the peer announced in its `hello`, kept after authentication fails; nil before a
+    /// `hello` arrived. The Mac reads it from any queue to decide what a message to this peer may contain.
+    public var peerProtocolVersion: UInt16? {
+        peerProtocolVersionLock.lock()
+        defer { peerProtocolVersionLock.unlock() }
+        return recordedPeerProtocolVersion
+    }
 
     public init(masterSecret: Data) {
         self.masterSecret = masterSecret
@@ -899,6 +920,9 @@ public final class ServerSessionSecurityGate {
                 state = .terminated
                 throw PairingSecurityError.unauthenticatedMessageRejected(message.messageType)
             }
+            peerProtocolVersionLock.lock()
+            recordedPeerProtocolVersion = hello.protocolVersion
+            peerProtocolVersionLock.unlock()
             guard hello.protocolVersion >= ProtocolConstants.minimumSupportedProtocolVersion,
                   hello.protocolVersion <= ProtocolConstants.protocolVersion else {
                 state = .terminated
@@ -969,8 +993,7 @@ public final class ServerSessionSecurityGate {
                 state = .terminated
                 let result = AuthenticationResultPayload(
                     isAuthenticated: false,
-                    serverHMAC: Data(),
-                    message: "HMAC 校验失败"
+                    reason: ProtocolReason(.authenticationFailed)
                 )
                 return .authenticationRejected(result)
             }

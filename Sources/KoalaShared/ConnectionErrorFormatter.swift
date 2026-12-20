@@ -80,9 +80,15 @@ public enum ConnectionErrorFormatter {
         extractPOSIXErrorCode(error) == .EADDRINUSE
     }
 
+    /// Whether the text of an `authenticationResult` rejection reports a protocol version mismatch. A Mac before
+    /// protocol 9 sends only this text; from protocol 9 the reason code says it.
+    public static func isProtocolVersionRejection(serverMessage: String) -> Bool {
+        serverMessage.contains("协议版本")
+    }
+
     public static func formatAuthenticationRejection(serverMessage: String) -> String {
         let trimmed = serverMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.contains("协议版本") {
+        if isProtocolVersionRejection(serverMessage: trimmed) {
             return "连接失败：\(trimmed)"
         }
         return "TLS 或认证失败：配对密钥不匹配，请重新扫码"

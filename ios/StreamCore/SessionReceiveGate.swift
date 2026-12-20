@@ -1,9 +1,22 @@
+import CoreVideo
 import Foundation
 import KoalaShared
 
+/// 会话层使用的视频解码器接口。生产环境是 `HardwareVideoDecoder`；单测注入可控的解码器，复现换解码器期间的时序。
+protocol SessionVideoDecoding: AnyObject {
+    var onDecodedFrame: ((CVPixelBuffer, VideoFramePayload, UInt32, UInt64) -> Void)? { get set }
+    var onDecompressionSessionCreated: (() -> Void)? { get set }
+    func updateParameterSets(_ parameterSets: VideoParameterSetsPayload) throws
+    @discardableResult
+    func decode(_ frame: VideoFramePayload) throws -> CVPixelBuffer?
+    func invalidate()
+}
+
+extension HardwareVideoDecoder: SessionVideoDecoding {}
+
 struct SessionReceiveGateSnapshot {
     var channel: MessageTransportChannel?
-    var decoder: HardwareVideoDecoder?
+    var decoder: SessionVideoDecoding?
     var decoderGeneration: UInt64 = 0
     var isAuthenticated = false
     var diagnosticAttemptIdentifier: UInt64?

@@ -12,7 +12,7 @@ extension KoalaSessionClient {
     ) {
         let resolvedSecret = secretKey ?? activeCredentials?.secretKey ?? hostStore.mostRecentCredentials?.secretKey
         guard let masterSecret = resolvedSecret else {
-            let message = "开启 USB 模式前请先粘贴或扫描一次 Mac 配对串保存密钥"
+            let message = String(localized: "开启 USB 模式前请先粘贴或扫描一次 Mac 配对串保存密钥")
             if !connectionState.isConnected {
                 clearDisplayedDiagnosticFailure()
                 lastConnectionError = DirectConnectionFailure(message: message, canRetry: false)

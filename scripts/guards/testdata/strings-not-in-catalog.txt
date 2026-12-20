@@ -5,9 +5,8 @@
 #
 # Format: <swift file> | <literal as written in the source, without quotes> | <reason>
 # Prefer adding the key with an English translation. A line here is for text
-# that stays untranslated for now; mark it "i18n batch 2" when it belongs to
-# the next translation round.
+# that stays untranslated for now, with the reason.
 #
-# There are no such literals at the moment. Text that is built as a String
-# and shown with Text(someString) is not looked up in the catalog and is not
-# checked by this guard (see README.md).
+# There are no such literals at the moment. Chinese literals in other forms
+# that are not catalog keys are counted by TestChineseTextOutsideCatalogOnlyGoesDown
+# (testdata/strings-outside-catalog.txt).

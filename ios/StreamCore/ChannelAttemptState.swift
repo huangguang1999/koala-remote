@@ -7,7 +7,14 @@ import KoalaShared
 final class ChannelAttemptState {
     var hasReachedReady: Bool
     var isAuthenticated: Bool = false
-    var hasResolvedTerminalFailure: Bool = false
+    /// 一旦确定终态失败，本通道暂存的消息和此后到达的消息一律丢弃，不会再被排空送去解码或显示。
+    var hasResolvedTerminalFailure: Bool = false {
+        didSet {
+            if hasResolvedTerminalFailure {
+                promotionGate.rejectAndClear()
+            }
+        }
+    }
     var helloViewport: ViewportConfigurationPayload?
     var initialDisplaySourceTarget: DisplaySourceTarget = .virtualDisplay
     let promotionGate: AtomicChannelPromotionGate
@@ -16,8 +23,9 @@ final class ChannelAttemptState {
     var usbAutoUsedKeyHint: Bool = false
     var usbAutoCandidatesSnapshot: [MacKeyHintCandidate] = []
 
-    init(hasReachedReady: Bool, initiallyPromoted: Bool = true) {
+    /// 每条通道都从「待晋升」开始：认证结果在主线程核对通过之前，除认证挑战与认证结果外的消息只暂存不处理。
+    init(hasReachedReady: Bool) {
         self.hasReachedReady = hasReachedReady
-        self.promotionGate = AtomicChannelPromotionGate(initiallyPromoted: initiallyPromoted)
+        self.promotionGate = AtomicChannelPromotionGate()
     }
 }

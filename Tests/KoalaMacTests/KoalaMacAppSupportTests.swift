@@ -73,7 +73,7 @@ final class KoalaMacAppSupportTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeTemporaryDirectory(prefix: String = "koala-t38-tests") throws -> URL {
+    private func makeTemporaryDirectory(prefix: String = "koala-appsupport-tests") throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -83,43 +83,53 @@ final class KoalaMacAppSupportTests: XCTestCase {
         return directory
     }
 
-    /// 申请一个本机回环当前空闲的测试专用高端口（避开日常服务占用的 47800）。
-    private func allocateEphemeralLoopbackTestPort() throws -> UInt16 {
-        for _ in 0..<16 {
-            let sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
-            guard sock >= 0 else {
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
-            }
-            defer { close(sock) }
-
-            var addr = sockaddr_in()
-            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-            addr.sin_family = sa_family_t(AF_INET)
-            addr.sin_port = 0
-            addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-
-            let bindResult = withUnsafePointer(to: &addr) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    Darwin.bind(sock, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+    /// Returns a loopback port that is free now and lies below the range the kernel hands out for
+    /// port-0 binds and outgoing connections (`net.inet.ip.portrange.first`, 49152 by default). A
+    /// port probed from that range can go to another process's connection before the server binds
+    /// it: while the Mac and relay suites ran alongside, 10 of 900 servers started on such a port
+    /// failed with "address in use". A port below the range is taken only by a process that binds
+    /// that exact number. The Koala default ports are skipped.
+    private func allocateFreeLoopbackTestPort() throws -> UInt16 {
+        var automaticRangeFirst: Int32 = 49_152
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("net.inet.ip.portrange.first", &automaticRangeFirst, &size, nil, 0) != 0 {
+            automaticRangeFirst = 49_152
+        }
+        let upper = Int(automaticRangeFirst)
+        let lower = max(1_025, upper - 20_000)
+        let reserved: Set<UInt16> = [ProtocolConstants.defaultServerPort, ProtocolConstants.defaultUSBDevicePort]
+        if lower < upper {
+            for _ in 0..<64 {
+                let port = UInt16(Int.random(in: lower..<upper))
+                if !reserved.contains(port), try canBindLoopback(port: port) {
+                    return port
                 }
-            }
-            guard bindResult == 0 else { continue }
-
-            var assigned = sockaddr_in()
-            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let nameResult = withUnsafeMutablePointer(to: &assigned) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    getsockname(sock, $0, &length)
-                }
-            }
-            guard nameResult == 0 else { continue }
-            let port = UInt16(bigEndian: assigned.sin_port)
-            if port != ProtocolConstants.defaultServerPort && port > 1024 {
-                return port
             }
         }
-        XCTFail("未能分配测试专用空闲回环端口")
-        return 49188
+        throw NSError(
+            domain: "KoalaMacAppSupportTests",
+            code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "未能在 \(lower)..<\(upper) 中找到空闲的测试回环端口"]
+        )
+    }
+
+    private func canBindLoopback(port: UInt16) throws -> Bool {
+        let sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+        guard sock >= 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        defer { close(sock) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        let bindResult = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(sock, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        return bindResult == 0
     }
 
     /// 在执行闭包期间用 POSIX 管道截取标准输出（`STDOUT_FILENO`），执行完毕后恢复原标准输出并返回捕获文本。
@@ -242,11 +252,15 @@ final class KoalaMacAppSupportTests: XCTestCase {
 
     // MARK: - 1. printsPairingToConsole & pairingURI
 
+    /// Runs on the main actor, as `KoalaAppController.startServerIfEligible` does, so `start()`
+    /// sets `pairingURI` before it returns. The test checks only what `start()` prints and
+    /// publishes, so it does not wait for the loopback listener to become ready.
+    @MainActor
     func testStartWithPrintsPairingToConsoleFalseOmitsPairingStringFromStdoutAndSetsPairingURI() async throws {
-        let tempDir = try makeTemporaryDirectory(prefix: "koala-t38-print-suppress")
+        let tempDir = try makeTemporaryDirectory(prefix: "koala-appsupport-print-suppress")
         let dataDir = tempDir.appendingPathComponent("data", isDirectory: true)
         let filesDir = tempDir.appendingPathComponent("files", isDirectory: true)
-        let testPort = try allocateEphemeralLoopbackTestPort()
+        let testPort = try allocateFreeLoopbackTestPort()
 
         let options = MacServerOptions(
             port: testPort,
@@ -260,18 +274,12 @@ final class KoalaMacAppSupportTests: XCTestCase {
             printsPairingToConsole: false
         )
         let server = makeIsolatedServer(options: options)
-        let listenerReady = expectation(description: "监听器就绪")
-        server.onListenerReadyForTesting = {
-            listenerReady.fulfill()
-        }
 
         let capturedStdout = try captureStandardOutput {
             try server.start()
         }
 
-        await fulfillment(of: [listenerReady], timeout: 3.0)
-
-        let pairingURI = try XCTUnwrap(server.pairingURI)
+        let pairingURI = try XCTUnwrap(server.pairingURI, "在主线程调用 start() 时，返回前就应设置 pairingURI")
         XCTAssertTrue(pairingURI.hasPrefix("koala://pair?"))
         let parsedCredentials = try PairingCredentials.parse(pairingString: pairingURI)
         let secretHex = parsedCredentials.secretKey.map { String(format: "%02x", $0) }.joined()
@@ -416,8 +424,8 @@ final class KoalaMacAppSupportTests: XCTestCase {
     // MARK: - 3. onListenerFailure
 
     func testOnListenerFailureReportsConflictWhenTwoServersBindSamePort() async throws {
-        let tempDir = try makeTemporaryDirectory(prefix: "koala-t38-port-conflict")
-        let testPort = try allocateEphemeralLoopbackTestPort()
+        let tempDir = try makeTemporaryDirectory(prefix: "koala-appsupport-port-conflict")
+        let testPort = try allocateFreeLoopbackTestPort()
 
         let options1 = MacServerOptions(
             port: testPort,
@@ -471,8 +479,8 @@ final class KoalaMacAppSupportTests: XCTestCase {
     }
 
     func testFailedListenerServerStopAndCleanupStopsSubsystemsOnMainThreadWithoutExitingAndAllowsRetryOnSamePort() async throws {
-        let tempDir = try makeTemporaryDirectory(prefix: "koala-t38-cleanup-retry")
-        let testPort = try allocateEphemeralLoopbackTestPort()
+        let tempDir = try makeTemporaryDirectory(prefix: "koala-appsupport-cleanup-retry")
+        let testPort = try allocateFreeLoopbackTestPort()
 
         let holderOptions = MacServerOptions(
             port: testPort,
@@ -646,7 +654,7 @@ final class KoalaMacAppSupportTests: XCTestCase {
     // MARK: - 5. RelayConfigurationFileStore
 
     func testRelayConfigurationFileStorePermissionsRoundTripTokenRetentionValidationAndRedaction() throws {
-        let tempRoot = try makeTemporaryDirectory(prefix: "koala-t38-relay-store")
+        let tempRoot = try makeTemporaryDirectory(prefix: "koala-appsupport-relay-store")
         let configDir = tempRoot.appendingPathComponent("custom-koala-config", isDirectory: true)
         let relayFileURL = configDir.appendingPathComponent("relay.json", isDirectory: false)
         let store = RelayConfigurationFileStore(fileURL: relayFileURL)
@@ -820,7 +828,7 @@ final class KoalaMacAppSupportTests: XCTestCase {
 
     func testLoginItemEligibilityLaunchOverridesAndLogRotation() throws {
         let fakeHome = URL(fileURLWithPath: "/Users/testuser", isDirectory: true)
-        let temporaryBuildDir = try makeTemporaryDirectory(prefix: "koala-t38-login-item")
+        let temporaryBuildDir = try makeTemporaryDirectory(prefix: "koala-appsupport-login-item")
         let temporaryKoalaApp = temporaryBuildDir
             .appendingPathComponent("app", isDirectory: true)
             .appendingPathComponent("Koala.app", isDirectory: true)
@@ -867,7 +875,7 @@ final class KoalaMacAppSupportTests: XCTestCase {
         XCTAssertTrue(overrides.startWithoutPermissions)
         XCTAssertEqual(overrides.logPath, "/tmp/koala.log")
 
-        let logDir = try makeTemporaryDirectory(prefix: "koala-t38-log-rotate")
+        let logDir = try makeTemporaryDirectory(prefix: "koala-appsupport-log-rotate")
         let logURL = logDir.appendingPathComponent("koala.log", isDirectory: false)
         try Data(repeating: 0x61, count: 1024).write(to: logURL)
         XCTAssertFalse(try KoalaLogRedirector.rotateLogFileIfNeeded(at: logURL, maximumBytes: 2048))
@@ -903,7 +911,7 @@ final class KoalaMacAppSupportTests: XCTestCase {
         XCTAssertEqual(queriedPIDs, [currentPID], "当前进程本身在 Koala.app 内时应直接命中，不再向上查 launchd")
 
         // 位于任意构建输出目录的 Koala.app 同样返回 Koala。
-        let stagingDir = try makeTemporaryDirectory(prefix: "koala-t38-staging")
+        let stagingDir = try makeTemporaryDirectory(prefix: "koala-appsupport-staging")
         let stagingExecutablePath = stagingDir
             .appendingPathComponent("app2", isDirectory: true)
             .appendingPathComponent("Koala.app", isDirectory: true)

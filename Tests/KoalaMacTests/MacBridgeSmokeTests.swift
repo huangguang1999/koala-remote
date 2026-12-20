@@ -640,19 +640,19 @@ final class MacBridgeSmokeTests: XCTestCase {
 
         // 7. Toast feedback copy matches actual outcome
         XCTAssertEqual(
-            MacStreamServer.wideningFeedbackMessage(requiredMinimumWidth: 740, finalDisplayWidth: 740, didWiden: true),
+            MacStreamServer.wideningFeedbackReason(requiredMinimumWidth: 740, finalDisplayWidth: 740, didWiden: true)?.chineseText,
             "这个窗口最窄 740 pt，手机屏已放宽到 740 pt 以完整显示"
         )
         XCTAssertEqual(
-            MacStreamServer.wideningFeedbackMessage(requiredMinimumWidth: 1500, finalDisplayWidth: 1420, didWiden: true),
+            MacStreamServer.wideningFeedbackReason(requiredMinimumWidth: 1500, finalDisplayWidth: 1420, didWiden: true)?.chineseText,
             "这个窗口最窄 1500 pt，手机屏已放宽到上限 1420 pt，右侧仍超出约 80 pt"
         )
         XCTAssertEqual(
-            MacStreamServer.wideningFeedbackMessage(requiredMinimumWidth: 1600, finalDisplayWidth: 1420, didWiden: false),
+            MacStreamServer.wideningFeedbackReason(requiredMinimumWidth: 1600, finalDisplayWidth: 1420, didWiden: false)?.chineseText,
             "这个窗口最窄 1600 pt，手机屏已达上限 1420 pt，右侧仍超出约 180 pt"
         )
         XCTAssertNil(
-            MacStreamServer.wideningFeedbackMessage(requiredMinimumWidth: 500, finalDisplayWidth: 604, didWiden: false)
+            MacStreamServer.wideningFeedbackReason(requiredMinimumWidth: 500, finalDisplayWidth: 604, didWiden: false)
         )
     }
 

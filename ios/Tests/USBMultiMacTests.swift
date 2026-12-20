@@ -229,7 +229,7 @@ final class USBMultiMacTests: XCTestCase {
         defer { client.disconnect() }
 
         let channel = try await startProbe(on: client, name: "usb-mac-b")
-        XCTAssertEqual(try hello(on: channel).protocolVersion, 8)
+        XCTAssertEqual(try hello(on: channel).protocolVersion, ProtocolConstants.protocolVersion)
         try await completeAutoSession(channel: channel, client: client, macKey: macB.secretKey)
 
         XCTAssertEqual(client.activeConnectionPath, .usb)
@@ -366,7 +366,7 @@ final class USBMultiMacTests: XCTestCase {
 
         // 第一台：A
         let ch1 = try await startProbe(on: client, name: "old-mac-1")
-        XCTAssertEqual(try hello(on: ch1).protocolVersion, 8)
+        XCTAssertEqual(try hello(on: ch1).protocolVersion, ProtocolConstants.protocolVersion)
         ch1.onMessage?(.authenticationChallenge(staleChallenge(1)))
         try await waitUntil { ch1.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource || $0.messageType == .authenticationResponse } }
         XCTAssertTrue(try verifyHMAC(try responseMessage(on: ch1), key: macA.secretKey, nonce: unknownNonce(1)))
@@ -401,7 +401,7 @@ final class USBMultiMacTests: XCTestCase {
         defer { client.disconnect() }
 
         let channel = try await startProbe(on: client, name: "single-mac-usb")
-        XCTAssertEqual(try hello(on: channel).protocolVersion, 8)
+        XCTAssertEqual(try hello(on: channel).protocolVersion, ProtocolConstants.protocolVersion)
         let nonce = Data(repeating: 0x55, count: 32)
         channel.onMessage?(.authenticationChallenge(AuthenticationChallengePayload(serverNonce: nonce, keyHint: nil)))
         try await waitUntil { channel.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource || $0.messageType == .authenticationResponse } }

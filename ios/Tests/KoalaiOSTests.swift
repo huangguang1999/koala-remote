@@ -1598,7 +1598,7 @@ final class KoalaiOSTests: XCTestCase {
         let tierControl = KoalaSegmentedControl(
             options: [.largeText, .standard, .moreSpace],
             selection: tierBinding
-        ) { $0.displayTitle }
+        ) { $0.localizedTitle }
 
         XCTAssertTrue(tierControl.isSelected(.largeText))
         XCTAssertFalse(tierControl.isSelected(.standard))
@@ -1621,7 +1621,7 @@ final class KoalaiOSTests: XCTestCase {
         let subsetControl = KoalaSegmentedControl(
             options: [.largeText, .standard],
             selection: Binding(get: { subsetSelection }, set: { subsetSelection = $0 })
-        ) { $0.displayTitle }
+        ) { $0.localizedTitle }
         XCTAssertEqual(subsetControl.selectedIndex, 1)
         subsetControl.select(.moreSpace)
         XCTAssertEqual(subsetSelection, .standard)

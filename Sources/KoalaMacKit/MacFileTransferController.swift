@@ -155,12 +155,12 @@ final class MacFileTransferController {
     }
 
     private func unavailable(_ session: UUID, requestID: UInt64? = nil, transferID: UInt64? = nil) {
-        let reason = isEnabled ? "文件传输不可用" : "Mac 关闭了文件传输"
+        let reason = ProtocolReason(isEnabled ? .fileTransferUnavailable : .fileTransferTurnedOff)
         if let requestID {
-            emit(session, .fileTransferListResult(.init(requestID: requestID, unavailableReason: reason)))
+            emit(session, .fileTransferListResult(.init(requestID: requestID, reason: reason)))
         }
         if let transferID {
-            emit(session, .fileTransferResult(.init(transferID: transferID, failureReason: reason)))
+            emit(session, .fileTransferResult(.init(transferID: transferID, reason: reason)))
         }
     }
 
@@ -200,7 +200,7 @@ final class MacFileTransferController {
             state(for: session).listSnapshot = Dictionary(uniqueKeysWithValues: entries.map { ($0.name, $0) })
             emit(session, .fileTransferListResult(.init(requestID: request.requestID, entries: entries)))
         } catch {
-            emit(session, .fileTransferListResult(.init(requestID: request.requestID, unavailableReason: "无法读取 Mac 发到手机目录")))
+            emit(session, .fileTransferListResult(.init(requestID: request.requestID, reason: ProtocolReason(.outboxUnreadable))))
         }
     }
 
@@ -241,17 +241,17 @@ final class MacFileTransferController {
             )
             emit(session, .fileTransferAcknowledgment(.init(transferID: start.transferID, receivedByteCount: 0)))
         } catch {
-            let reason: String
+            let reason: ProtocolReason
             if case FileControllerError.insufficientSpace = error {
-                reason = "Mac 磁盘空间不足"
+                reason = ProtocolReason(.macDiskFull)
             } else if start.size > ProtocolConstants.maximumFileTransferByteCount {
-                reason = "文件超过 2 GB"
+                reason = ProtocolReason(.fileTooLarge)
             } else if error is FileTransferNameError {
-                reason = "文件名无效"
+                reason = ProtocolReason(.invalidFileName)
             } else {
-                reason = "Mac 无法创建接收文件"
+                reason = ProtocolReason(.receivedFileCreateFailed)
             }
-            emit(session, .fileTransferResult(.init(transferID: start.transferID, failureReason: reason)))
+            emit(session, .fileTransferResult(.init(transferID: start.transferID, reason: reason)))
             startNextIncomingIfNeeded(session: session, state: state)
         }
     }
@@ -261,7 +261,7 @@ final class MacFileTransferController {
               transfer.identifier == data.transferID else { return }
         guard data.offset == transfer.receivedByteCount,
               UInt64(data.data.count) <= transfer.expectedSize - transfer.receivedByteCount else {
-            finishIncomingWithFailure(session: session, transfer: transfer, reason: "文件数据偏移无效")
+            finishIncomingWithFailure(session: session, transfer: transfer, reason: ProtocolReason(.invalidDataOffset))
             return
         }
         do {
@@ -273,7 +273,7 @@ final class MacFileTransferController {
                 receivedByteCount: transfer.receivedByteCount
             )))
         } catch {
-            finishIncomingWithFailure(session: session, transfer: transfer, reason: "Mac 写入接收文件失败")
+            finishIncomingWithFailure(session: session, transfer: transfer, reason: ProtocolReason(.receivedFileWriteFailed))
         }
     }
 
@@ -283,7 +283,7 @@ final class MacFileTransferController {
         let receivedDigest = Data(transfer.hasher.finalize())
         transfer.digestPrefix = receivedDigest.hexadecimalPrefix
         guard transfer.receivedByteCount == transfer.expectedSize, receivedDigest == end.sha256 else {
-            finishIncomingWithFailure(session: session, transfer: transfer, reason: "校验不一致已删除")
+            finishIncomingWithFailure(session: session, transfer: transfer, reason: ProtocolReason(.checksumMismatch))
             return
         }
         do {
@@ -298,15 +298,15 @@ final class MacFileTransferController {
             )))
             startNextIncomingIfNeeded(session: session, state: state(for: session))
         } catch {
-            finishIncomingWithFailure(session: session, transfer: transfer, reason: "Mac 无法完成接收文件")
+            finishIncomingWithFailure(session: session, transfer: transfer, reason: ProtocolReason(.receivedFileFinishFailed))
         }
     }
 
-    private func finishIncomingWithFailure(session: UUID, transfer: IncomingTransfer, reason: String) {
+    private func finishIncomingWithFailure(session: UUID, transfer: IncomingTransfer, reason: ProtocolReason) {
         cleanup(transfer)
         state(for: session).incoming = nil
-        log(identifier: transfer.identifier, direction: "接收", bytes: transfer.receivedByteCount, digest: transfer.digestPrefix, result: reason, startedAt: transfer.startedAt)
-        emit(session, .fileTransferResult(.init(transferID: transfer.identifier, failureReason: reason)))
+        log(identifier: transfer.identifier, direction: "接收", bytes: transfer.receivedByteCount, digest: transfer.digestPrefix, result: reason.chineseText, startedAt: transfer.startedAt)
+        emit(session, .fileTransferResult(.init(transferID: transfer.identifier, reason: reason)))
         startNextIncomingIfNeeded(session: session, state: state(for: session))
     }
 
@@ -375,15 +375,15 @@ final class MacFileTransferController {
                 pumpOutgoing(session: session, transfer: transfer)
             }
         } catch {
-            let reason: String
+            let reason: ProtocolReason
             if case FileControllerError.fileTooLarge = error {
-                reason = "文件超过 2 GB"
+                reason = ProtocolReason(.fileTooLarge)
             } else if case FileControllerError.unsafeName = error {
-                reason = "文件名或路径无效"
+                reason = ProtocolReason(.invalidFileNameOrPath)
             } else {
-                reason = "文件已变化，请刷新"
+                reason = ProtocolReason(.fileChanged)
             }
-            emit(session, .fileTransferResult(.init(transferID: request.transferID, failureReason: reason)))
+            emit(session, .fileTransferResult(.init(transferID: request.transferID, reason: reason)))
             startNextOutgoingIfNeeded(session: session, state: state)
         }
     }
@@ -413,7 +413,7 @@ final class MacFileTransferController {
                 sendOutgoingEnd(session: session, transfer: transfer)
             }
         } catch {
-            failOutgoing(session: session, reason: "Mac 读取文件失败")
+            failOutgoing(session: session, reason: ProtocolReason(.fileReadFailed))
         }
     }
 
@@ -452,23 +452,23 @@ final class MacFileTransferController {
                   let current = state.outgoing,
                   current === transfer,
                   current.request.transferID == transfer.request.transferID else { return }
-            self.failOutgoing(session: session, reason: "连接断开，传输中断")
+            self.failOutgoing(session: session, reason: ProtocolReason(.connectionLost))
         }
     }
 
-    private func failOutgoing(session: UUID, reason: String) {
+    private func failOutgoing(session: UUID, reason: ProtocolReason) {
         guard let state = states[session], let transfer = state.outgoing else { return }
-        log(identifier: transfer.request.transferID, direction: "发送", bytes: transfer.window.nextOffset, digest: transfer.digestPrefix, result: reason, startedAt: transfer.startedAt)
+        log(identifier: transfer.request.transferID, direction: "发送", bytes: transfer.window.nextOffset, digest: transfer.digestPrefix, result: reason.chineseText, startedAt: transfer.startedAt)
         cleanup(transfer)
         state.outgoing = nil
-        emit(session, .fileTransferResult(.init(transferID: transfer.request.transferID, failureReason: reason)))
+        emit(session, .fileTransferResult(.init(transferID: transfer.request.transferID, reason: reason)))
         startNextOutgoingIfNeeded(session: session, state: state)
     }
 
     private func handleCancel(_ cancel: FileTransferCancelPayload, session: UUID) {
         let state = state(for: session)
         if let incoming = state.incoming, incoming.identifier == cancel.transferID {
-            finishIncomingWithFailure(session: session, transfer: incoming, reason: "已取消")
+            finishIncomingWithFailure(session: session, transfer: incoming, reason: ProtocolReason(.cancelled))
         }
         state.incomingQueue.removeAll { $0.transferID == cancel.transferID }
         if let outgoing = state.outgoing, outgoing.request.transferID == cancel.transferID {

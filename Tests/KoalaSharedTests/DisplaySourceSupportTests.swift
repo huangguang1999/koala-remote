@@ -382,10 +382,11 @@ final class DisplaySourceSupportTests: XCTestCase {
         }
 
         let futureGate = ServerSessionSecurityGate(masterSecret: secret)
-        XCTAssertThrowsError(try futureGate.processIncomingMessage(.hello(Self.makeHello(version: 9)))) { error in
+        let futureVersion = ProtocolConstants.protocolVersion + 1
+        XCTAssertThrowsError(try futureGate.processIncomingMessage(.hello(Self.makeHello(version: futureVersion)))) { error in
             XCTAssertEqual(
                 error as? PairingSecurityError,
-                .protocolVersionMismatch(clientVersion: 9, serverVersion: ProtocolConstants.protocolVersion)
+                .protocolVersionMismatch(clientVersion: futureVersion, serverVersion: ProtocolConstants.protocolVersion)
             )
         }
     }

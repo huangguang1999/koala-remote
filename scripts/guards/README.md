@@ -95,7 +95,7 @@ Exceptions: `scripts/guards/testdata/docs-path-prefixes.txt`,
   (`fileTransfer*` style prefixes count).
 - `TestDocumentedProtocolVersionsMatchSource`: wherever a document writes a
   protocol constant followed by its value, such as
-  `` `ProtocolConstants.protocolVersion` (8) ``, or says "current protocol
+  `` `ProtocolConstants.protocolVersion` (9) ``, or says "current protocol
   version N", the number matches the source. `CHANGELOG.md` is skipped
   because it records earlier releases.
 
@@ -142,7 +142,9 @@ per file.
 The catalogs and the Swift files of each app target are read from the
 `sources:` of the target in `project.yml`: `ios/Resources/Localizable.xcstrings`
 serves `ios/StreamCore`, `ios/Interaction` and `ios/App`, and
-`mac/App/Localizable.xcstrings` serves `mac/App`.
+`mac/App/Localizable.xcstrings` serves `mac/App`. The package products a
+target depends on (`product:` under `dependencies:`) are read too:
+`Sources/KoalaShared` for both apps and `Sources/KoalaMacKit` for the Mac app.
 
 - `TestStringCatalogsHaveEnglish`: every entry whose `shouldTranslate` is not
   false has an `en` value in state `translated` (every plural variation
@@ -154,19 +156,37 @@ serves `ios/StreamCore`, `ios/Interaction` and `ios/App`, and
   type `LocalizedStringResource`, is a key of its target's catalog. An
   interpolation `\(…)` matches any format specifier (`%@`, `%lld`, `%1$@`)
   in the key.
+- `TestChineseTextOutsideCatalogOnlyGoesDown`: in each Swift file of an app
+  target, the string literals with Chinese text that are not a key of the
+  target's catalog are counted, whatever form they are written in. That text
+  is shown in Chinese on every device. The count may only go down (see
+  [Ratchet baselines](#ratchet-baselines)); what is left is log messages,
+  text matched against Chinese that KoalaShared or the Mac produces, and
+  details of KoalaShared errors.
+- `TestPackageTextIsInAppCatalogs`: a literal in one of the forms above in a
+  package product the target depends on is a key of the target's catalog. A
+  package has no catalog of its own; `String(localized:)` and SwiftUI look
+  the text up in the app's main bundle. `koala-mac` has no catalog, so there
+  the lookup returns the Chinese key.
+- `TestSourceLanguageValuesAreTheirKeys`: a value in a catalog's source
+  language (zh-Hans) is the key itself, apart from positional arguments
+  (`%1$@`) in order, so a device set to Simplified Chinese shows the text
+  written in the code.
 
-Text built as a `String` and shown with `Text(someString)` is not looked up
-in the catalog at all, so this guard cannot see it. That includes the
-segmented control titles (`displayTitle`, shown through the `title` closure
-of `KoalaSegmentedControl` in `ios/Interaction/DesignSystem.swift`) and the
-status line under the home title (`headerStatusSummary` in
-`ios/Interaction/ConnectionHomeView.swift`).
+A literal whose text is a catalog key but that is used as a plain `String`
+(`showToast("已连接")` with a `String` parameter) is not looked up, and no
+guard sees it. Text the interface shows therefore goes through
+`String(localized:)` or a property of type `LocalizedStringResource`: the
+segment titles (`localizedTitle`, returned from the `title` closure of
+`KoalaSegmentedControl` in `ios/Interaction/DesignSystem.swift`) and the
+status line under the home title (`headerStatusText` in
+`ios/Interaction/ConnectionHomeView.swift`) are both
+`LocalizedStringResource`.
 
 Exceptions: `scripts/guards/testdata/strings-english-cjk.txt` and
 `scripts/guards/testdata/strings-not-in-catalog.txt`,
-`<file> | <key or literal> | <reason>`.
-Mark an untranslated literal that waits for the next translation round
-"i18n batch 2".
+`<file> | <key or literal> | <reason>`, with the reason the text stays
+untranslated.
 
 ### f. Design system bypasses only go down (`design_system_test.go`)
 
@@ -185,13 +205,14 @@ queue from a lock or a serial queue deadlocks; see Concurrency in
 
 ### Ratchet baselines
 
-f and g compare their counts with
+e, f and g compare their counts with
+`scripts/guards/testdata/strings-outside-catalog.txt`,
 `scripts/guards/testdata/design-bypass.txt` and
 `scripts/guards/testdata/main-sync.txt`, one `<file> <rule> <count>` per
 line, without line numbers so that moving code does not touch them.
 
-- A count above the baseline fails with the lines found. Use the design
-  system or an asynchronous hop instead. If an occurrence cannot be avoided,
+- A count above the baseline fails with the lines found. Use the String
+  Catalog, the design system or an asynchronous hop instead. If an occurrence cannot be avoided,
   raise the count in the same change and say why in the pull request.
 - A count below the baseline fails too: lower the count, or delete the line
   at zero, in the same change, so the baseline never allows more than there

@@ -24,6 +24,7 @@ All paths are under `Sources/KoalaShared/`.
 | `BinaryEncoder`, `BinaryDecoder` | `BinaryCodec.swift` | Big-endian reading and writing with length limits. |
 | `ProtocolConstants`, `ProtocolMessageType` | `ProtocolMessages.swift` | Frame magic `0x5053`, message type codes, protocol version and minimum version gates, default ports (`47800` for the server, `47801` for the USB device port). |
 | `HelloPayload`, `AuthenticationChallengePayload` | `ProtocolMessages.swift` | Handshake messages; the challenge carries an optional 8-byte `keyHint` from protocol 8 onward. |
+| `ProtocolReason`, `ProtocolReasonCode` | `ProtocolReason.swift` | The reason code the Mac appends to eight result messages from protocol 9, its arguments, and the Chinese text the Mac writes into the message field; `ProtocolMessage.adapted(toPeerProtocolVersion:)` removes it for older peers. |
 | `PairingCrypto`, `PairingCredentials`, `PairingKeyStore` | `PairingSecurity.swift` | Key generation and storage, pairing URI generation and parsing, HKDF derivation, HMAC, key hint, relay room identifier, unlock password encryption. |
 | `ServerSessionSecurityGate` | `PairingSecurity.swift` | Mac-side authentication state machine. |
 | `NetworkParametersBuilder`, `MessageTransportChannel`, `NWConnectionTransportChannel`, `PosixSocketTransportChannel` | `NetworkTransport.swift` | Builds `NWParameters` with or without TLS-PSK; channel implementations for Network.framework and POSIX sockets. |
@@ -44,10 +45,11 @@ header: `magic` (2 bytes, `0x5053`), `type` (1 byte), `flags` (1 byte), and
 `payloadLength` (4 bytes, big-endian, at most 16 MiB). The payload format
 depends on `type`.
 
-The current protocol version is 8, and the Mac still accepts version 1
+The current protocol version is 9, and the Mac still accepts version 1
 clients. New messages are sent only when the peer's `HelloPayload.protocolVersion`
 meets the matching minimum constant, for example
-`ProtocolConstants.keyHintMinimumProtocolVersion` (8),
+`ProtocolConstants.reasonCodeMinimumProtocolVersion` (9),
+`keyHintMinimumProtocolVersion` (8),
 `audioMinimumProtocolVersion` (5), and
 `atomicClipboardPasteMinimumProtocolVersion` (4).
 
@@ -124,9 +126,27 @@ In protocol 8, loopback saved-host records also get an id from
 `PairingCrypto.savedHostIdentifier` instead of the shared `127.0.0.1:47800`
 address, and `SavedHostStore` migrates older records to it.
 
+## Protocol 9 reason codes
+
+Eight Mac → iPhone results carry a free-text reason (`message`,
+`failureReason`, `unavailableReason`). Up to protocol 8 it is only
+Simplified Chinese text. From protocol 9 the Mac also appends a
+`ProtocolReason`: a code and its arguments, which the phone turns into text
+in its own language. The text field keeps the same Chinese text, so the
+Mac's logs and older phones see what they saw before.
+
+`ServerSessionSecurityGate.peerProtocolVersion` records the version from the
+phone's `hello`, also when the version is rejected.
+`ProtocolMessage.adapted(toPeerProtocolVersion:)` removes the reason for a
+peer below 9 or before a `hello`, and the Mac sends every session message
+through it (`PeerVersionGatedChannel` in `Sources/KoalaMacKit`). The codes,
+their arguments and the rules for unknown codes are listed under
+[Reason codes](../reference.md#reason-codes).
+
 ## Related tests
 
 - `Tests/KoalaSharedTests/ProtocolAndSecurityTests.swift`
+- `Tests/KoalaSharedTests/ProtocolReasonTests.swift`
 - `Tests/KoalaSharedTests/DisplaySourceSupportTests.swift`
 - `Tests/KoalaSharedTests/USBKeySelectorTests.swift`
 - `Tests/KoalaSharedTests/FileTransferSupportTests.swift`

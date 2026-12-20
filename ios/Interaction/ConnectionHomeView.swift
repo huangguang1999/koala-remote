@@ -57,7 +57,7 @@ public struct ConnectionHomeView: View {
                                         dismissKeyboard()
                                         guard let clip = UIPasteboard.general.string,
                                               !clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                                            session.presentPairingFormatError("配对串格式错误：剪贴板为空，请先复制 Mac 终端输出的配对串")
+                                            session.presentPairingFormatError(String(localized: "配对串格式错误：剪贴板为空，请先复制 Mac 终端输出的配对串"))
                                             return
                                         }
                                         pairingInput = clip
@@ -217,7 +217,7 @@ public struct ConnectionHomeView: View {
                                                 if let creds = try? saved.toPairingCredentials() {
                                                     session.applyPairingCredentials(creds)
                                                 } else {
-                                                    session.presentPairingFormatError("保存的配对密钥已损坏，请重新扫码或粘贴配对串")
+                                                    session.presentPairingFormatError(String(localized: "保存的配对密钥已损坏，请重新扫码或粘贴配对串"))
                                                 }
                                             } label: {
                                                 HStack(spacing: 10) {
@@ -226,7 +226,7 @@ public struct ConnectionHomeView: View {
                                                             .font(DesignSystem.Typography.bodySemibold)
                                                             .foregroundStyle(DesignSystem.Colors.primaryText)
                                                             .lineLimit(1)
-                                                        Text(savedHostSubtitle(saved))
+                                                        Text(Self.savedHostSubtitle(saved))
                                                             .font(DesignSystem.Typography.caption)
                                                             .monospacedDigit()
                                                             .foregroundStyle(DesignSystem.Colors.tertiaryText)
@@ -324,8 +324,7 @@ public struct ConnectionHomeView: View {
     // MARK: - Left-Aligned Magpie Page Header
 
     private var pageHeader: some View {
-        let status = headerStatusSummary
-        return HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             Image(AppBrand.markImageName)
                 .resizable()
                 .scaledToFill()
@@ -349,8 +348,8 @@ public struct ConnectionHomeView: View {
                     .foregroundStyle(DesignSystem.Colors.primaryText)
 
                 HStack(spacing: 6) {
-                    KoalaStatusDot(color: status.dotColor, size: 7)
-                    Text(status.text)
+                    KoalaStatusDot(color: headerStatusDotColor, size: 7)
+                    Text(headerStatusText)
                         .font(DesignSystem.Typography.caption)
                         .monospacedDigit()
                         .foregroundStyle(DesignSystem.Colors.tertiaryText)
@@ -363,30 +362,43 @@ public struct ConnectionHomeView: View {
         .padding(.top, 4)
     }
 
-    private var headerStatusSummary: (dotColor: Color, text: String) {
+    private var headerStatusDotColor: Color {
+        switch session.connectionState {
+        case .connected:
+            return DesignSystem.Colors.success
+        case .connecting, .reconnecting:
+            return DesignSystem.Colors.warning
+        case .listeningUSB:
+            return session.isLANBackoffReconnectActive ? DesignSystem.Colors.warning : DesignSystem.Colors.tertiaryText
+        case .disconnected, .failed:
+            return DesignSystem.Colors.tertiaryText
+        }
+    }
+
+    private var headerStatusText: LocalizedStringResource {
         switch session.connectionState {
         case .connected:
             if let summary = session.connectionPathAndRTTSummaryText {
-                return (DesignSystem.Colors.success, "已连接 · \(summary)")
+                return "已连接 · \(summary)"
             }
-            return (DesignSystem.Colors.success, "已连接")
+            return "已连接"
         case .connecting(let target):
             if session.isRelayLegInFlight && session.forceRelayMode {
-                return (DesignSystem.Colors.warning, "正在通过中继连接 \(target)")
+                return "正在通过中继连接 \(target)"
             }
-            return (DesignSystem.Colors.warning, "正在连接 \(target)")
+            return "正在连接 \(target)"
         case .reconnecting:
-            return (DesignSystem.Colors.warning, "正在重试连接")
+            return "正在重试连接"
         case .listeningUSB(let port):
             if session.isLANBackoffReconnectActive {
-                return (DesignSystem.Colors.warning, "重试中 · USB 监听 :\(String(port))")
+                return "重试中 · USB 监听 :\(String(port))"
             }
-            return (DesignSystem.Colors.tertiaryText, "未连接 · USB 监听 :\(String(port))")
+            return "未连接 · USB 监听 :\(String(port))"
         case .disconnected, .failed:
             if let relayHost = session.effectiveRelayConfiguration?.hostName {
-                return (DesignSystem.Colors.tertiaryText, "未连接 · 中继 \(relayHost)")
+                return "未连接 · 中继 \(relayHost)"
             }
-            return (DesignSystem.Colors.tertiaryText, "未连接")
+            return "未连接"
         }
     }
 
@@ -418,11 +430,11 @@ public struct ConnectionHomeView: View {
                 case .connected:
                     HStack(spacing: 10) {
                         KoalaStatusTag(
-                            verbatim: session.activeConnectionPath?.displayTitle ?? "已连接",
+                            verbatim: session.activeConnectionPath?.localizedTitle ?? String(localized: "已连接"),
                             tone: .success,
                             showDot: true
                         )
-                        Text("当前路径：\(session.activeConnectionPath?.displayTitle ?? "直连") · RTT \(session.formattedRTTDisplayText)")
+                        Text("当前路径：\(session.activeConnectionPath?.localizedTitle ?? String(localized: "直连")) · RTT \(session.formattedRTTDisplayText)")
                             .font(DesignSystem.Typography.bodyMedium)
                             .monospacedDigit()
                             .foregroundStyle(DesignSystem.Colors.primaryText)
@@ -508,8 +520,8 @@ public struct ConnectionHomeView: View {
 
     private func connectingBannerText(target: String) -> String {
         let base = session.isRelayLegInFlight && session.forceRelayMode
-            ? "正在通过中继连接 \(target)"
-            : "正在连接 \(target)"
+            ? String(localized: "正在通过中继连接 \(target)")
+            : String(localized: "正在连接 \(target)")
         guard let stage = session.connectionDiagnosticsSnapshot.displayStage else {
             return "\(base)..."
         }
@@ -533,7 +545,7 @@ public struct ConnectionHomeView: View {
                 .foregroundStyle(DesignSystem.Colors.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             if let failure = session.connectionDiagnosticsSnapshot.displayedFailure {
-                Text("失败阶段：\(failure.path.displayTitle) · \(failure.stage.displayTitle)")
+                Text("失败阶段：\(failure.path.localizedTitle) · \(failure.stage.displayTitle)")
                     .font(DesignSystem.Typography.caption)
                     .foregroundStyle(DesignSystem.Colors.tertiaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -542,15 +554,15 @@ public struct ConnectionHomeView: View {
         .koalaCard(padding: 12)
     }
 
-    private func savedHostSubtitle(_ saved: SavedMacHost) -> String {
+    static func savedHostSubtitle(_ saved: SavedMacHost) -> String {
         let hostText = saved.host.contains(":") ? "[\(saved.host)]:\(String(saved.port))" : "\(saved.host):\(String(saved.port))"
-        let relaySuffix = saved.relayConfiguration != nil ? " · 中继已配置" : ""
+        let relaySuffix = saved.relayConfiguration != nil ? " · " + String(localized: "中继已配置") : ""
         if PairingCredentials.isLoopbackHost(saved.host) {
-            return "\(hostText) · USB 自动连接\(relaySuffix)"
+            return String(localized: "\(hostText) · USB 自动连接\(relaySuffix)")
         }
-        let modeText = saved.useTLS ? "TLS-PSK" : "明文直连"
+        let modeText = saved.useTLS ? "TLS-PSK" : String(localized: "明文直连")
         if saved.usbAvailable {
-            return "\(hostText) · \(modeText)（失败回退 USB）\(relaySuffix)"
+            return String(localized: "\(hostText) · \(modeText)（失败回退 USB）\(relaySuffix)")
         }
         return "\(hostText) · \(modeText)\(relaySuffix)"
     }
@@ -620,7 +632,7 @@ public struct ConnectionHomeView: View {
                 }
                 creds = recent
             } else {
-                session.presentPairingFormatError("首次连接请粘贴或扫描 Mac 终端打印的配对串")
+                session.presentPairingFormatError(String(localized: "首次连接请粘贴或扫描 Mac 终端打印的配对串"))
                 return
             }
             session.applyPairingCredentials(creds)
@@ -654,7 +666,7 @@ public struct ConnectionHomeView: View {
             keyData = session.hostStore.mostRecentCredentials?.secretKey
         }
         guard let secret = keyData else {
-            localAlertMessage = "连接局域网 Mac 前请先粘贴或扫码输入一次配对串密钥。"
+            localAlertMessage = String(localized: "连接局域网 Mac 前请先粘贴或扫码输入一次配对串密钥。")
             return
         }
         session.connectToBonjourEndpoint(host.endpoint, serviceName: host.serviceName, secretKey: secret, useTLS: true)

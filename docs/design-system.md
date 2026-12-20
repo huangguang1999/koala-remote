@@ -104,7 +104,7 @@ Other components:
 - `KoalaTagTone` — the tone enum behind `KoalaStatusTag`, mapping each tone to its foreground and background colors.
 - `KoalaEmptyStateView(text)` — centered caption text in `tertiaryText` on a 60% card background with a dashed border. Use it when a list or page has nothing to show.
 - `KoalaDivider` — a 1 pt horizontal line in the border color.
-- `KoalaSegmentedControl(options:selection:title:)` — two or more mutually exclusive options. The track is `subtleFill` in light mode and `pageBackground` in dark mode; the selected pill is `cardBackground` in light mode and `border` in dark mode. Selected text uses `primaryText`, unselected text uses `tertiaryText`. Each segment exposes the `.isSelected` accessibility trait when selected. When one of the options represents an off or disabled state, place it leftmost and the on or enabled state rightmost, matching a system switch.
+- `KoalaSegmentedControl(options:selection:title:)` — two or more mutually exclusive options. `title` returns a `LocalizedStringResource`, so each segment title is a String Catalog key that SwiftUI looks up in the view's locale. The track is `subtleFill` in light mode and `pageBackground` in dark mode; the selected pill is `cardBackground` in light mode and `border` in dark mode. Selected text uses `primaryText`, unselected text uses `tertiaryText`. Each segment exposes the `.isSelected` accessibility trait when selected. When one of the options represents an off or disabled state, place it leftmost and the on or enabled state rightmost, matching a system switch.
 
 ## Accessibility requirements
 

@@ -125,6 +125,9 @@ public struct FileTransferListResultPayload: Equatable, Sendable {
     public var requestID: UInt64
     public var entries: [FileTransferListEntry]
     public var unavailableReason: String?
+    /// From protocol 9, why the list is unavailable as a code (`ProtocolReason`); `unavailableReason` keeps the
+    /// Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(requestID: UInt64, entries: [FileTransferListEntry]) {
         self.requestID = requestID
@@ -138,6 +141,12 @@ public struct FileTransferListResultPayload: Equatable, Sendable {
         self.unavailableReason = unavailableReason
     }
 
+    /// An unavailable list whose `unavailableReason` is the reason's Chinese text.
+    public init(requestID: UInt64, reason: ProtocolReason) {
+        self.init(requestID: requestID, unavailableReason: reason.chineseText)
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeUInt64(requestID)
         encoder.writeBool(unavailableReason == nil)
@@ -146,16 +155,21 @@ public struct FileTransferListResultPayload: Equatable, Sendable {
         } else {
             encoder.writeString(unavailableReason ?? "文件传输不可用")
         }
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> Self {
         let requestID = try decoder.readUInt64()
+        var payload: Self
         if try decoder.readBool() {
-            return .init(requestID: requestID, entries: try decoder.readArray(maximumCount: ProtocolConstants.maximumFileListEntryCount) {
+            payload = .init(requestID: requestID, entries: try decoder.readArray(maximumCount: ProtocolConstants.maximumFileListEntryCount) {
                 try FileTransferListEntry.decode(from: &$0)
             })
+        } else {
+            payload = .init(requestID: requestID, unavailableReason: try decoder.readString(maximumBytes: 2048))
         }
-        return .init(requestID: requestID, unavailableReason: try decoder.readString(maximumBytes: 2048))
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 
@@ -299,6 +313,9 @@ public struct FileTransferResultPayload: Equatable, Sendable {
     public var sha256: Data?
     public var finalFileName: String?
     public var failureReason: String?
+    /// From protocol 9, why the transfer failed as a code (`ProtocolReason`); `failureReason` keeps the Chinese
+    /// text for older phones. Only the Mac sets it.
+    public var reason: ProtocolReason?
 
     public init(transferID: UInt64, sha256: Data, finalFileName: String) {
         self.transferID = transferID
@@ -314,6 +331,12 @@ public struct FileTransferResultPayload: Equatable, Sendable {
         self.failureReason = failureReason
     }
 
+    /// A failed transfer whose `failureReason` is the reason's Chinese text.
+    public init(transferID: UInt64, reason: ProtocolReason) {
+        self.init(transferID: transferID, failureReason: reason.chineseText)
+        self.reason = reason
+    }
+
     public var isSuccess: Bool { failureReason == nil }
 
     func encode(into encoder: inout BinaryEncoder) {
@@ -325,16 +348,20 @@ public struct FileTransferResultPayload: Equatable, Sendable {
         } else {
             encoder.writeString(failureReason ?? "传输失败")
         }
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> Self {
         let transferID = try decoder.readUInt64()
+        var payload: Self
         if try decoder.readBool() {
-            let result = Self(transferID: transferID, sha256: try decoder.readData(maximumBytes: 32), finalFileName: try decoder.readString(maximumBytes: ProtocolConstants.maximumFileNameUTF8ByteCount))
-            guard result.sha256?.count == 32 else { throw BinaryCodecError.negativeOrInvalidLength(result.sha256?.count ?? 0) }
-            return result
+            payload = Self(transferID: transferID, sha256: try decoder.readData(maximumBytes: 32), finalFileName: try decoder.readString(maximumBytes: ProtocolConstants.maximumFileNameUTF8ByteCount))
+            guard payload.sha256?.count == 32 else { throw BinaryCodecError.negativeOrInvalidLength(payload.sha256?.count ?? 0) }
+        } else {
+            payload = .init(transferID: transferID, failureReason: try decoder.readString(maximumBytes: 2048))
         }
-        return .init(transferID: transferID, failureReason: try decoder.readString(maximumBytes: 2048))
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 

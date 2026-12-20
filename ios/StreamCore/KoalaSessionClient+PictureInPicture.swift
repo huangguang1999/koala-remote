@@ -184,7 +184,7 @@ extension KoalaSessionClient {
             localDisplaySourceDisconnectReason = .appBackground
         }
         updateMacAudioRequestAndPlayback()
-        fileTransferController.interruptActiveTransfers(reason: "App 切到后台导致传输中断")
+        fileTransferController.interruptActiveTransfers(reason: String(localized: "App 切到后台导致传输中断"))
         reconnectTask?.cancel()
         reconnectTask = nil
         networkTransitionLivenessTask?.cancel()

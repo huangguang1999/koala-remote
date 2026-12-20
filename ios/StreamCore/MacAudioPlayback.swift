@@ -19,7 +19,7 @@ public struct MacAudioPlaybackStatistics: Equatable, Sendable {
     }
 
     public var displayText: String {
-        "已接收 \(receivedFrameCount) 帧 · 缓冲 \(bufferedMilliseconds) ms · 断续 \(interruptionCount) 次"
+        String(localized: "已接收 \(String(receivedFrameCount)) 帧 · 缓冲 \(String(bufferedMilliseconds)) ms · 断续 \(String(interruptionCount)) 次")
     }
 }
 

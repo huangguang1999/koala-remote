@@ -60,16 +60,18 @@ public enum MacSwitcherPresentation {
             let detail: String
             if isCurrent {
                 if isConnected {
-                    detail = activeConnectionPath?.displayTitle ?? "已连接"
+                    detail = activeConnectionPath?.localizedTitle ?? String(localized: "已连接")
                 } else {
-                    detail = "未连接"
+                    detail = String(localized: "未连接")
                 }
             } else {
                 let timestamp = Date(timeIntervalSince1970: host.lastConnectedTimestamp)
-                detail = "上次连接 · \(ConnectionDiagnosticsTextBuilder.relativeFailureTime(since: timestamp, now: now))"
+                detail = String(localized: "上次连接 · \(ConnectionDiagnosticsTextBuilder.relativeFailureTime(since: timestamp, now: now))")
             }
             let isSwitching = host.id == switchingHostID
-            let label = isSwitching ? "\(title)，正在切换" : (isCurrent ? "\(title)，当前，\(detail)" : "\(title)，\(detail)")
+            let label = isSwitching
+                ? String(localized: "\(title)，正在切换")
+                : (isCurrent ? String(localized: "\(title)，当前，\(detail)") : String(localized: "\(title)，\(detail)"))
             return MacSwitcherRowModel(
                 id: host.id,
                 title: title,

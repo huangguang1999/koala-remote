@@ -275,7 +275,7 @@ struct KoalaOnboardingView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.green)
-                        Text("已连接：\(summary.deviceModel)（\(summary.connectionPathTitle)）")
+                        Text("已连接：\(summary.deviceModel)（\(summary.connectionPath.localizedTitle)）")
                             .font(.subheadline.weight(.medium))
                     }
                     .padding(.leading, 38)
@@ -546,7 +546,7 @@ struct RelaySettingsSheetView: View {
             errorMessage = nil
             didSaveWithoutRelaunch = false
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = (error as? RelayConfigurationStoreError)?.localizedMessage ?? error.localizedDescription
         }
     }
 
@@ -584,7 +584,7 @@ struct RelaySettingsSheetView: View {
         } catch {
             let sanitized = (error as? RelayConfigurationStoreError)
                 ?? RelayConfigurationStoreError.sanitize(error)
-            errorMessage = sanitized.errorDescription ?? String(localized: "保存中继配置失败")
+            errorMessage = sanitized.localizedMessage
             return false
         }
     }

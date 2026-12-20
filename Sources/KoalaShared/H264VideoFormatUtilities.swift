@@ -252,6 +252,8 @@ public final class HardwareVideoDecoder {
     /// 同步运行在解码调用队列；只用于轻量诊断，不传递码流或图像内容。
     public var onDecompressionSessionCreated: (() -> Void)?
     internal var didCreateFormatDescriptionForTesting: (() -> Void)?
+    /// 单测用：`decode` 已在锁内取到解码会话、尚未真正解码时同步回调。
+    internal var didCaptureDecodeSessionForTesting: (() -> Void)?
 
     public init() {}
 
@@ -341,6 +343,7 @@ public final class HardwareVideoDecoder {
             throw VideoCodecError.missingFormatDescription
         }
         lock.unlock()
+        didCaptureDecodeSessionForTesting?()
 
         let decodeStartNanoseconds = DispatchTime.now().uptimeNanoseconds
         let sampleBuffer = try VideoFormatUtilities.makeSampleBuffer(
@@ -374,6 +377,13 @@ public final class HardwareVideoDecoder {
         }
 
         guard status == noErr else {
+            lock.lock()
+            let wasInvalidatedWhileDecoding = isInvalidated
+            lock.unlock()
+            // 解码途中被作废时，失败来自作废本身：与作废后再调用 decode 一样返回 nil，不报解码错误。
+            if wasInvalidatedWhileDecoding {
+                return nil
+            }
             throw VideoCodecError.decodeFrameFailed(status)
         }
         VTDecompressionSessionWaitForAsynchronousFrames(session)

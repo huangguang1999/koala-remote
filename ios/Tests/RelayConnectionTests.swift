@@ -44,9 +44,23 @@ private final class RelayMockClientTransportChannel: ClientSessionTransportChann
     private var storedSentMessages: [ProtocolMessage] = []
     private(set) var didStart = false
     private(set) var didClose = false
+    /// 模拟 `NWConnectionTransportChannel` 调用 `onMessage` 的串行接收队列；nil 时会话使用自己的排空队列。
+    let messageDeliveryQueue: DispatchQueue?
 
-    init(remoteDescription: String) {
+    init(remoteDescription: String, messageDeliveryQueue: DispatchQueue? = nil) {
         self.remoteDescription = remoteDescription
+        self.messageDeliveryQueue = messageDeliveryQueue
+    }
+
+    /// 像网络接收回调一样在接收队列上投递一条消息（异步，按调用顺序）。
+    func deliverOnMessageQueue(_ message: ProtocolMessage) {
+        guard let queue = messageDeliveryQueue else {
+            preconditionFailure("deliverOnMessageQueue 需要 messageDeliveryQueue")
+        }
+        let box = UncheckedSendableBox(value: self)
+        queue.async {
+            box.value.onMessage?(message)
+        }
     }
 
     var sentMessages: [ProtocolMessage] {
@@ -2335,10 +2349,16 @@ final class RelayConnectionTests: XCTestCase {
 
         deliverBeforeMainThread()
 
-        XCTAssertTrue(
+        // 主线程尚未核对服务端 HMAC：参数集只暂存，不会送进解码器，也就不会因解码失败请求关键帧
+        XCTAssertFalse(
             channel.sentMessages.contains { $0.messageType == .requestKeyframe },
-            "主线程处理认证结果前到达的已晋升视频参数集不能静默丢弃"
+            "主线程核对服务端 HMAC 之前，紧随认证结果到达的视频参数集只能暂存"
         )
+        // 认证核对完成后暂存的参数集被排空送进解码器（无效参数集因此请求关键帧），证明没有被静默丢弃
+        try await waitUntil {
+            channel.sentMessages.contains { $0.messageType == .requestKeyframe }
+        }
+        XCTAssertEqual(client.activeConnectionPath, .usb)
     }
 
     @MainActor
@@ -2970,6 +2990,12 @@ final class RelayConnectionTests: XCTestCase {
         fallback.onMessage?(.fileTransferListResult(.init(requestID: 1, entries: [
             .init(name: "forged.txt", size: 1, modificationTimestampNanoseconds: 1)
         ])))
+        // The controller publishes through its I/O queue and then the main queue. Wait for both
+        // before checking, so a forged list that was accepted would already show in remoteFiles.
+        client.fileTransferController.flushForTesting()
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
         XCTAssertTrue(client.fileTransferController.remoteFiles.isEmpty)
         XCTAssertEqual(client.fileTransferController.remoteListError, "Mac 版本较旧不支持传文件")
     }
@@ -3007,7 +3033,34 @@ final class RelayConnectionTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: outputURL.path))
     }
 
+    /// Encodes one 64x64 H.264 keyframe. Completing and invalidating the compression session wait
+    /// for VideoToolbox's encoder thread, which has no QoS class, and on the main thread that wait
+    /// is a priority inversion. Called on the main thread, the helper therefore encodes on a
+    /// utility-priority queue, which ranks below that thread, and polls for the result instead of
+    /// blocking on another thread.
     private func makeEncodedH264SampleForTesting() throws -> (VideoParameterSetsPayload, VideoFramePayload) {
+        if Thread.isMainThread {
+            // The lock guards `stored`; a class lets the utility queue and the main thread share it.
+            final class EncodedSampleBox: @unchecked Sendable {
+                private let lock = NSLock()
+                private var stored: Result<(VideoParameterSetsPayload, VideoFramePayload), Error>?
+                var result: Result<(VideoParameterSetsPayload, VideoFramePayload), Error>? {
+                    get { lock.lock(); defer { lock.unlock() }; return stored }
+                    set { lock.lock(); stored = newValue; lock.unlock() }
+                }
+            }
+            let box = EncodedSampleBox()
+            let testCase = UncheckedSendableBox(value: self)
+            DispatchQueue.global(qos: .utility).async {
+                box.result = Result { try testCase.value.makeEncodedH264SampleForTesting() }
+            }
+            let deadline = Date().addingTimeInterval(10)
+            while box.result == nil, Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            return try XCTUnwrap(box.result, "10 秒内没有编码出 H.264 样本").get()
+        }
+
         var pixelBufferOut: CVPixelBuffer?
         let cvStatus = CVPixelBufferCreate(
             kCFAllocatorDefault,
@@ -3140,6 +3193,646 @@ final class RelayConnectionTests: XCTestCase {
         // 3. 直接向 recordDecodeFailure 传入过期代次同样不得计数
         client.recordDecodeFailureForTesting(VideoCodecError.missingFormatDescription, generation: staleGeneration)
         XCTAssertEqual(client.decodeFailureCountForTesting, 0)
+    }
+
+    /// 可控的解码器：被 `holdNextDecodeUntilInvalidated()` 选中的那次 `decode` 停在「已拿到解码会话、尚未解码」处，
+    /// 直到本解码器被作废，再像 VideoToolbox 在已作废会话上那样报错；`invalidate` 等这次报错被会话层处理完才返回。
+    /// 这样「在途帧恰好在换解码器期间报错」每次都按同一顺序发生，不依赖线程调度。
+    private final class InFlightFailureVideoDecoder: SessionVideoDecoding {
+        var onDecodedFrame: ((CVPixelBuffer, VideoFramePayload, UInt32, UInt64) -> Void)?
+        var onDecompressionSessionCreated: (() -> Void)?
+        /// 在 `invalidate` 里、在途帧的报错已处理完时同步回调，此时 `replaceDecoder` 还没有返回。
+        var onInFlightFailureHandledDuringInvalidate: (() -> Void)?
+
+        private let lock = NSLock()
+        private var holdsNextDecode = false
+        private var hasInFlightDecode = false
+        private let decodeEntered = DispatchSemaphore(value: 0)
+        private let invalidated = DispatchSemaphore(value: 0)
+        private let failureHandled = DispatchSemaphore(value: 0)
+        private(set) var waitTimedOut = false
+
+        func holdNextDecodeUntilInvalidated() {
+            lock.lock()
+            holdsNextDecode = true
+            lock.unlock()
+        }
+
+        func updateParameterSets(_ parameterSets: VideoParameterSetsPayload) throws {}
+
+        func decode(_ frame: VideoFramePayload) throws -> CVPixelBuffer? {
+            lock.lock()
+            let holds = holdsNextDecode
+            holdsNextDecode = false
+            hasInFlightDecode = holds
+            lock.unlock()
+            guard holds else { return nil }
+            decodeEntered.signal()
+            if invalidated.wait(timeout: .now() + 2) == .timedOut {
+                markTimedOut()
+            }
+            // kVTInvalidSessionErr：解码会话已被作废
+            throw VideoCodecError.decodeFrameFailed(-12903)
+        }
+
+        func invalidate() {
+            lock.lock()
+            let inFlight = hasInFlightDecode
+            hasInFlightDecode = false
+            lock.unlock()
+            guard inFlight else { return }
+            invalidated.signal()
+            if failureHandled.wait(timeout: .now() + 2) == .timedOut {
+                markTimedOut()
+            }
+            onInFlightFailureHandledDuringInvalidate?()
+        }
+
+        func waitUntilDecodeEntered() -> Bool {
+            decodeEntered.wait(timeout: .now() + 2) == .success
+        }
+
+        func markInFlightFailureHandled() {
+            failureHandled.signal()
+        }
+
+        private func markTimedOut() {
+            lock.lock()
+            waitTimedOut = true
+            lock.unlock()
+        }
+    }
+
+    @MainActor
+    func testDecoderReplacementIgnoresInFlightFrameFailingBecauseOldDecoderWasInvalidated() async throws {
+        let suiteName = "KoalaTestSuite.DecoderReplacementOrder.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        store.isUSBAutoListenEnabled = false
+        let secretKey = Data(repeating: 0x5A, count: 32)
+        var createdDecoders: [InFlightFailureVideoDecoder] = []
+        let client = KoalaSessionClient(
+            hostStore: store,
+            userDefaults: defaults,
+            isSimulatorEnvironment: false,
+            videoDecoderFactory: {
+                let decoder = InFlightFailureVideoDecoder()
+                createdDecoders.append(decoder)
+                return decoder
+            },
+            pasteboard: FakeSessionPasteboard(),
+            batteryStateProvider: { .unknown },
+            enableNetworkPathMonitor: false
+        )
+        defer { client.disconnect() }
+        let channel = RelayMockClientTransportChannel(remoteDescription: "decoder-replacement-order")
+        client.injectUSBIncomingChannelForTesting(channel, secretKey: secretKey)
+        try await completeMockSession(on: channel, client: client, secretKey: secretKey, expectedPath: .usb)
+
+        let oldDecoder = try XCTUnwrap(createdDecoders.last)
+        let decoderCountBeforeReplacement = createdDecoders.count
+        let keyframeRequestsBefore = channel.sentMessages.filter { $0.messageType == .requestKeyframe }.count
+        XCTAssertEqual(client.decodeFailureCountForTesting, 0)
+
+        var failureCountSeenWhenOldDecoderFailed: UInt64?
+        oldDecoder.onInFlightFailureHandledDuringInvalidate = { [weak client] in
+            failureCountSeenWhenOldDecoderFailed = client?.decodeFailureCountForTesting
+        }
+        oldDecoder.holdNextDecodeUntilInvalidated()
+
+        // 1. 接收线程上的一帧拿到了旧解码器，正在解码
+        let channelBox = UncheckedSendableBox(value: channel)
+        let decoderBox = UncheckedSendableBox(value: oldDecoder)
+        let inFlightFrame = VideoFramePayload(
+            codec: .h264,
+            frameSequenceNumber: 7,
+            captureTimestampNanoseconds: 0,
+            presentationTimestampMicroseconds: 0,
+            isKeyframe: false,
+            avccOrHvccData: Data([0x00, 0x00, 0x00, 0x01, 0x41])
+        )
+        let receiveDone = DispatchGroup()
+        receiveDone.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            channelBox.value.onMessage?(.videoFrame(inFlightFrame))
+            decoderBox.value.markInFlightFailureHandled()
+            receiveDone.leave()
+        }
+        XCTAssertTrue(oldDecoder.waitUntilDecodeEntered(), "在途帧应已进入旧解码器")
+
+        // 2. 主线程换解码器；旧解码器被作废时，在途帧因会话失效报错，并在 invalidate 返回前处理完
+        client.replaceDecoderForTesting()
+        XCTAssertEqual(receiveDone.wait(timeout: .now() + 2), .success)
+        XCTAssertFalse(oldDecoder.waitTimedOut, "在途帧必须在换解码器期间报错并处理完，测试的时序才成立")
+        XCTAssertEqual(createdDecoders.count, decoderCountBeforeReplacement + 1)
+
+        // 3. 这次报错属于已被换掉的旧解码器：不得记为解码失败，也不得请求关键帧
+        XCTAssertEqual(
+            failureCountSeenWhenOldDecoderFailed,
+            0,
+            "旧解码器作废时在途帧的报错不得记为解码失败"
+        )
+        XCTAssertEqual(client.decodeFailureCountForTesting, 0)
+        XCTAssertEqual(
+            channel.sentMessages.filter { $0.messageType == .requestKeyframe }.count,
+            keyframeRequestsBefore,
+            "旧解码器作废时在途帧的报错不得请求关键帧"
+        )
+    }
+
+    private enum SingleChannelVideoGatePath: String {
+        case usbLoopback
+        case bonjourTLSPSK
+    }
+
+    private enum SingleChannelVideoGateOutcome {
+        case authenticated
+        case rejectedByMac
+        case forgedServerHMAC
+    }
+
+    /// 记录交给解码器的视频消息；标签形如 `parameterSets`、`frame#2`，便于在失败输出里直接看出顺序。
+    /// 接收线程和主线程都会写入，`storedLabels` 只在 `lock` 内读写。
+    private final class DecoderDeliveryRecorder {
+        private let lock = NSLock()
+        private var storedLabels: [String] = []
+
+        func record(_ message: ProtocolMessage) {
+            let label: String
+            switch message {
+            case .videoParameterSets:
+                label = "parameterSets"
+            case .videoFrame(let frame):
+                label = "frame#\(frame.frameSequenceNumber)"
+            default:
+                label = "unexpected:\(message.messageType)"
+            }
+            lock.lock()
+            storedLabels.append(label)
+            lock.unlock()
+        }
+
+        var labels: [String] {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedLabels
+        }
+    }
+
+    /// 单通道路径（USB 本机回环、无中继的 Bonjour TLS-PSK）：认证挑战前、回应后、紧随认证结果到达的视频都只暂存；
+    /// 认证成功后按到达顺序送达解码器并显示首帧；Mac 拒绝或服务端 HMAC 不对时一帧都不送达。
+    @MainActor
+    private func runSingleChannelVideoGateScenario(
+        path: SingleChannelVideoGatePath,
+        outcome: SingleChannelVideoGateOutcome
+    ) async throws {
+        let (parameterSets, keyframe) = try makeEncodedH264SampleForTesting()
+        func frame(_ sequence: UInt64) -> VideoFramePayload {
+            var copy = keyframe
+            copy.frameSequenceNumber = sequence
+            return copy
+        }
+
+        let suiteName = "KoalaTestSuite.SingleChannelVideoGate.\(path.rawValue).\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        store.isUSBAutoListenEnabled = false
+        let secretKey = Data(repeating: 0x5A, count: 32)
+        let channel = RelayMockClientTransportChannel(
+            remoteDescription: "single-channel-\(path.rawValue)",
+            messageDeliveryQueue: DispatchQueue(label: "test.single-channel.\(path.rawValue).receive", qos: .userInteractive)
+        )
+        var bonjourParameters: NWParameters?
+        let client = KoalaSessionClient(
+            hostStore: store,
+            userDefaults: defaults,
+            isSimulatorEnvironment: false,
+            bonjourChannelFactory: { _, parameters in
+                bonjourParameters = parameters
+                return channel
+            },
+            pasteboard: FakeSessionPasteboard(),
+            batteryStateProvider: { .unknown },
+            enableNetworkPathMonitor: false
+        )
+        defer { client.disconnect() }
+        let recorder = DecoderDeliveryRecorder()
+        client.onVideoMessageReachingDecoderForTesting = { recorder.record($0) }
+
+        let expectedPath: SessionConnectionPath
+        switch path {
+        case .usbLoopback:
+            expectedPath = .usb
+            client.injectUSBIncomingChannelForTesting(channel, secretKey: secretKey)
+        case .bonjourTLSPSK:
+            expectedPath = .lan
+            client.connectToBonjourEndpoint(
+                .service(name: "GateTestMac", type: "_koala._tcp", domain: "local.", interface: nil),
+                serviceName: "GateTestMac",
+                secretKey: secretKey,
+                useTLS: true
+            )
+            let parameters = try XCTUnwrap(bonjourParameters, "未配置中继的 Bonjour 连接应走单通道工厂")
+            XCTAssertTrue(
+                parameters.defaultProtocolStack.applicationProtocols.contains { $0 is NWProtocolTLS.Options },
+                "Bonjour 单通道必须使用 TLS-PSK 参数"
+            )
+        }
+        XCTAssertTrue(channel.didStart)
+        channel.onReady?()
+        try await waitUntil { channel.sentMessages.contains { $0.messageType == .hello } }
+        let helloMessage = try XCTUnwrap(channel.sentMessages.first { $0.messageType == .hello })
+        let gate = ServerSessionSecurityGate(masterSecret: secretKey)
+        guard case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMessage) else {
+            return XCTFail("预期生成认证挑战")
+        }
+
+        // 1. 认证挑战之前就到达的视频：只暂存，不送解码器、不显示
+        channel.onMessage?(.videoParameterSets(parameterSets))
+        channel.onMessage?(.videoFrame(frame(1)))
+        XCTAssertEqual(recorder.labels, [], "\(path.rawValue)：认证挑战之前到达的视频不得送达解码器")
+
+        channel.onMessage?(.authenticationChallenge(challenge))
+        try await waitUntil {
+            channel.sentMessages.contains {
+                $0.messageType == .authenticationResponseWithInitialDisplaySource ||
+                    $0.messageType == .authenticationResponse
+            }
+        }
+        let responseMessage = try XCTUnwrap(channel.sentMessages.first {
+            $0.messageType == .authenticationResponseWithInitialDisplaySource ||
+                $0.messageType == .authenticationResponse
+        })
+
+        // 2. 手机已回应挑战、认证结果尚未到达时的视频
+        channel.onMessage?(.videoFrame(frame(2)))
+        XCTAssertEqual(recorder.labels, [], "\(path.rawValue)：认证结果之前到达的视频不得送达解码器")
+
+        let result: AuthenticationResultPayload
+        switch outcome {
+        case .authenticated:
+            guard case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(responseMessage) else {
+                return XCTFail("预期认证成功")
+            }
+            result = okResult
+        case .rejectedByMac:
+            result = AuthenticationResultPayload(isAuthenticated: false, message: "HMAC 校验失败")
+        case .forgedServerHMAC:
+            result = AuthenticationResultPayload(isAuthenticated: true, serverHMAC: Data(repeating: 0xA5, count: 32))
+        }
+
+        // 3. 认证结果与紧随其后的视频同一轮到达：主线程尚未核对服务端 HMAC，视频仍只暂存
+        channel.onMessage?(.authenticationResult(result))
+        channel.onMessage?(.videoFrame(frame(3)))
+        XCTAssertEqual(
+            recorder.labels,
+            [],
+            "\(path.rawValue)：主线程核对服务端 HMAC 之前，紧随认证结果到达的视频不得送达解码器"
+        )
+
+        switch outcome {
+        case .authenticated:
+            // 4. 认证成功：暂存的参数集与帧按到达顺序排空，晋升后的新帧在接收线程直接送达
+            try await waitUntil { recorder.labels.count >= 4 }
+            XCTAssertEqual(
+                recorder.labels,
+                ["parameterSets", "frame#1", "frame#2", "frame#3"],
+                "\(path.rawValue)：认证成功后暂存的视频必须按到达顺序送达解码器"
+            )
+            // 晋升后的实时帧像网络回调一样在接收队列送达，测试本身也不在主线程解码
+            channel.deliverOnMessageQueue(.videoFrame(frame(4)))
+            try await waitUntil { recorder.labels.count >= 5 }
+            XCTAssertEqual(
+                recorder.labels,
+                ["parameterSets", "frame#1", "frame#2", "frame#3", "frame#4"],
+                "\(path.rawValue)：晋升完成后的实时帧排在暂存帧之后送达解码器"
+            )
+            try await waitUntil { client.streamSurfaceView.videoContentsForTesting != nil }
+            XCTAssertEqual(client.activeConnectionPath, expectedPath)
+            XCTAssertEqual(client.decodeFailureCountForTesting, 0, "\(path.rawValue)：参数集必须先于关键帧送达")
+            XCTAssertFalse(
+                channel.sentMessages.contains { $0.messageType == .requestKeyframe },
+                "\(path.rawValue)：首个关键帧不能丢，不应出现解码失败后的关键帧请求"
+            )
+
+        case .rejectedByMac, .forgedServerHMAC:
+            // 4. 认证失败：暂存视频整批丢弃，之后再到达的视频也不送达
+            try await waitUntil { channel.didClose }
+            channel.onMessage?(.videoParameterSets(parameterSets))
+            channel.onMessage?(.videoFrame(frame(4)))
+            XCTAssertEqual(recorder.labels, [], "\(path.rawValue)：认证失败的通道一帧视频都不得送达解码器")
+            XCTAssertNil(client.streamSurfaceView.videoContentsForTesting)
+            XCTAssertEqual(client.decodeFailureCountForTesting, 0)
+            XCTAssertFalse(channel.sentMessages.contains { $0.messageType == .requestKeyframe })
+            XCTAssertFalse(client.connectionState.isConnected)
+        }
+    }
+
+    @MainActor
+    func testUSBSingleChannelHoldsVideoUntilServerAuthenticatedThenDrainsInOrder() async throws {
+        try await runSingleChannelVideoGateScenario(path: .usbLoopback, outcome: .authenticated)
+    }
+
+    @MainActor
+    func testUSBSingleChannelDropsHeldVideoWhenAuthenticationFails() async throws {
+        try await runSingleChannelVideoGateScenario(path: .usbLoopback, outcome: .rejectedByMac)
+        try await runSingleChannelVideoGateScenario(path: .usbLoopback, outcome: .forgedServerHMAC)
+    }
+
+    @MainActor
+    func testBonjourSingleChannelHoldsVideoUntilServerAuthenticatedThenDrainsInOrder() async throws {
+        try await runSingleChannelVideoGateScenario(path: .bonjourTLSPSK, outcome: .authenticated)
+    }
+
+    @MainActor
+    func testBonjourSingleChannelDropsHeldVideoWhenAuthenticationFails() async throws {
+        try await runSingleChannelVideoGateScenario(path: .bonjourTLSPSK, outcome: .rejectedByMac)
+        try await runSingleChannelVideoGateScenario(path: .bonjourTLSPSK, outcome: .forgedServerHMAC)
+    }
+
+    /// 认证后排空在哪条线程解码：记录每次 `updateParameterSets` 与 `decode` 的标签、是否主线程、所在队列标签；
+    /// 可以让指定的一帧停在解码器里，直到测试放行，用来在排空进行中再送来新帧。
+    private final class DecoderCallLog {
+        struct Call: Equatable {
+            let label: String
+            let isMainThread: Bool
+            let queueLabel: String
+        }
+
+        private let lock = NSLock()
+        private var storedCalls: [Call] = []
+        private var heldFrameSequence: UInt64?
+        private var storedIsHolding = false
+        private var storedHoldTimedOut = false
+        private let release = DispatchSemaphore(value: 0)
+
+        var calls: [Call] {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedCalls
+        }
+
+        var isHoldingDecode: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedIsHolding
+        }
+
+        var holdTimedOut: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedHoldTimedOut
+        }
+
+        func holdDecode(ofFrame sequence: UInt64) {
+            lock.lock()
+            heldFrameSequence = sequence
+            lock.unlock()
+        }
+
+        func releaseHeldDecode() {
+            release.signal()
+        }
+
+        func record(_ label: String, holdingFrame sequence: UInt64? = nil) {
+            let call = Call(
+                label: label,
+                isMainThread: Thread.isMainThread,
+                queueLabel: String(cString: __dispatch_queue_get_label(nil))
+            )
+            lock.lock()
+            storedCalls.append(call)
+            let holds = sequence != nil && sequence == heldFrameSequence
+            if holds {
+                heldFrameSequence = nil
+                storedIsHolding = true
+            }
+            lock.unlock()
+            guard holds else { return }
+            let timedOut = release.wait(timeout: .now() + 2) == .timedOut
+            lock.lock()
+            storedIsHolding = false
+            storedHoldTimedOut = storedHoldTimedOut || timedOut
+            lock.unlock()
+        }
+    }
+
+    /// 不调用 VideoToolbox 的解码器：只把调用记进 `DecoderCallLog`。
+    private final class CallLoggingVideoDecoder: SessionVideoDecoding {
+        var onDecodedFrame: ((CVPixelBuffer, VideoFramePayload, UInt32, UInt64) -> Void)?
+        var onDecompressionSessionCreated: (() -> Void)?
+        private let log: DecoderCallLog
+
+        init(log: DecoderCallLog) {
+            self.log = log
+        }
+
+        func updateParameterSets(_ parameterSets: VideoParameterSetsPayload) throws {
+            log.record("parameterSets")
+        }
+
+        func decode(_ frame: VideoFramePayload) throws -> CVPixelBuffer? {
+            log.record("frame#\(frame.frameSequenceNumber)", holdingFrame: frame.frameSequenceNumber)
+            return nil
+        }
+
+        func invalidate() {}
+    }
+
+    private enum HeldVideoDrainPath: String {
+        case usbLoopback
+        case bonjourTLSPSK
+        case raceLAN
+        /// USB 通道说不出自己的接收队列时，会话改用 `heldMessageDrainFallbackQueue`。
+        case usbLoopbackWithoutChannelQueue
+    }
+
+    /// 认证后排空不在主线程：暂存的参数集与帧在通道接收队列上交给解码器（没有接收队列时在会话自己的串行队列上），
+    /// 排空进行中从另一条线程送来的帧排在暂存帧之后，排空结束后接收队列送来的帧再排在其后。
+    @MainActor
+    private func runHeldVideoDrainThreadScenario(_ path: HeldVideoDrainPath) async throws {
+        let suiteName = "KoalaTestSuite.HeldVideoDrainThread.\(path.rawValue).\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        store.isUSBAutoListenEnabled = false
+        let log = DecoderCallLog()
+        let receiveQueueLabel = "test.held-video-drain.\(path.rawValue).receive"
+        let receiveQueue: DispatchQueue? = path == .usbLoopbackWithoutChannelQueue
+            ? nil
+            : DispatchQueue(label: receiveQueueLabel, qos: .userInteractive)
+        let expectedDecodeQueueLabel = receiveQueue == nil
+            ? KoalaIdentifiers.queueLabel("session.held-messages")
+            : receiveQueueLabel
+
+        var legChannels: [ConnectionRaceLeg: RelayMockClientTransportChannel] = [:]
+        let singleChannel = RelayMockClientTransportChannel(
+            remoteDescription: "held-video-drain-\(path.rawValue)",
+            messageDeliveryQueue: receiveQueue
+        )
+        let client = KoalaSessionClient(
+            hostStore: store,
+            userDefaults: defaults,
+            isSimulatorEnvironment: false,
+            relayRaceDelaySeconds: 0.02,
+            legChannelFactory: { leg, _ in
+                let channel = RelayMockClientTransportChannel(
+                    remoteDescription: "held-video-drain-\(leg.rawValue)",
+                    messageDeliveryQueue: leg == .lan
+                        ? receiveQueue
+                        : DispatchQueue(label: "test.held-video-drain.relay.receive", qos: .userInteractive)
+                )
+                legChannels[leg] = channel
+                return channel
+            },
+            bonjourChannelFactory: { _, _ in singleChannel },
+            videoDecoderFactory: { CallLoggingVideoDecoder(log: log) },
+            relayBridgeFactory: { _, _, _, _ in RelayMockPhoneBridge() },
+            pasteboard: FakeSessionPasteboard(),
+            batteryStateProvider: { .unknown },
+            enableNetworkPathMonitor: false
+        )
+        defer { client.disconnect() }
+
+        let secretKey = Data(repeating: 0x5A, count: 32)
+        let channel: RelayMockClientTransportChannel
+        switch path {
+        case .usbLoopback, .usbLoopbackWithoutChannelQueue:
+            client.injectUSBIncomingChannelForTesting(singleChannel, secretKey: secretKey)
+            channel = singleChannel
+        case .bonjourTLSPSK:
+            client.connectToBonjourEndpoint(
+                .service(name: "DrainTestMac", type: "_koala._tcp", domain: "local.", interface: nil),
+                serviceName: "DrainTestMac",
+                secretKey: secretKey,
+                useTLS: true
+            )
+            channel = singleChannel
+        case .raceLAN:
+            let credentials = try makeCredentials(relayConfiguration: makeRelayConfiguration())
+            client.applyPairingCredentials(credentials)
+            try await waitUntil { legChannels[.lan] != nil }
+            channel = try XCTUnwrap(legChannels[.lan])
+        }
+        let channelBox = UncheckedSendableBox(value: channel)
+        // 有接收队列时消息都从接收队列送达；没有时从一条全局队列送达（不是主线程，也不是会话的排空队列）
+        let fallbackDeliveryQueue = DispatchQueue(label: "test.held-video-drain.sender")
+        func deliver(_ message: ProtocolMessage) {
+            if channel.messageDeliveryQueue != nil {
+                channel.deliverOnMessageQueue(message)
+            } else {
+                fallbackDeliveryQueue.async { channelBox.value.onMessage?(message) }
+            }
+        }
+        let parameterSets = VideoParameterSetsPayload(codec: .h264, parameterSets: [Data([0x67]), Data([0x68])])
+        func frame(_ sequence: UInt64) -> ProtocolMessage {
+            .videoFrame(VideoFramePayload(
+                codec: .h264,
+                frameSequenceNumber: sequence,
+                captureTimestampNanoseconds: 0,
+                presentationTimestampMicroseconds: sequence,
+                isKeyframe: sequence == 1,
+                avccOrHvccData: Data([0x00, 0x00, 0x00, 0x01, 0x65])
+            ))
+        }
+
+        channel.onReady?()
+        try await waitUntil { channel.sentMessages.contains { $0.messageType == .hello } }
+        let helloMessage = try XCTUnwrap(channel.sentMessages.first { $0.messageType == .hello })
+        let gate = ServerSessionSecurityGate(masterSecret: secretKey)
+        guard case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMessage) else {
+            return XCTFail("预期生成认证挑战")
+        }
+
+        // 1. 认证前到达的参数集与帧只暂存
+        log.holdDecode(ofFrame: 1)
+        deliver(.videoParameterSets(parameterSets))
+        deliver(frame(1))
+        deliver(frame(2))
+        deliver(.authenticationChallenge(challenge))
+        try await waitUntil {
+            channel.sentMessages.contains {
+                $0.messageType == .authenticationResponseWithInitialDisplaySource ||
+                    $0.messageType == .authenticationResponse
+            }
+        }
+        let responseMessage = try XCTUnwrap(channel.sentMessages.first {
+            $0.messageType == .authenticationResponseWithInitialDisplaySource ||
+                $0.messageType == .authenticationResponse
+        })
+        guard case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(responseMessage) else {
+            return XCTFail("预期认证成功")
+        }
+        XCTAssertEqual(log.calls, [], "\(path.rawValue)：认证前不得调用解码器")
+
+        // 2. 认证结果与紧随其后的一帧；主线程核对通过后开始排空，排空停在第 1 帧的解码里
+        deliver(.authenticationResult(okResult))
+        deliver(frame(3))
+        try await waitUntil { log.isHoldingDecode }
+        XCTAssertEqual(log.calls.map(\.label), ["parameterSets", "frame#1"])
+
+        // 3. 排空进行中，另一条线程送来第 4 帧：只能排到暂存帧之后，不能直接送进解码器
+        let midDrainDelivered = DispatchGroup()
+        let midDrainFrame = frame(4)
+        midDrainDelivered.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            channelBox.value.onMessage?(midDrainFrame)
+            midDrainDelivered.leave()
+        }
+        try await waitUntil { midDrainDelivered.wait(timeout: .now()) == .success }
+        XCTAssertEqual(
+            log.calls.map(\.label),
+            ["parameterSets", "frame#1"],
+            "\(path.rawValue)：排空进行中到达的新帧不得越过暂存帧直接送进解码器"
+        )
+        // 有接收队列时，再从接收队列送来第 5 帧：它排在被挡住的排空之后
+        if channel.messageDeliveryQueue != nil {
+            deliver(frame(5))
+        }
+
+        // 4. 放行：排空依次交付第 2、3、4 帧，切换为直接投递后才轮到第 5 帧
+        log.releaseHeldDecode()
+        let expectedLabels = channel.messageDeliveryQueue != nil
+            ? ["parameterSets", "frame#1", "frame#2", "frame#3", "frame#4", "frame#5"]
+            : ["parameterSets", "frame#1", "frame#2", "frame#3", "frame#4"]
+        try await waitUntil { log.calls.count >= expectedLabels.count }
+        XCTAssertFalse(log.holdTimedOut, "\(path.rawValue)：被挡住的解码必须由测试放行，而不是等到超时")
+        XCTAssertEqual(
+            log.calls.map(\.label),
+            expectedLabels,
+            "\(path.rawValue)：认证后暂存的视频按到达顺序排空，排空结束前到达的新帧排在其后"
+        )
+        for call in log.calls {
+            XCTAssertFalse(call.isMainThread, "\(path.rawValue)：\(call.label) 不得在主线程交给解码器")
+            XCTAssertEqual(
+                call.queueLabel,
+                expectedDecodeQueueLabel,
+                "\(path.rawValue)：\(call.label) 应在\(receiveQueue == nil ? "会话的排空队列" : "通道接收队列")上交给解码器"
+            )
+        }
+        XCTAssertEqual(client.activeConnectionPath, path == .raceLAN || path == .bonjourTLSPSK ? .lan : .usb)
+    }
+
+    @MainActor
+    func testUSBDrainAfterAuthenticationDecodesOnReceiveQueueInArrivalOrder() async throws {
+        try await runHeldVideoDrainThreadScenario(.usbLoopback)
+    }
+
+    @MainActor
+    func testBonjourDrainAfterAuthenticationDecodesOnReceiveQueueInArrivalOrder() async throws {
+        try await runHeldVideoDrainThreadScenario(.bonjourTLSPSK)
+    }
+
+    @MainActor
+    func testRaceLegDrainAfterAuthenticationDecodesOnReceiveQueueInArrivalOrder() async throws {
+        try await runHeldVideoDrainThreadScenario(.raceLAN)
+    }
+
+    @MainActor
+    func testDrainAfterAuthenticationUsesSessionQueueWhenChannelNamesNoReceiveQueue() async throws {
+        try await runHeldVideoDrainThreadScenario(.usbLoopbackWithoutChannelQueue)
     }
 
     @MainActor

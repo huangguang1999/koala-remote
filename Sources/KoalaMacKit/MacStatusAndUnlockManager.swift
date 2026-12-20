@@ -627,7 +627,7 @@ public final class MacUnlockManager {
             stateLock.unlock()
             return UnlockMacResponsePayload(
                 status: .busy,
-                message: "正在处理上一次解锁请求，请稍候"
+                reason: ProtocolReason(.unlockInProgress)
             )
         }
         let now = clock.now()
@@ -635,7 +635,7 @@ public final class MacUnlockManager {
             stateLock.unlock()
             return UnlockMacResponsePayload(
                 status: .rateLimited,
-                message: "解锁请求过于频繁，请 3 秒后再试"
+                reason: ProtocolReason(.unlockRateLimited)
             )
         }
         isUnlockInProgress = true
@@ -652,7 +652,7 @@ public final class MacUnlockManager {
         guard statusProvider.queryIsAccessibilityTrusted() && statusProvider.queryHasPostEventAccess() else {
             return UnlockMacResponsePayload(
                 status: .missingPermission,
-                message: "Mac 缺少辅助功能或事件发送权限，无法远程解锁"
+                reason: ProtocolReason(.unlockMissingPermission)
             )
         }
 
@@ -660,7 +660,7 @@ public final class MacUnlockManager {
         guard statusProvider.queryIsScreenLocked() else {
             return UnlockMacResponsePayload(
                 status: .notLocked,
-                message: "Mac 当前未锁屏"
+                reason: ProtocolReason(.unlockNotLocked)
             )
         }
 
@@ -677,7 +677,7 @@ public final class MacUnlockManager {
         } catch {
             return UnlockMacResponsePayload(
                 status: .decryptionFailed,
-                message: "解锁请求校验失败，请重试"
+                reason: ProtocolReason(.unlockRequestInvalid)
             )
         }
         defer { SecureZeroing.wipe(&passwordBytes) }
@@ -685,7 +685,7 @@ public final class MacUnlockManager {
         guard !passwordBytes.isEmpty else {
             return UnlockMacResponsePayload(
                 status: .decryptionFailed,
-                message: "解锁密码为空"
+                reason: ProtocolReason(.unlockPasswordEmpty)
             )
         }
 
@@ -693,7 +693,7 @@ public final class MacUnlockManager {
         guard var keystrokes = keyboardMapper.keystrokes(forUTF8Bytes: passwordBytes), !keystrokes.isEmpty else {
             return UnlockMacResponsePayload(
                 status: .untypableCharacter,
-                message: "密码包含无法键入的字符"
+                reason: ProtocolReason(.unlockUntypableCharacter)
             )
         }
         defer { KeyboardLayoutKeystroke.wipe(&keystrokes) }
@@ -711,13 +711,13 @@ public final class MacUnlockManager {
         guard statusProvider.queryIsAccessibilityTrusted() && statusProvider.queryHasPostEventAccess() else {
             return UnlockMacResponsePayload(
                 status: .missingPermission,
-                message: "Mac 缺少辅助功能或事件发送权限，无法远程解锁"
+                reason: ProtocolReason(.unlockMissingPermission)
             )
         }
         guard statusProvider.queryIsScreenLocked() else {
             return UnlockMacResponsePayload(
                 status: .notLocked,
-                message: "Mac 当前未锁屏"
+                reason: ProtocolReason(.unlockNotLocked)
             )
         }
 
@@ -744,17 +744,17 @@ public final class MacUnlockManager {
         case .abortedNotLocked:
             return UnlockMacResponsePayload(
                 status: .notLocked,
-                message: "Mac 当前未锁屏"
+                reason: ProtocolReason(.unlockNotLocked)
             )
         case .abortedMissingPermission:
             return UnlockMacResponsePayload(
                 status: .missingPermission,
-                message: "Mac 缺少辅助功能或事件发送权限，无法远程解锁"
+                reason: ProtocolReason(.unlockMissingPermission)
             )
         case .eventCreationFailed:
             return UnlockMacResponsePayload(
                 status: .missingPermission,
-                message: "无法向系统发送键盘事件，请检查 Mac 辅助功能权限"
+                reason: ProtocolReason(.unlockKeyEventsFailed)
             )
         }
 
@@ -762,7 +762,7 @@ public final class MacUnlockManager {
         if !statusProvider.queryIsScreenLocked() {
             return UnlockMacResponsePayload(
                 status: .succeeded,
-                message: "Mac 已解锁"
+                reason: ProtocolReason(.unlockSucceeded)
             )
         }
 
@@ -776,14 +776,14 @@ public final class MacUnlockManager {
             if !statusProvider.queryIsScreenLocked() {
                 return UnlockMacResponsePayload(
                     status: .succeeded,
-                    message: "Mac 已解锁"
+                    reason: ProtocolReason(.unlockSucceeded)
                 )
             }
         }
 
         return UnlockMacResponsePayload(
             status: .stillLocked,
-            message: "Mac 仍处于锁屏状态，可能密码错误，请重试"
+            reason: ProtocolReason(.unlockStillLocked)
         )
     }
 }

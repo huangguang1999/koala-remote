@@ -235,7 +235,7 @@ is only sent to a peer whose `hello` reports a high enough version.
 
 ### Versions
 
-The current protocol version is `ProtocolConstants.protocolVersion` (8). The
+The current protocol version is `ProtocolConstants.protocolVersion` (9). The
 Mac accepts a `hello` from version `minimumSupportedProtocolVersion` (1) up
 to the current version and rejects anything else.
 
@@ -247,6 +247,7 @@ to the current version and rejects anything else.
 | `fileTransferMinimumProtocolVersion` | 6 | all `fileTransfer*` messages (`Sources/KoalaShared/FileTransferSupport.swift`) |
 | `displaySourceMinimumProtocolVersion` | 7 | all `displaySource*` messages and `authenticationResponseWithInitialDisplaySource` (`Sources/KoalaShared/DisplaySourceSupport.swift`) |
 | `keyHintMinimumProtocolVersion` | 8 | the 8-byte key hint at the end of `authenticationChallenge` |
+| `reasonCodeMinimumProtocolVersion` | 9 | the reason code at the end of `authenticationResult`, `moveWindowResponse`, `activateApplicationResponse`, `clipboardPasteResult`, `unlockMacResponse`, `displaySourceSelectionResult`, `fileTransferResult` and `fileTransferListResult` (see [Reason codes](#reason-codes)) |
 
 `relayConfiguration` has no named constant; `handleIncomingMessage` sends it
 only when `hello.protocolVersion >= 2`.
@@ -281,7 +282,7 @@ exists since version 1 and is not gated.
 | `0x01` | `hello` | iPhone → Mac | `HelloPayload` | base | Opens a session: protocol version, device model, screen size, safe area, viewport, quality preset, HEVC support. |
 | `0x02` | `authenticationChallenge` | Mac → iPhone | `AuthenticationChallengePayload` | base | Server nonce; from version 8 also a key hint that tells the phone which Mac is on USB. |
 | `0x03` | `authenticationResponse` | iPhone → Mac | `AuthenticationResponsePayload` | base | Client nonce and client HMAC, for peers below version 7. |
-| `0x04` | `authenticationResult` | Mac → iPhone | `AuthenticationResultPayload` | base | Accepts or rejects; carries the server HMAC. |
+| `0x04` | `authenticationResult` | Mac → iPhone | `AuthenticationResultPayload` | base | Accepts or rejects; carries the server HMAC; from version 9 a rejection also carries a reason code. |
 | `0x05` | `displayConfiguration` | Mac → iPhone | `DisplayConfigurationPayload` | base | Size, scale, refresh rate, orientation and codec of the streamed display. |
 | `0x06` | `updateViewport` | iPhone → Mac | `ViewportConfigurationPayload` | base | The phone's usable area changed (rotation, size tier); the Mac resizes the virtual display. |
 | `0x07` | `updateQualityPreset` | iPhone → Mac | `VideoQualityPreset` | base | The user picked another quality preset. |
@@ -328,6 +329,115 @@ exists since version 1 and is not gated.
 | `0xA3` | `displaySourceSelectionResult` | Mac → iPhone | `DisplaySourceSelectionResultPayload` | 7 | Outcome of the switch and the source actually in use. |
 | `0xA4` | `displaySourceReady` | iPhone → Mac | `DisplaySourceReadyPayload` | 7 | The phone shows the new source; the Mac turns input back on and sends a keyframe. |
 | `0xA5` | `authenticationResponseWithInitialDisplaySource` | iPhone → Mac | `AuthenticationResponseWithInitialDisplaySourcePayload` | 7 | Replaces `authenticationResponse` from version 7; the HMAC also covers the display source to start with. |
+
+### Reason codes
+
+From version 9 (`reasonCodeMinimumProtocolVersion`) the Mac appends a
+reason to the eight Mac → iPhone results that carry a free-text reason:
+`authenticationResult`, `moveWindowResponse`, `activateApplicationResponse`,
+`clipboardPasteResult`, `unlockMacResponse`, `displaySourceSelectionResult`
+(`message`), `fileTransferResult` (`failureReason`) and
+`fileTransferListResult` (`unavailableReason`). The type is `ProtocolReason`
+in `Sources/KoalaShared/ProtocolReason.swift`.
+
+- **Wire format.** After the payload's existing fields: a `UInt16` code, then
+  the arguments as a `UInt32` count (at most 8) and that many strings (at
+  most 1024 bytes each). A payload without these bytes has no reason.
+- **The text field is unchanged.** It still holds the Simplified Chinese
+  text (`ProtocolReason.chineseText`) the Mac sent before version 9, and the
+  Mac's logs print it.
+- **Older phones.** Every session channel on the Mac is a
+  `PeerVersionGatedChannel`
+  (`Sources/KoalaMacKit/PeerVersionGatedChannel.swift`), which removes the
+  reason for a phone whose `hello` reports a version below 9, or before a
+  `hello` arrives. Such a phone receives the version 8 payload byte for byte.
+- **Older Macs.** A Mac before version 9 sends no reason; the phone shows the
+  Mac's text as it did before.
+- **Unknown codes.** A code the phone does not know, or a code with the wrong
+  number of arguments, is shown as a general message that names the code and
+  asks the user to update the app (`ProtocolReason.localizedText` in
+  `ios/StreamCore/ProtocolReasonText.swift`).
+- **Numbers and names.** Numbers are sent as decimal text. An application
+  the Mac cannot name is sent as an empty name, which the phone shows in its
+  own language.
+
+A released code never changes meaning; a new reason gets a new code.
+Arguments are listed in the order the text uses them.
+
+| Code | Case | Arguments | Chinese text |
+| --- | --- | --- | --- |
+| 1 | `protocolVersionMismatch` | phone version, Mac version | 协议版本不匹配：客户端 v…，服务端 v… |
+| 2 | `authenticationFailed` | | HMAC 校验失败 |
+| 3 | `unexpectedMessage` | message type, two hex digits | 拒绝未认证连接发送的消息（type=0x…） |
+| 100 | `windowPullNotNeededOnPhysicalDisplay` | | 物理屏模式下不需要拉窗口，切回手机比例虚拟屏后再拉 |
+| 101 | `virtualDisplayNotReady` | | 虚拟显示器未就绪 |
+| 102 | `testModeWindowMoveBlocked` | | 测试模式安全限制：禁止移动非本进程窗口 |
+| 103 | `ownWindowMoved` | | 已移动本进程窗口 |
+| 104 | `ownWindowMoveFailed` | | 移动本进程窗口失败 |
+| 105 | `windowNotFound` | | 未找到目标 AXUIElement 窗口 |
+| 106 | `windowMoved` | | 窗口移动完成 |
+| 107 | `windowPositionFailed` | | AX 设置窗口位置失败 |
+| 108 | `windowPullFailed` | application name | … 的窗口没能移到手机屏 |
+| 109 | `fullScreenExitFailed` | application name | … 正在全屏显示，没能退出全屏。请先在 Mac 上退出全屏再试 |
+| 110 | `testModeActivationBlocked` | | 测试模式安全限制：禁止激活非本进程应用 |
+| 111 | `testModeActivationAndMoveBlocked` | | 测试模式安全限制：禁止激活或移动非本进程应用 |
+| 112 | `applicationNotRunning` | | 目标应用未运行 |
+| 113 | `applicationActivated` | | 已激活应用 |
+| 114 | `applicationActivatedAndFilled` | | 已激活并铺满手机屏 |
+| 115 | `applicationHasNoMovableWindow` | | 应用已激活，但当前无可移动窗口 |
+| 116 | `applicationWindowPositionFailed` | | 应用窗口设置位置失败 |
+| 117 | `applicationWindowNotInAccessibility` | application name | … 已激活，但辅助功能里找不到它的窗口，暂时没法移到手机屏 |
+| 118 | `displayWidenedForWindow` | window minimum width, display width | 这个窗口最窄 … pt，手机屏已放宽到 … pt 以完整显示 |
+| 119 | `displayWidenedToLimitForWindow` | window minimum width, width limit, clipped width | 这个窗口最窄 … pt，手机屏已放宽到上限 … pt，右侧仍超出约 … pt |
+| 120 | `displayAtLimitForWindow` | window minimum width, width limit, clipped width | 这个窗口最窄 … pt，手机屏已达上限 … pt，右侧仍超出约 … pt |
+| 121 | `displayWidenedForPanel` | panel width, temporary display width | 弹出的面板宽 … pt，手机屏已临时放宽到 … pt，面板关闭后恢复 |
+| 122 | `panelWiderThanDisplayLimit` | panel width | 弹出的面板宽 … pt，超过手机屏上限，右侧仍有部分超出 |
+| 200 | `pasteDisplaySourceSwitching` | | 正在切换显示内容 |
+| 201 | `pasteSessionEnded` | | 连接已结束，未粘贴 |
+| 202 | `pasteTimedOut` | | Mac 处理超时，未粘贴 |
+| 203 | `pasteTextTooLarge` | | 剪贴板文字超过 2 MB，未粘贴 |
+| 204 | `pasteClipboardWriteFailed` | | Mac 剪贴板写入失败，未粘贴 |
+| 205 | `pasteClipboardCheckFailed` | | Mac 剪贴板读回核对失败，未粘贴 |
+| 206 | `pasteKeystrokeFailed` | | Mac 无法发送 ⌘V，请检查辅助功能权限 |
+| 300 | `unlockInProgress` | | 正在处理上一次解锁请求，请稍候 |
+| 301 | `unlockRateLimited` | | 解锁请求过于频繁，请 3 秒后再试 |
+| 302 | `unlockMissingPermission` | | Mac 缺少辅助功能或事件发送权限，无法远程解锁 |
+| 303 | `unlockNotLocked` | | Mac 当前未锁屏 |
+| 304 | `unlockRequestInvalid` | | 解锁请求校验失败，请重试 |
+| 305 | `unlockPasswordEmpty` | | 解锁密码为空 |
+| 306 | `unlockUntypableCharacter` | | 密码包含无法键入的字符 |
+| 307 | `unlockKeyEventsFailed` | | 无法向系统发送键盘事件，请检查 Mac 辅助功能权限 |
+| 308 | `unlockSucceeded` | | Mac 已解锁 |
+| 309 | `unlockStillLocked` | | Mac 仍处于锁屏状态，可能密码错误，请重试 |
+| 310 | `unlockSessionNonceMissing` | | 当前会话缺少安全随机数，请重新连接后再试 |
+| 400 | `displaySourceSwitchInProgress` | | 正在切换显示内容，请稍候 |
+| 401 | `physicalCaptureFailed` | | 物理屏采集失败，已切回手机比例虚拟屏 |
+| 402 | `selectedPhysicalDisplayDisconnected` | | 所选物理屏已断开，已切回手机比例虚拟屏 |
+| 403 | `displaySourceReadyTimedOut` | | 等待手机确认显示内容超时 |
+| 404 | `physicalDisplayDisconnected` | | 那块屏幕已断开，已切回手机比例虚拟屏 |
+| 500 | `fileTransferUnavailable` | | 文件传输不可用 |
+| 501 | `fileTransferTurnedOff` | | Mac 关闭了文件传输 |
+| 502 | `outboxUnreadable` | | 无法读取 Mac 发到手机目录 |
+| 503 | `macDiskFull` | | Mac 磁盘空间不足 |
+| 504 | `fileTooLarge` | | 文件超过 2 GB |
+| 505 | `invalidFileName` | | 文件名无效 |
+| 506 | `receivedFileCreateFailed` | | Mac 无法创建接收文件 |
+| 507 | `invalidDataOffset` | | 文件数据偏移无效 |
+| 508 | `receivedFileWriteFailed` | | Mac 写入接收文件失败 |
+| 509 | `checksumMismatch` | | 校验不一致已删除 |
+| 510 | `receivedFileFinishFailed` | | Mac 无法完成接收文件 |
+| 511 | `invalidFileNameOrPath` | | 文件名或路径无效 |
+| 512 | `fileChanged` | | 文件已变化，请刷新 |
+| 513 | `fileReadFailed` | | Mac 读取文件失败 |
+| 514 | `connectionLost` | | 连接断开，传输中断 |
+| 515 | `cancelled` | | 已取消 |
+
+On success the phone shows a `moveWindowResponse` or
+`activateApplicationResponse` only for codes 118, 119 and 121
+(`ProtocolReasonCode.isWideningNotice`); from a Mac before version 9, only a
+text that contains 放宽. A rejection in `authenticationResult` with code 1, or
+with a code the phone does not know, is shown as the version mismatch; any
+other code as a pairing key mismatch.
 
 ## Files and stored state
 

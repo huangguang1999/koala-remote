@@ -68,6 +68,15 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reserved addresses only and that the String Catalogs are complete, and it
   keeps design-system bypasses and `DispatchQueue.main.sync` from growing. Pull requests that change `ios/Interaction`
   can get design-system preview images from `.github/workflows/ui-preview.yml`.
+- The iPhone app, including the connection, file transfer and session texts,
+  and the setup window of the Koala menu bar app follow the system language,
+  English or Simplified Chinese. From protocol 9 the Mac sends the reason in
+  its results (authentication, window and application actions, paste,
+  unlock, display source and file transfer) as a code as well as text, and
+  the phone shows it in its own language. A phone on protocol 8 or older
+  receives exactly the bytes it did before, and a phone talking to an older
+  Mac shows that Mac's text. Mac logs and command-line output stay in
+  Chinese.
 
 ### Security
 
@@ -80,6 +89,10 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   identifiers are redacted from the menu bar app's log and the diagnostics
   export.
 - Bounded file transfer and protocol decoding limits for received data.
+- The iPhone app does not decode, show or apply anything a Mac sends before
+  the Mac has proved the pairing key. On every connection path such
+  messages are held in arrival order (at most 32), handled after the Mac is
+  verified, and discarded if it is not.
 
 ### Known limitations
 

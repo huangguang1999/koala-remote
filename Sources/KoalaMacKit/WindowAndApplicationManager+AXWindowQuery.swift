@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import CoreGraphics
 import ApplicationServices
+import KoalaShared
 
 /// Describes an Accessibility element returned by an application's `kAXWindowsAttribute` list,
 /// carrying only its `role` and `subrole` so primary-window selection and diagnostics stay pure and testable.
@@ -22,7 +23,7 @@ extension AXWindowCandidate: Equatable where Element: Equatable {}
 /// Outcome of polling an application's Accessibility window list for a standard or dialog window.
 public enum PrimaryWindowLookupOutcome<Element> {
     case found(Element)
-    case notFound(userMessage: String, diagnosticLog: String)
+    case notFound(reason: ProtocolReason, diagnosticLog: String)
 }
 
 extension PrimaryWindowLookupOutcome: Equatable where Element: Equatable {}
@@ -107,24 +108,26 @@ extension WindowAndApplicationManager {
                 && targetRect.contains(CGPoint(x: frame.minX + 10, y: frame.midY)))
     }
 
-    static func activateApplicationPullResponseMessage(
+    static func activateApplicationPullResponseReason(
         pullResult: PullResult,
         applicationName: String
-    ) -> String {
+    ) -> ProtocolReason {
         if pullResult.moved {
-            return "已激活并铺满手机屏"
+            return ProtocolReason(.applicationActivatedAndFilled)
         }
-        return pullResult.failureMessage ?? "\(applicationName) 的窗口没能移到手机屏"
+        return pullResult.failureReason
+            ?? ProtocolReason(.windowPullFailed, ProtocolReason.applicationNameArgument(applicationName))
     }
 
-    static func moveWindowToVirtualDisplayResponseMessage(
+    static func moveWindowToVirtualDisplayResponseReason(
         pullResult: PullResult,
         applicationName: String
-    ) -> String {
+    ) -> ProtocolReason {
         if pullResult.moved {
-            return "窗口移动完成"
+            return ProtocolReason(.windowMoved)
         }
-        return pullResult.failureMessage ?? "\(applicationName) 的窗口没能移到手机屏"
+        return pullResult.failureReason
+            ?? ProtocolReason(.windowPullFailed, ProtocolReason.applicationNameArgument(applicationName))
     }
 
     static func resolveDiagnosticApplicationIdentifier(
@@ -144,8 +147,8 @@ extension WindowAndApplicationManager {
         return trimmedFallback.isEmpty ? "未知应用" : trimmedFallback
     }
 
-    static func missingOrdinaryWindowResponseMessage(applicationName: String) -> String {
-        "\(applicationName) 已激活，但辅助功能里找不到它的窗口，暂时没法移到手机屏"
+    static func missingOrdinaryWindowResponseReason(applicationName: String) -> ProtocolReason {
+        ProtocolReason(.applicationWindowNotInAccessibility, ProtocolReason.applicationNameArgument(applicationName))
     }
 
     static func formatMissingOrdinaryWindowDiagnosticLog<Element>(
@@ -222,8 +225,8 @@ extension WindowAndApplicationManager {
                     candidates: candidates
                 )
                 logSink(diagnosticLog)
-                let userMessage = missingOrdinaryWindowResponseMessage(applicationName: applicationName)
-                return .notFound(userMessage: userMessage, diagnosticLog: diagnosticLog)
+                let reason = missingOrdinaryWindowResponseReason(applicationName: applicationName)
+                return .notFound(reason: reason, diagnosticLog: diagnosticLog)
             }
             let step = min(effectivePollInterval, remainingBudget)
             sleep(step)

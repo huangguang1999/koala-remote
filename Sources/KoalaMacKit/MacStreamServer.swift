@@ -23,8 +23,9 @@ public final class MacStreamServer {
             usbDeviceID: Int? = nil,
             connectionPath: SessionConnectionPath = .lan
         ) {
-            self.channel = channel
-            self.securityGate = ServerSessionSecurityGate(masterSecret: masterSecret)
+            let securityGate = ServerSessionSecurityGate(masterSecret: masterSecret)
+            self.securityGate = securityGate
+            self.channel = PeerVersionGatedChannel(channel) { securityGate.peerProtocolVersion }
             self.usbDeviceID = usbDeviceID
             self.connectionPath = connectionPath
         }
@@ -690,14 +691,14 @@ public final class MacStreamServer {
         if case .posix(let code) = error {
             switch code {
             case .EADDRINUSE:
-                return "端口 \(port) 已被占用，可能已有另一个服务正在运行。"
+                return String(localized: "端口 \(String(port)) 已被占用，可能已有另一个服务正在运行。")
             case .EACCES, .EPERM:
-                return "没有权限监听端口 \(port)。"
+                return String(localized: "没有权限监听端口 \(String(port))。")
             default:
                 break
             }
         }
-        return "监听端口 \(port) 失败（\(error.localizedDescription)）。"
+        return String(localized: "监听端口 \(String(port)) 失败（\(error.localizedDescription)）。")
     }
 
     private func setRelayLoopbackPort(_ port: UInt16?) {
@@ -905,11 +906,16 @@ public final class MacStreamServer {
             print("[Security] 拦截未认证或违规消息：\(error.localizedDescription) (\(context.channel.remoteDescription))")
             fflush(stdout)
             testWindowController?.logger.log("[SECURITY_REJECTED] error=\(error.localizedDescription)")
-            let rejectResult = AuthenticationResultPayload(
-                isAuthenticated: false,
-                serverHMAC: Data(),
-                message: error.localizedDescription
-            )
+            let rejectResult: AuthenticationResultPayload
+            if let reason = (error as? PairingSecurityError)?.protocolReason {
+                rejectResult = AuthenticationResultPayload(isAuthenticated: false, reason: reason)
+            } else {
+                rejectResult = AuthenticationResultPayload(
+                    isAuthenticated: false,
+                    serverHMAC: Data(),
+                    message: error.localizedDescription
+                )
+            }
             context.channel.send(.authenticationResult(rejectResult)) { _ in
                 context.channel.close()
             }
@@ -993,7 +999,9 @@ public final class MacStreamServer {
     internal struct DisplayWideningResult: Equatable {
         let didWiden: Bool
         let finalDisplayWidth: Double
-        let feedbackMessage: String?
+        let feedbackReason: ProtocolReason?
+
+        var feedbackMessage: String? { feedbackReason?.chineseText }
     }
 
     internal static func shouldAutoWidenForTestWindowOnSetup(
@@ -1041,7 +1049,7 @@ public final class MacStreamServer {
                 return DisplayWideningResult(
                     didWiden: true,
                     finalDisplayWidth: finalWidth,
-                    feedbackMessage: wideningFeedbackMessage(
+                    feedbackReason: wideningFeedbackReason(
                         requiredMinimumWidth: feedbackRequired,
                         finalDisplayWidth: finalWidth,
                         didWiden: true
@@ -1058,7 +1066,7 @@ public final class MacStreamServer {
             return DisplayWideningResult(
                 didWiden: false,
                 finalDisplayWidth: currentDisplayWidth,
-                feedbackMessage: wideningFeedbackMessage(
+                feedbackReason: wideningFeedbackReason(
                     requiredMinimumWidth: pulledMin,
                     finalDisplayWidth: currentDisplayWidth,
                     didWiden: false
@@ -1069,18 +1077,18 @@ public final class MacStreamServer {
     }
 
     /// Widens the virtual display when a pulled window refuses to shrink to the current width, and
-    /// returns an accurate toast message matching the actual outcome (full fit vs right-side clipping).
+    /// returns the reason for an accurate toast matching the actual outcome (full fit vs right-side clipping).
     @discardableResult
     func widenDisplayIfWindowsNeedIt(
         for context: ClientSessionContext,
         pulledWindowMinimumWidth: Double? = nil,
         preferredCodec: VideoCodecKind? = nil
-    ) -> String? {
+    ) -> ProtocolReason? {
         widenDisplayIfWindowsNeedItDetailed(
             for: context,
             pulledWindowMinimumWidth: pulledWindowMinimumWidth,
             preferredCodec: preferredCodec
-        )?.feedbackMessage
+        )?.feedbackReason
     }
 
     func widenDisplayIfWindowsNeedItDetailed(
@@ -1567,23 +1575,23 @@ public final class MacStreamServer {
         powerManager.releaseAssertion()
     }
 
-    public static func wideningFeedbackMessage(
+    public static func wideningFeedbackReason(
         requiredMinimumWidth: Double,
         finalDisplayWidth: Double,
         didWiden: Bool
-    ) -> String? {
+    ) -> ProtocolReason? {
         guard requiredMinimumWidth > 0, finalDisplayWidth > 0 else { return nil }
-        let requiredInt = Int(requiredMinimumWidth.rounded())
-        let finalInt = Int(finalDisplayWidth.rounded())
+        let required = String(Int(requiredMinimumWidth.rounded()))
+        let final = String(Int(finalDisplayWidth.rounded()))
         if requiredMinimumWidth <= finalDisplayWidth + 1 {
             guard didWiden else { return nil }
-            return "这个窗口最窄 \(requiredInt) pt，手机屏已放宽到 \(finalInt) pt 以完整显示"
+            return ProtocolReason(.displayWidenedForWindow, required, final)
         }
-        let clippedInt = max(1, Int((requiredMinimumWidth - finalDisplayWidth).rounded()))
+        let clipped = String(max(1, Int((requiredMinimumWidth - finalDisplayWidth).rounded())))
         if didWiden {
-            return "这个窗口最窄 \(requiredInt) pt，手机屏已放宽到上限 \(finalInt) pt，右侧仍超出约 \(clippedInt) pt"
+            return ProtocolReason(.displayWidenedToLimitForWindow, required, final, clipped)
         }
-        return "这个窗口最窄 \(requiredInt) pt，手机屏已达上限 \(finalInt) pt，右侧仍超出约 \(clippedInt) pt"
+        return ProtocolReason(.displayAtLimitForWindow, required, final, clipped)
     }
 
     private func installSystemLifecycleMonitor() {

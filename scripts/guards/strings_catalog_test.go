@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -28,16 +29,25 @@ import (
 //     returned from a property or function of type LocalizedStringResource,
 //     is a key of the target's catalog. Interpolations \(…) match any
 //     format specifier (%@, %lld, %1$@, …) in the key.
+//  4. The number of Chinese string literals in a target's sources that are
+//     not a key of its catalog only goes down (testdata/strings-outside-catalog.txt).
+//  5. A localized literal (as in 3) in a Swift package product the target
+//     depends on is a key of the target's catalog: String(localized:) and
+//     SwiftUI look it up in the app's main bundle.
+//  6. A value in a catalog's source language is the key itself, so a device
+//     set to that language shows the text written in the code.
 
 type xcTarget struct {
-	name    string
-	sources []string
+	name     string
+	sources  []string
+	products []string // Swift package products the target depends on
 }
 
-// projectTargets reads the targets and their source paths from project.yml.
-// It understands the subset XcodeGen files here use: a top-level "targets:"
-// map, a "sources:" list per target whose items are "- path: <dir>" or
-// "- <dir>", or a single "sources: <dir>".
+// projectTargets reads the targets, their source paths and the package
+// products they depend on from project.yml. It understands the subset
+// XcodeGen files here use: a top-level "targets:" map, a "sources:" list per
+// target whose items are "- path: <dir>" or "- <dir>", or a single
+// "sources: <dir>", and "product: <name>" lines under "dependencies:".
 func projectTargets(t *testing.T, root string) []xcTarget {
 	t.Helper()
 	lines := readLines(readRepoFile(t, root, "project.yml"))
@@ -76,6 +86,10 @@ func projectTargets(t *testing.T, root string) []xcTarget {
 			sourcesIndent = -1
 		}
 		if sourcesIndent < 0 {
+			if product, ok := strings.CutPrefix(strings.TrimPrefix(text, "- "), "product:"); ok {
+				cur.products = append(cur.products, unquoteYAML(strings.TrimSpace(product)))
+				continue
+			}
 			if text == "sources:" {
 				sourcesIndent = ind
 			} else if strings.HasPrefix(text, "sources:") {
@@ -118,9 +132,10 @@ type localization struct {
 }
 
 type stringCatalog struct {
-	rel     string
-	text    string
-	Strings map[string]catalogEntry `json:"strings"`
+	rel            string
+	text           string
+	SourceLanguage string                  `json:"sourceLanguage"`
+	Strings        map[string]catalogEntry `json:"strings"`
 }
 
 func loadCatalog(t *testing.T, root, rel string) *stringCatalog {
@@ -201,13 +216,14 @@ type catalogTarget struct {
 	name     string
 	catalogs []*stringCatalog
 	swift    []string
+	products []string // package products the target depends on, such as KoalaShared
 }
 
 func catalogTargets(t *testing.T, root string) []catalogTarget {
 	t.Helper()
 	var out []catalogTarget
 	for _, tg := range projectTargets(t, root) {
-		ct := catalogTarget{name: tg.name}
+		ct := catalogTarget{name: tg.name, products: tg.products}
 		for _, src := range tg.sources {
 			if exists, isDir := newCaseExactFS(root).stat(src); !exists || !isDir {
 				continue
@@ -496,5 +512,193 @@ func TestLocalizedLiteralSamples(t *testing.T) {
 	}
 	if m := keyMatcher(lit); !m("已连接 %@") || !m("已连接 %lld") || m("已连接") {
 		t.Errorf("keyMatcher(%q) does not treat \\(…) as a format specifier", lit.Source)
+	}
+}
+
+func (ct catalogTarget) keys() []string {
+	var keys []string
+	for _, c := range ct.catalogs {
+		for k := range c.Strings {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+func (ct catalogTarget) catalogNames() string {
+	var names []string
+	for _, c := range ct.catalogs {
+		names = append(names, c.rel)
+	}
+	return strings.Join(names, ", ")
+}
+
+func isCatalogKey(lit swiftLiteral, keys []string) bool {
+	match := keyMatcher(lit)
+	for _, k := range keys {
+		if match(k) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestChineseTextOutsideCatalogOnlyGoesDown counts, in each Swift file of an
+// app target, the string literals with Chinese text that are not a key of the
+// target's catalog. Such text cannot be shown in English. What is left is
+// text nobody sees (log messages) or text matched against another program's
+// output; the count may only go down.
+func TestChineseTextOutsideCatalogOnlyGoesDown(t *testing.T) {
+	root := repoRoot(t)
+	keysByFile := map[string][]string{}
+	var files []string
+	for _, ct := range catalogTargets(t, root) {
+		keys := ct.keys()
+		for _, rel := range ct.swift {
+			if _, seen := keysByFile[rel]; !seen {
+				files = append(files, rel)
+			}
+			keysByFile[rel] = append(keysByFile[rel], keys...)
+		}
+	}
+	sort.Strings(files)
+	rule := ratchetRule{
+		name: "chinese-not-in-catalog",
+		find: func(sf *swiftFile) []int {
+			var offsets []int
+			for _, lit := range sf.Literals {
+				if hasHan(lit.Text()) && !isCatalogKey(lit, keysByFile[sf.Path]) {
+					offsets = append(offsets, lit.Start)
+				}
+			}
+			return offsets
+		},
+		fix: "text people see goes through the String Catalog: write it as Text(\"…\"), String(localized: \"…\") or a LocalizedStringResource, and add the key with an English translation in Xcode",
+	}
+	checkRatchet(t, root, "strings-outside-catalog.txt", files, []ratchetRule{rule})
+}
+
+// TestPackageTextIsInAppCatalogs checks the localized literals in the Swift
+// package products an app target depends on. A package has no String Catalog
+// of its own; String(localized:) and SwiftUI look the text up in the app's
+// main bundle, so the key belongs in the app's catalog. (koala-mac has no
+// catalog, so the same lookup returns the Chinese key there.)
+func TestPackageTextIsInAppCatalogs(t *testing.T) {
+	root := repoRoot(t)
+	checked, products := 0, 0
+	for _, ct := range catalogTargets(t, root) {
+		keys := ct.keys()
+		for _, product := range ct.products {
+			products++
+			dir := "Sources/" + product
+			if exists, isDir := newCaseExactFS(root).stat(dir); !exists || !isDir {
+				t.Errorf("project.yml: %s depends on the package product %s, but %s is not a directory.\n    fix: map the product to its source directory in TestPackageTextIsInAppCatalogs (strings_catalog_test.go).",
+					ct.name, product, dir)
+				continue
+			}
+			for _, rel := range walkRepoFiles(t, root, dir, nil) {
+				if !strings.HasSuffix(rel, ".swift") {
+					continue
+				}
+				sf := lexSwift(rel, readRepoFile(t, root, rel))
+				for _, ll := range localizedLiterals(sf) {
+					if !hasHan(ll.lit.Text()) {
+						continue
+					}
+					checked++
+					if ll.lit.Multiline || ll.lit.Raw {
+						t.Errorf("%s:%d: a multi-line or raw string literal in %s cannot be matched with a catalog key by this guard.\n    fix: use a one-line literal, or extend keyMatcher in strings_catalog_test.go.", rel, ll.line, ll.form)
+						continue
+					}
+					if !isCatalogKey(ll.lit, keys) {
+						t.Errorf("%s:%d: %s(%q) is looked up in the main bundle of %s, but it is not a key of %s.\n    fix: add the key with an English translation to %s.",
+							rel, ll.line, ll.form, ll.lit.Source, ct.name, ct.catalogNames(), ct.catalogNames())
+					}
+				}
+			}
+		}
+	}
+	if products == 0 {
+		t.Fatalf("project.yml: no app target with a catalog depends on a package product; update projectTargets in strings_catalog_test.go")
+	}
+	t.Logf("checked %d Chinese literals in localized positions in package products", checked)
+}
+
+var positionalArgumentRe = regexp.MustCompile(`%([0-9]+)\$`)
+
+// sourceValueMismatch returns why a value in the catalog's source language is
+// not its key, or "" when it is. Positional arguments (%1$@, %2$lld) in
+// ascending order are the same text.
+func sourceValueMismatch(key, value string) string {
+	for i, m := range positionalArgumentRe.FindAllStringSubmatch(value, -1) {
+		if m[1] != strconv.Itoa(i+1) {
+			return "its arguments are in a different order"
+		}
+	}
+	if positionalArgumentRe.ReplaceAllString(value, "%") != key {
+		return "its text differs from the key"
+	}
+	return ""
+}
+
+func TestSourceLanguageValuesAreTheirKeys(t *testing.T) {
+	root := repoRoot(t)
+	checked := 0
+	seen := map[string]bool{}
+	for _, ct := range catalogTargets(t, root) {
+		for _, c := range ct.catalogs {
+			if seen[c.rel] {
+				continue
+			}
+			seen[c.rel] = true
+			if c.SourceLanguage == "" {
+				t.Errorf("%s: no sourceLanguage; update strings_catalog_test.go if the format changed", c.rel)
+				continue
+			}
+			var keys []string
+			for k := range c.Strings {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				l, ok := c.Strings[key].Localizations[c.SourceLanguage]
+				if !ok {
+					continue
+				}
+				units := stringUnits(l, c.SourceLanguage)
+				var where []string
+				for w := range units {
+					where = append(where, w)
+				}
+				sort.Strings(where)
+				for _, w := range where {
+					checked++
+					if why := sourceValueMismatch(key, units[w].Value); why != "" {
+						t.Errorf("%s:%d: key %q: the %s value %q is not the key (%s), so a device set to %s does not show the text written in the code.\n    fix: delete the %s localization of this key, or make its value the key (positional arguments such as %%1$@ in order are fine).",
+							c.rel, c.keyLine(key), key, w, units[w].Value, why, c.SourceLanguage, c.SourceLanguage)
+					}
+				}
+			}
+		}
+	}
+	t.Logf("checked %d source-language values", checked)
+}
+
+// Sample values for sourceValueMismatch. Sample text is made up.
+func TestSourceValueSamples(t *testing.T) {
+	cases := []struct {
+		key, value string
+		same       bool
+	}{
+		{"你好", "你好", true},
+		{"第 %@ 步：%@", "第 %1$@ 步：%2$@", true},
+		{"%lld 个", "%1$lld 个", true},
+		{"第 %@ 步：%@", "第 %2$@ 步：%1$@", false},
+		{"你好", "您好", false},
+	}
+	for _, c := range cases {
+		if got := sourceValueMismatch(c.key, c.value) == ""; got != c.same {
+			t.Errorf("sourceValueMismatch(%q, %q) same = %v, want %v", c.key, c.value, got, c.same)
+		}
 	}
 }

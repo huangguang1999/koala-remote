@@ -215,7 +215,7 @@ public struct StreamSettingsSheetView: View {
                                 KoalaSegmentedControl(
                                     options: TouchInteractionMode.allCases,
                                     selection: $session.interactionMode,
-                                    title: { $0.displayTitle }
+                                    title: { $0.localizedTitle }
                                 )
 
                                 Text(session.interactionMode == .trackpad
@@ -267,7 +267,7 @@ public struct StreamSettingsSheetView: View {
                                             )
                                         }
                                     ),
-                                    title: { $0.displayTitle }
+                                    title: { $0.localizedTitle }
                                 )
                                 if case .physicalDisplay = session.currentDisplaySourceTarget {
                                     Text("仅手机比例虚拟屏生效，切回后应用")
@@ -290,7 +290,7 @@ public struct StreamSettingsSheetView: View {
                                         session.setQualityPreset(newPreset)
                                     }
                                 ),
-                                title: { $0.displayTitle }
+                                title: { $0.localizedTitle }
                             )
                             .koalaCard()
                         }
@@ -352,7 +352,7 @@ public struct StreamSettingsSheetView: View {
                                 VStack(spacing: 0) {
                                     metricRow(
                                         label: "连接路径",
-                                        value: session.activeConnectionPath?.displayTitle ?? "直连"
+                                        value: session.activeConnectionPath?.localizedTitle ?? String(localized: "直连")
                                     )
                                     KoalaDivider()
                                     metricRow(
@@ -377,7 +377,7 @@ public struct StreamSettingsSheetView: View {
                                     KoalaDivider()
                                     metricRow(
                                         label: "自动重连",
-                                        value: "\(session.connectionDiagnosticsSnapshot.automaticReconnectCount) 次"
+                                        value: String(localized: "\(String(session.connectionDiagnosticsSnapshot.automaticReconnectCount)) 次")
                                     )
                                     KoalaDivider()
                                     metricRow(

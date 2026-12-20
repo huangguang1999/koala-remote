@@ -269,6 +269,10 @@ public final class KoalaSessionClient: ObservableObject {
 
     internal typealias DirectChannelFactory = (PairingCredentials) throws -> ClientSessionTransportChannel
     internal typealias LegChannelFactory = (ConnectionRaceLeg, PairingCredentials) throws -> ClientSessionTransportChannel
+    /// 生产环境每次创建 `HardwareVideoDecoder`；单测注入可控的解码器。
+    internal typealias VideoDecoderFactory = () -> SessionVideoDecoding
+    /// 无中继配置的 Bonjour 单通道连接：单测注入内存通道，生产环境为 nil，使用 `NWConnection`。
+    internal typealias BonjourChannelFactory = (NWEndpoint, NWParameters) -> ClientSessionTransportChannel
     internal typealias PhoneRelayBridgeFactory = (
         RelayConfiguration,
         String,
@@ -316,8 +320,8 @@ public final class KoalaSessionClient: ObservableObject {
     @Published public var zoomTransform: ViewportZoomTransform = .identity
     /// 是否强制跳过局域网只走中继（支持 `--force-relay` 启动参数与测试注入）。
     @Published public var forceRelayMode: Bool
-    public static let viewOnlyModeBlockedNoticeText = "观看模式下不发送到 Mac"
-    public static let viewOnlyTouchIgnoredNoticeText = "观看模式：触摸不会发给 Mac"
+    public static let viewOnlyModeBlockedNoticeText = String(localized: "观看模式下不发送到 Mac")
+    public static let viewOnlyTouchIgnoredNoticeText = String(localized: "观看模式：触摸不会发给 Mac")
     public static let viewOnlyTouchNoticeMinimumIntervalSeconds: TimeInterval = 10.0
 
     /// Remembered across launches: iOS can terminate the app in the background, and falling back to the
@@ -430,7 +434,8 @@ public final class KoalaSessionClient: ObservableObject {
     public let streamSurfaceView = StreamSurfaceUIView(frame: .zero)
     internal private(set) var surfaceMountChangeCountForTesting = 0
     internal weak var surfaceView: StreamSurfaceUIView?
-    private var decoder = HardwareVideoDecoder()
+    private var decoder: SessionVideoDecoding
+    private let makeVideoDecoder: VideoDecoderFactory
     internal private(set) var decoderGeneration: UInt64 = 0
     internal var activeChannel: MessageTransportChannel? {
         didSet { updateReceiveGateSnapshot() }
@@ -651,7 +656,7 @@ public final class KoalaSessionClient: ObservableObject {
             buildNumber: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "--",
             systemVersion: UIDevice.current.systemVersion,
             deviceModel: ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? UIDevice.current.model,
-            currentPath: activeConnectionPath?.displayTitle ?? "未连接",
+            currentPath: activeConnectionPath?.localizedTitle ?? String(localized: "未连接"),
             roundTripTime: formattedRTTDisplayText,
             framesPerSecond: liveFramesPerSecond,
             receiveBitrateMbps: liveReceiveBitrateMbps,
@@ -664,7 +669,7 @@ public final class KoalaSessionClient: ObservableObject {
             } ?? "--",
             relayHost: relayHostDisplayText,
             relayStatus: relayStatusDisplayText,
-            lastKnownMacState: lastKnownMacState?.displayText ?? "无",
+            lastKnownMacState: lastKnownMacState?.displayText ?? String(localized: "无"),
             automaticReconnectCount: connectionDiagnosticsSnapshot.automaticReconnectCount,
             connectionDuration: connectionDiagnosticsSnapshot.connectionDuration,
             events: connectionDiagnosticsSnapshot.events
@@ -783,6 +788,7 @@ public final class KoalaSessionClient: ObservableObject {
     private let clipboardPasteTimeoutSeconds: TimeInterval
     internal let directChannelFactory: DirectChannelFactory?
     internal let legChannelFactory: LegChannelFactory?
+    internal let bonjourChannelFactory: BonjourChannelFactory?
     internal let relayWebSocketConnector: RelayWebSocketConnector
     internal let relayBridgeFactory: PhoneRelayBridgeFactory?
     internal let batteryStateProvider: () -> UIDevice.BatteryState
@@ -815,6 +821,11 @@ public final class KoalaSessionClient: ObservableObject {
     internal var pendingPingTimestampNs: UInt64 = 0
     internal let statsLock = NSLock()
     internal nonisolated let receiveGateStore = SessionReceiveGateStore()
+    /// 通道说不出自己的接收队列时（单测里的内存通道），认证后在这条串行队列上排空暂存消息；生产环境的通道都提供接收队列。
+    internal nonisolated let heldMessageDrainFallbackQueue = DispatchQueue(
+        label: KoalaIdentifiers.queueLabel("session.held-messages"),
+        qos: .userInteractive
+    )
     private var intervalReceivedFrames: UInt32 = 0
     private var intervalDecodeTimesUs: [UInt32] = []
     internal var receivedVideoBitrateMeter = ReceivedVideoBitrateMeter()
@@ -825,6 +836,8 @@ public final class KoalaSessionClient: ObservableObject {
     private var lastLoggedDecodeFailureCount: UInt64 = 0
     private var hasLoggedFirstDecodedFrameForSession = false
     internal var onVideoFrameDecodeErrorBeforeHandlingForTesting: (() -> Void)?
+    /// 单测用：视频参数集或视频帧即将交给解码器时同步回调，用来核对认证前不送达、认证后按到达顺序送达。
+    internal var onVideoMessageReachingDecoderForTesting: ((ProtocolMessage) -> Void)?
 
     internal var decodeFailureCountForTesting: UInt64 {
         statsLock.lock()
@@ -908,6 +921,8 @@ public final class KoalaSessionClient: ObservableObject {
         clipboardPasteTimeoutSeconds: TimeInterval = 2.0,
         directChannelFactory: DirectChannelFactory? = nil,
         legChannelFactory: LegChannelFactory? = nil,
+        bonjourChannelFactory: BonjourChannelFactory? = nil,
+        videoDecoderFactory: VideoDecoderFactory? = nil,
         relayWebSocketConnector: RelayWebSocketConnector = .shared,
         relayBridgeFactory: PhoneRelayBridgeFactory? = nil,
         pasteboard: SessionPasteboard = UIPasteboard.general,
@@ -967,6 +982,10 @@ public final class KoalaSessionClient: ObservableObject {
         self.clipboardPasteTimeoutSeconds = max(0.05, clipboardPasteTimeoutSeconds)
         self.directChannelFactory = directChannelFactory
         self.legChannelFactory = legChannelFactory
+        self.bonjourChannelFactory = bonjourChannelFactory
+        let makeVideoDecoder = videoDecoderFactory ?? { HardwareVideoDecoder() }
+        self.makeVideoDecoder = makeVideoDecoder
+        self.decoder = makeVideoDecoder()
         self.relayWebSocketConnector = relayWebSocketConnector
         self.relayBridgeFactory = relayBridgeFactory
         self.isNetworkPathMonitorEnabled = enableNetworkPathMonitor
@@ -1158,7 +1177,7 @@ public final class KoalaSessionClient: ObservableObject {
         do {
             credentials = try saved.toPairingCredentials()
         } catch {
-            presentPairingFormatError("保存的配对密钥已损坏，请重新扫码或粘贴配对串")
+            presentPairingFormatError(String(localized: "保存的配对密钥已损坏，请重新扫码或粘贴配对串"))
             return
         }
         if connectionState.isConnected
@@ -1236,8 +1255,9 @@ public final class KoalaSessionClient: ObservableObject {
                 enableTLS: useTLS,
                 masterSecret: secretKey
             )
-            let connection = NWConnection(to: endpoint, using: parameters)
-            let channel = FairMessageTransportChannel(wrapping: NWConnectionTransportChannel(connection: connection))
+            let channel = bonjourChannelFactory?(endpoint, parameters) ?? FairMessageTransportChannel(
+                wrapping: NWConnectionTransportChannel(connection: NWConnection(to: endpoint, using: parameters))
+            )
             bindAndStartClientHandshake(
                 on: channel,
                 secretKey: secretKey,
@@ -1605,21 +1625,21 @@ public final class KoalaSessionClient: ObservableObject {
         guard !isUnlockingMac else {
             latestUnlockFeedback = UnlockMacFeedback(
                 status: .busy,
-                message: "正在处理上一次解锁请求，请稍候"
+                message: String(localized: "正在处理上一次解锁请求，请稍候")
             )
             return false
         }
         guard !password.isEmpty else {
             latestUnlockFeedback = UnlockMacFeedback(
                 status: .decryptionFailed,
-                message: "请输入 Mac 登录密码"
+                message: String(localized: "请输入 Mac 登录密码")
             )
             return false
         }
         if let status = macStatus, !status.isScreenLocked {
             latestUnlockFeedback = UnlockMacFeedback(
                 status: .notLocked,
-                message: "Mac 当前未锁屏"
+                message: String(localized: "Mac 当前未锁屏")
             )
             return false
         }
@@ -1630,7 +1650,7 @@ public final class KoalaSessionClient: ObservableObject {
               clientNonce.count >= 16 else {
             latestUnlockFeedback = UnlockMacFeedback(
                 status: .decryptionFailed,
-                message: "当前未处于已认证会话，无法发送解锁请求"
+                message: String(localized: "当前未处于已认证会话，无法发送解锁请求")
             )
             return false
         }
@@ -1647,7 +1667,7 @@ public final class KoalaSessionClient: ObservableObject {
         } catch {
             latestUnlockFeedback = UnlockMacFeedback(
                 status: .decryptionFailed,
-                message: "解锁请求加密失败，请重试"
+                message: String(localized: "解锁请求加密失败，请重试")
             )
             return false
         }
@@ -1669,7 +1689,7 @@ public final class KoalaSessionClient: ObservableObject {
             self.isUnlockingMac = false
             self.latestUnlockFeedback = UnlockMacFeedback(
                 status: .stillLocked,
-                message: "等待 Mac 解锁结果超时，请重试"
+                message: String(localized: "等待 Mac 解锁结果超时，请重试")
             )
         }
         return true
@@ -1686,7 +1706,7 @@ public final class KoalaSessionClient: ObservableObject {
         unlockResponseTimeoutTask?.cancel()
         unlockResponseTimeoutTask = nil
         isUnlockingMac = false
-        latestUnlockFeedback = UnlockMacFeedback(status: response.status, message: response.message)
+        latestUnlockFeedback = UnlockMacFeedback(status: response.status, message: response.localizedMessage)
         switch response.status {
         case .succeeded, .notLocked:
             if var current = macStatus {
@@ -1768,10 +1788,18 @@ public final class KoalaSessionClient: ObservableObject {
         )
     }
 
-    internal nonisolated func publishWindowActionNoticeIfNeeded(succeeded: Bool, message: String) {
-        guard !succeeded || message.contains("放宽") else { return }
+    /// A failed move or activation always shows its reason; a successful one only when the display was widened.
+    /// A Mac before protocol 9 sends no reason code; its widening texts contain "放宽".
+    internal nonisolated func publishWindowActionNoticeIfNeeded(
+        succeeded: Bool,
+        message: String,
+        reason: ProtocolReason? = nil
+    ) {
+        let isWideningNotice = reason?.code?.isWideningNotice ?? message.contains("放宽")
+        guard !succeeded || isWideningNotice else { return }
+        let text = reason?.localizedText ?? message
         Task { @MainActor [weak self] in
-            self?.windowActionNotice = WindowActionNotice(text: message)
+            self?.windowActionNotice = WindowActionNotice(text: text)
         }
     }
 
@@ -1783,20 +1811,20 @@ public final class KoalaSessionClient: ObservableObject {
         }
         lastLocalPasteboardCount = pasteboard.changeCount
         guard pasteboard.hasStrings, let text = pasteboard.string, !text.isEmpty else {
-            windowActionNotice = WindowActionNotice(text: "手机剪贴板里没有文字")
+            windowActionNotice = WindowActionNotice(text: String(localized: "手机剪贴板里没有文字"))
             return
         }
         guard text.utf8.count <= ProtocolConstants.maximumClipboardTextByteCount else {
             InputDebugLog.log("clipboard paste rejected: text exceeds 2 MB")
-            windowActionNotice = WindowActionNotice(text: "剪贴板文字超过 2 MB，未粘贴")
+            windowActionNotice = WindowActionNotice(text: String(localized: "剪贴板文字超过 2 MB，未粘贴"))
             return
         }
         guard !isRemoteInputSuspended else {
-            windowActionNotice = WindowActionNotice(text: "正在切换显示内容")
+            windowActionNotice = WindowActionNotice(text: String(localized: "正在切换显示内容"))
             return
         }
         guard let channel = authenticatedActiveChannel else {
-            windowActionNotice = WindowActionNotice(text: "尚未连接 Mac，未粘贴")
+            windowActionNotice = WindowActionNotice(text: String(localized: "尚未连接 Mac，未粘贴"))
             return
         }
 
@@ -1817,12 +1845,12 @@ public final class KoalaSessionClient: ObservableObject {
                       self.pendingClipboardPasteSequence == sequenceNumber else { return }
                 self.pendingClipboardPasteSequence = nil
                 self.clipboardPasteTimeoutTask = nil
-                self.windowActionNotice = WindowActionNotice(text: "Mac 没有及时回应，未确认是否已粘贴")
+                self.windowActionNotice = WindowActionNotice(text: String(localized: "Mac 没有及时回应，未确认是否已粘贴"))
             }
         } else {
             channel.send(.clipboardText(ClipboardTextPayload(text: text, changeCount: sequenceNumber)))
             channel.send(.inputEvent(.modifiedCharacter(character: "v", modifierFlags: [.command])))
-            windowActionNotice = WindowActionNotice(text: "已同步剪贴板并发送 ⌘V")
+            windowActionNotice = WindowActionNotice(text: String(localized: "已同步剪贴板并发送 ⌘V"))
         }
     }
 
@@ -1855,11 +1883,13 @@ public final class KoalaSessionClient: ObservableObject {
         recordDecodeFailure(error, generation: generation)
     }
 
+    /// 先让新解码器、新代次和接收快照生效，最后才作废旧解码器。旧解码器上的在途帧一旦因作废而报错，
+    /// 接收线程读到的快照已是新代次，`videoFrame` 的错误分支据此忽略这次失败：不计数，也不请求关键帧。
     internal func replaceDecoder() {
+        let previousDecoder = decoder
         decoderGeneration &+= 1
         if decoderGeneration == 0 { decoderGeneration = 1 }
-        decoder.invalidate()
-        decoder = HardwareVideoDecoder()
+        decoder = makeVideoDecoder()
         statsLock.lock()
         decodeFailureCount = 0
         lastDecodeFailureLogUptimeNs = 0
@@ -1867,6 +1897,7 @@ public final class KoalaSessionClient: ObservableObject {
         statsLock.unlock()
         setupDecoderCallback()
         updateReceiveGateSnapshot()
+        previousDecoder.invalidate()
     }
 
     private func setupDecoderCallback() {

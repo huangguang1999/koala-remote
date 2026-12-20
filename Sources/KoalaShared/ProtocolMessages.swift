@@ -2,7 +2,9 @@ import Foundation
 
 public enum ProtocolConstants {
     public static let minimumSupportedProtocolVersion: UInt16 = 1
-    public static let protocolVersion: UInt16 = 8
+    public static let protocolVersion: UInt16 = 9
+    /// 协议 9 起，Mac 在八种结果消息末尾附带原因代码（`ProtocolReason`），手机按代码显示本机语言的文字。
+    public static let reasonCodeMinimumProtocolVersion: UInt16 = 9
     /// 协议 8 起，服务端在认证挑战末尾附带 8 字节 keyHint，供手机在 USB 上识别是哪台 Mac。
     public static let keyHintMinimumProtocolVersion: UInt16 = 8
     public static let keyHintByteCount: Int = 8
@@ -505,6 +507,8 @@ public struct AuthenticationResultPayload: Equatable, Sendable {
     public var isAuthenticated: Bool
     public var serverHMAC: Data
     public var message: String
+    /// From protocol 9, the reason as a code (`ProtocolReason`); `message` keeps the Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(isAuthenticated: Bool, serverHMAC: Data = Data(), message: String = "") {
         self.isAuthenticated = isAuthenticated
@@ -512,18 +516,27 @@ public struct AuthenticationResultPayload: Equatable, Sendable {
         self.message = message
     }
 
+    /// A result whose `message` is the reason's Chinese text.
+    public init(isAuthenticated: Bool, serverHMAC: Data = Data(), reason: ProtocolReason) {
+        self.init(isAuthenticated: isAuthenticated, serverHMAC: serverHMAC, message: reason.chineseText)
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeBool(isAuthenticated)
         encoder.writeData(serverHMAC)
         encoder.writeString(message)
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> AuthenticationResultPayload {
-        AuthenticationResultPayload(
+        var payload = AuthenticationResultPayload(
             isAuthenticated: try decoder.readBool(),
             serverHMAC: try decoder.readData(maximumBytes: 256),
             message: try decoder.readString()
         )
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 
@@ -1158,6 +1171,8 @@ public struct MoveWindowResponsePayload: Equatable, Sendable {
     public var windowIdentifier: UInt32
     public var succeeded: Bool
     public var message: String
+    /// From protocol 9, the reason as a code (`ProtocolReason`); `message` keeps the Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(windowIdentifier: UInt32, succeeded: Bool, message: String = "") {
         self.windowIdentifier = windowIdentifier
@@ -1165,18 +1180,27 @@ public struct MoveWindowResponsePayload: Equatable, Sendable {
         self.message = message
     }
 
+    /// A response whose `message` is the reason's Chinese text.
+    public init(windowIdentifier: UInt32, succeeded: Bool, reason: ProtocolReason) {
+        self.init(windowIdentifier: windowIdentifier, succeeded: succeeded, message: reason.chineseText)
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeUInt32(windowIdentifier)
         encoder.writeBool(succeeded)
         encoder.writeString(message)
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> MoveWindowResponsePayload {
-        MoveWindowResponsePayload(
+        var payload = MoveWindowResponsePayload(
             windowIdentifier: try decoder.readUInt32(),
             succeeded: try decoder.readBool(),
             message: try decoder.readString()
         )
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 
@@ -1253,6 +1277,8 @@ public struct ActivateApplicationResponsePayload: Equatable, Sendable {
     public var processIdentifier: Int32
     public var succeeded: Bool
     public var message: String
+    /// From protocol 9, the reason as a code (`ProtocolReason`); `message` keeps the Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(processIdentifier: Int32, succeeded: Bool, message: String = "") {
         self.processIdentifier = processIdentifier
@@ -1260,18 +1286,27 @@ public struct ActivateApplicationResponsePayload: Equatable, Sendable {
         self.message = message
     }
 
+    /// A response whose `message` is the reason's Chinese text.
+    public init(processIdentifier: Int32, succeeded: Bool, reason: ProtocolReason) {
+        self.init(processIdentifier: processIdentifier, succeeded: succeeded, message: reason.chineseText)
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeInt32(processIdentifier)
         encoder.writeBool(succeeded)
         encoder.writeString(message)
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> ActivateApplicationResponsePayload {
-        ActivateApplicationResponsePayload(
+        var payload = ActivateApplicationResponsePayload(
             processIdentifier: try decoder.readInt32(),
             succeeded: try decoder.readBool(),
             message: try decoder.readString()
         )
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 
@@ -1323,6 +1358,8 @@ public struct ClipboardPasteResultPayload: Equatable, Sendable {
     public var sequenceNumber: UInt64
     public var succeeded: Bool
     public var message: String
+    /// From protocol 9, the reason as a code (`ProtocolReason`); `message` keeps the Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(sequenceNumber: UInt64, succeeded: Bool, message: String = "") {
         self.sequenceNumber = sequenceNumber
@@ -1330,18 +1367,27 @@ public struct ClipboardPasteResultPayload: Equatable, Sendable {
         self.message = message
     }
 
+    /// A result whose `message` is the reason's Chinese text.
+    public init(sequenceNumber: UInt64, succeeded: Bool, reason: ProtocolReason) {
+        self.init(sequenceNumber: sequenceNumber, succeeded: succeeded, message: reason.chineseText)
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeUInt64(sequenceNumber)
         encoder.writeBool(succeeded)
         encoder.writeString(message)
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> ClipboardPasteResultPayload {
-        ClipboardPasteResultPayload(
+        var payload = ClipboardPasteResultPayload(
             sequenceNumber: try decoder.readUInt64(),
             succeeded: try decoder.readBool(),
             message: try decoder.readString(maximumBytes: 1024)
         )
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 
@@ -1483,15 +1529,24 @@ public enum UnlockMacStatus: UInt8, Equatable, Sendable, CaseIterable {
 public struct UnlockMacResponsePayload: Equatable, Sendable {
     public var status: UnlockMacStatus
     public var message: String
+    /// From protocol 9, the reason as a code (`ProtocolReason`); `message` keeps the Chinese text for older phones.
+    public var reason: ProtocolReason?
 
     public init(status: UnlockMacStatus, message: String) {
         self.status = status
         self.message = message
     }
 
+    /// A response whose `message` is the reason's Chinese text.
+    public init(status: UnlockMacStatus, reason: ProtocolReason) {
+        self.init(status: status, message: reason.chineseText)
+        self.reason = reason
+    }
+
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeUInt8(status.rawValue)
         encoder.writeString(message)
+        reason?.encode(into: &encoder)
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> UnlockMacResponsePayload {
@@ -1499,10 +1554,12 @@ public struct UnlockMacResponsePayload: Equatable, Sendable {
         guard let status = UnlockMacStatus(rawValue: rawStatus) else {
             throw BinaryCodecError.invalidEnumRawValue(typeName: "UnlockMacStatus", rawValue: Int(rawStatus))
         }
-        return UnlockMacResponsePayload(
+        var payload = UnlockMacResponsePayload(
             status: status,
             message: try decoder.readString(maximumBytes: 4096)
         )
+        payload.reason = try ProtocolReason.decodeIfPresent(from: &decoder)
+        return payload
     }
 }
 

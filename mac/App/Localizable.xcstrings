@@ -18,6 +18,17 @@
     "wss://relay.example.com": {
       "shouldTranslate": false
     },
+    "中继": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay"
+          }
+        }
+      }
+    },
     "中继地址": {
       "extractionState": "manual",
       "localizations": {
@@ -25,6 +36,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Relay address"
+          }
+        }
+      }
+    },
+    "中继地址不能为空": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay address can't be empty"
+          }
+        }
+      }
+    },
+    "中继地址协议不受支持：请使用 wss://；明文 ws:// 仅允许连接本机回环地址（127.0.0.1、::1、localhost），其他主机必须使用 wss://，否则中继令牌和连接元数据会以明文传输": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported relay address scheme. Use wss://. Plain ws:// is allowed only for loopback addresses (127.0.0.1, ::1, localhost); any other host must use wss://, or the relay token and connection metadata are sent unencrypted."
+          }
+        }
+      }
+    },
+    "中继地址格式无效，请填写合法的 wss:// 地址（明文 ws:// 仅限本机回环地址 127.0.0.1、::1、localhost）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid relay address. Enter a valid wss:// address (plain ws:// is allowed only for the loopback addresses 127.0.0.1, ::1 and localhost)."
+          }
+        }
+      }
+    },
+    "中继地址缺少主机名": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay address has no host name"
+          }
+        }
+      }
+    },
+    "中继基础地址不应包含查询参数或 # 片段": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay base address must not contain query parameters or a # fragment"
+          }
+        }
+      }
+    },
+    "中继配置文件 JSON 格式无效：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay configuration file is not valid JSON: %@"
           }
         }
       }
@@ -73,13 +150,13 @@
         }
       }
     },
-    "保存中继配置失败": {
+    "保存中继配置失败：%@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Failed to save relay configuration"
+            "value": "Failed to save relay configuration: %@"
           }
         }
       }
@@ -179,6 +256,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Complete the three steps below to view and control this Mac from your phone."
+          }
+        }
+      }
+    },
+    "局域网": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LAN"
           }
         }
       }
@@ -354,6 +442,17 @@
         }
       }
     },
+    "无法读取中继配置文件": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the relay configuration file"
+          }
+        }
+      }
+    },
     "显示二维码": {
       "extractionState": "manual",
       "localizations": {
@@ -416,6 +515,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Generating pairing QR code…"
+          }
+        }
+      }
+    },
+    "没有权限监听端口 %@。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No permission to listen on port %@."
+          }
+        }
+      }
+    },
+    "监听端口 %@ 失败（%@）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to listen on port %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "端口 %@ 已被占用，可能已有另一个服务正在运行。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port %@ is already in use. Another service may be running."
           }
         }
       }

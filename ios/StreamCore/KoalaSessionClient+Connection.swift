@@ -639,7 +639,7 @@ extension KoalaSessionClient {
         let leg = legContext.leg
         let isTLS = legContext.isTLS
         let secretKey = credentials.secretKey
-        let channelAttemptState = ChannelAttemptState(hasReachedReady: false, initiallyPromoted: false)
+        let channelAttemptState = ChannelAttemptState(hasReachedReady: false)
         legContext.attemptState = channelAttemptState
         let protocolVersion = outboundProtocolVersion(for: credentials)
         let initialDisplaySourceTarget = initialDisplaySource(
@@ -756,7 +756,7 @@ extension KoalaSessionClient {
                         ) {
                             return
                         }
-                        let message = ConnectionErrorFormatter.formatAuthenticationRejection(serverMessage: result.message)
+                        let message = result.localizedRejectionText
                         self.failCandidateLegWithRecord(
                             ConnectionRaceFailureRecord(
                                 leg: leg,
@@ -834,26 +834,23 @@ extension KoalaSessionClient {
                             on: channel,
                             helloViewport: channelAttemptState.helloViewport
                         )
-                        var bufferedMessages = channelAttemptState.promotionGate.promoteAndDrain()
-                        while true {
-                            for buffered in bufferedMessages {
-                                self.handleIncomingMessage(
-                                    buffered,
-                                    on: channel,
-                                    attemptState: channelAttemptState,
-                                    protocolVersion: protocolVersion,
-                                    initialDisplaySourceTarget: initialDisplaySourceTarget,
-                                    secretKey: secretKey,
-                                    saveOnSuccess: nil,
-                                    isDirectOutbound: true,
-                                    isTLS: isTLS,
-                                    isAutoReconnect: isAutoReconnect
-                                )
-                            }
-                            guard let nextMessages = channelAttemptState.promotionGate.finishPromotionDrain() else {
-                                break
-                            }
-                            bufferedMessages = nextMessages
+                        self.drainHeldMessagesOnReceiveQueue(
+                            attemptState: channelAttemptState,
+                            channel: channel
+                        ) { [weak self, weak channel] buffered in
+                            guard let self, let channel else { return }
+                            self.handleIncomingMessage(
+                                buffered,
+                                on: channel,
+                                attemptState: channelAttemptState,
+                                protocolVersion: protocolVersion,
+                                initialDisplaySourceTarget: initialDisplaySourceTarget,
+                                secretKey: secretKey,
+                                saveOnSuccess: nil,
+                                isDirectOutbound: true,
+                                isTLS: isTLS,
+                                isAutoReconnect: isAutoReconnect
+                            )
                         }
                     } else {
                         channelAttemptState.promotionGate.rejectAndClear()
@@ -1084,7 +1081,7 @@ extension KoalaSessionClient {
         deferredDisplayConfigurationTask = nil
         initialDisplaySourceTargetForActiveSession = nil
         hasPresentedPhysicalDisplayDisconnectNotice = false
-        fileTransferController.interruptActiveTransfers(reason: "连接断开导致传输中断")
+        fileTransferController.interruptActiveTransfers(reason: String(localized: "连接断开导致传输中断"))
         audioPlaybackController.resetForNewSession()
         macAudioStatistics = MacAudioPlaybackStatistics()
         pendingClipboardPasteSequence = nil
@@ -1401,6 +1398,14 @@ extension KoalaSessionClient {
 
         channel.onMessage = { [weak self, weak channel] message in
             guard let self = self, let channel = channel else { return }
+            switch message {
+            case .authenticationChallenge, .authenticationResult:
+                break
+            default:
+                // 与竞速候选链路同一规则：认证结果在主线程核对服务端 HMAC 之前，其余消息（含视频）只按到达顺序暂存，
+                // 认证成功后由 handleIncomingMessage 排空，被拒或通道失效时整批丢弃。
+                guard attemptState.promotionGate.enqueueIfPending(message) == .deliverImmediately else { return }
+            }
             self.handleIncomingMessage(
                 message,
                 on: channel,
@@ -1527,6 +1532,21 @@ extension KoalaSessionClient {
         if !skipHelloAndStart {
             channel.start()
         }
+    }
+
+    /// 服务端 HMAC 已核对后在主线程调用：把暂存消息按到达顺序交给该通道投递实时消息的接收队列逐条处理，主线程不解码视频。
+    /// 每条消息走与实时消息相同的 `handleIncomingMessage`：视频在接收队列上解码，其余消息由各自的分支切回主线程，
+    /// 所以两类消息之间的先后关系与接收队列直接投递时一致。排空结束前新到的消息排在暂存消息之后（见 `AtomicChannelPromotionGate`）。
+    internal func drainHeldMessagesOnReceiveQueue(
+        attemptState: ChannelAttemptState,
+        channel: MessageTransportChannel,
+        deliver: @escaping (ProtocolMessage) -> Void
+    ) {
+        let gate = attemptState.promotionGate
+        guard gate.beginDraining() else { return }
+        let queue = (channel as? ClientSessionTransportChannel)?.messageDeliveryQueue
+            ?? heldMessageDrainFallbackQueue
+        gate.drainHeldMessages(on: queue, deliver: deliver)
     }
 
     internal func nextBackoffReconnectDelaySeconds(attemptIndex: Int) -> TimeInterval {
@@ -1732,7 +1752,7 @@ extension KoalaSessionClient {
 
         if shouldRecordDiagnostic {
             beginDiagnosticAttempt(path: diagnosticPath)
-            presentDiagnosticFailure(path: diagnosticPath, reason: "手机网络不可用")
+            presentDiagnosticFailure(path: diagnosticPath, reason: String(localized: "手机网络不可用"))
         }
         lastConnectionError = DirectConnectionFailure(
             message: Self.phoneNetworkUnavailableMessage,
@@ -1803,9 +1823,9 @@ extension KoalaSessionClient {
                     return
                 }
                 self.cancelAuthenticationTimeout()
-                self.recordDisplaySourceDisconnectBeforeConfirmationIfNeeded(reason: "网络已切换，显示内容确认前断线")
+                self.recordDisplaySourceDisconnectBeforeConfirmationIfNeeded(reason: String(localized: "网络已切换，显示内容确认前断线"))
                 self.closeActiveChannelOnly()
-                self.scheduleAutoReconnectIfPossible(reason: "网络已切换，正在重新连接")
+                self.scheduleAutoReconnectIfPossible(reason: String(localized: "网络已切换，正在重新连接"))
             }
             return
         }

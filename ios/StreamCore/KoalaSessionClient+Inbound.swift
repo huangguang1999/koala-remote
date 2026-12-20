@@ -20,10 +20,11 @@ extension KoalaSessionClient {
         switch message {
         case .videoParameterSets(let ps):
             let receiveGate = receiveGateStore.snapshot()
-            // Mac 认证成功后才推流；紧随认证结果到达的首批视频不能等待主线程更新认证标志。
+            // 只有已核对服务端 HMAC 的通道才把视频交给解码器；认证前到达的视频由通道的晋升闸门暂存，认证后按顺序排空。
             guard attemptState.promotionGate.isPromoted,
                   receiveGate.channel === channel,
                   let decoder = receiveGate.decoder else { return }
+            onVideoMessageReachingDecoderForTesting?(message)
             do {
                 try decoder.updateParameterSets(ps)
             } catch {
@@ -35,10 +36,11 @@ extension KoalaSessionClient {
 
         case .videoFrame(let frame):
             let receiveGate = receiveGateStore.snapshot()
-            // Mac 认证成功后才推流；紧随认证结果到达的首批视频不能等待主线程更新认证标志。
+            // 只有已核对服务端 HMAC 的通道才把视频交给解码器；认证前到达的视频由通道的晋升闸门暂存，认证后按顺序排空。
             guard attemptState.promotionGate.isPromoted,
                   receiveGate.channel === channel,
                   let decoder = receiveGate.decoder else { return }
+            onVideoMessageReachingDecoderForTesting?(message)
             statsLock.lock()
             receivedVideoBitrateMeter.recordVideoBytes(frame.avccOrHvccData.count)
             if let attemptIdentifier = receiveGate.diagnosticAttemptIdentifier {
@@ -120,7 +122,11 @@ extension KoalaSessionClient {
                 guard let self = self,
                       let channel = channel,
                       self.activeChannel === channel,
-                      !attemptState.hasResolvedTerminalFailure else { return }
+                      !attemptState.hasResolvedTerminalFailure else {
+                    // 通道已被替换或已失败：它暂存的消息不再交付。
+                    attemptState.promotionGate.rejectAndClear()
+                    return
+                }
                 attemptState.hasReachedReady = true
                 guard result.isAuthenticated else {
                     attemptState.hasResolvedTerminalFailure = true
@@ -157,7 +163,7 @@ extension KoalaSessionClient {
                             return
                         }
                     }
-                    let message = ConnectionErrorFormatter.formatAuthenticationRejection(serverMessage: result.message)
+                    let message = result.localizedRejectionText
                     if isDirectOutbound {
                         self.handleDirectConnectionFailure(
                             message: message,
@@ -277,6 +283,26 @@ extension KoalaSessionClient {
                     self.hostStore.upsert(from: creds)
                 }
                 self.startSessionTimers()
+                // 服务端 HMAC 已核对：在通道的接收队列上按到达顺序交付暂存的消息，之后接收队列直接投递。
+                self.drainHeldMessagesOnReceiveQueue(
+                    attemptState: attemptState,
+                    channel: channel
+                ) { [weak self, weak channel] buffered in
+                    guard let self, let channel else { return }
+                    self.handleIncomingMessage(
+                        buffered,
+                        on: channel,
+                        attemptState: attemptState,
+                        protocolVersion: protocolVersion,
+                        initialDisplaySourceTarget: initialDisplaySourceTarget,
+                        secretKey: secretKey,
+                        saveOnSuccess: saveOnSuccess,
+                        isDirectOutbound: isDirectOutbound,
+                        isTLS: isTLS,
+                        isAutoReconnect: isAutoReconnect,
+                        connectionPath: connectionPath
+                    )
+                }
             }
 
         case .displayConfiguration(let config):
@@ -363,10 +389,10 @@ extension KoalaSessionClient {
             }
 
         case .activateApplicationResponse(let response):
-            publishWindowActionNoticeIfNeeded(succeeded: response.succeeded, message: response.message)
+            publishWindowActionNoticeIfNeeded(succeeded: response.succeeded, message: response.message, reason: response.reason)
 
         case .moveWindowResponse(let response):
-            publishWindowActionNoticeIfNeeded(succeeded: response.succeeded, message: response.message)
+            publishWindowActionNoticeIfNeeded(succeeded: response.succeeded, message: response.message, reason: response.reason)
 
         case .clipboardText(let payload):
             Task { @MainActor [weak self, weak channel] in
@@ -391,10 +417,10 @@ extension KoalaSessionClient {
                 self.clipboardPasteTimeoutTask?.cancel()
                 self.clipboardPasteTimeoutTask = nil
                 if payload.succeeded {
-                    self.windowActionNotice = WindowActionNotice(text: "已粘贴到 Mac")
+                    self.windowActionNotice = WindowActionNotice(text: String(localized: "已粘贴到 Mac"))
                 } else {
                     self.windowActionNotice = WindowActionNotice(
-                        text: payload.message.isEmpty ? "Mac 粘贴失败" : payload.message
+                        text: payload.localizedMessage.isEmpty ? String(localized: "Mac 粘贴失败") : payload.localizedMessage
                     )
                 }
             }
@@ -500,7 +526,7 @@ extension KoalaSessionClient {
             pendingDisplaySourceConfiguration = nil
             deferredDisplayConfigurationTask?.cancel()
             deferredDisplayConfigurationTask = nil
-            presentPhysicalDisplayDisconnectNotice("所选物理屏已断开，已切回手机比例虚拟屏")
+            presentPhysicalDisplayDisconnectNotice(String(localized: "所选物理屏已断开，已切回手机比例虚拟屏"))
         }
 
         let isAwaitingInitialPhysicalConfirmation: Bool
@@ -554,8 +580,8 @@ extension KoalaSessionClient {
            requestIdentifier != displaySourceSelectionRequestIdentifier { return }
 
         if result.changeID == 0 {
-            if !result.message.isEmpty {
-                displaySourceNotice = DisplaySourceNotice(text: result.message)
+            if !result.localizedMessage.isEmpty {
+                displaySourceNotice = DisplaySourceNotice(text: result.localizedMessage)
             }
             if result.outcome == .success {
                 currentDisplaySourceTarget = result.actualTarget
@@ -602,11 +628,11 @@ extension KoalaSessionClient {
                 )
             }
             confirmation.hasHandledFailure = true
-            presentPhysicalDisplayDisconnectNotice(result.message)
+            presentPhysicalDisplayDisconnectNotice(result.localizedMessage)
         } else if result.outcome == .failure {
             recordDisplaySourceFailure(
                 displayIdentifier: confirmation.failureDisplayIdentifier,
-                reason: result.message
+                reason: result.localizedMessage
             )
             confirmation.hasHandledFailure = true
         } else {

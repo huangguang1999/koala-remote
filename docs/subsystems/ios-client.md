@@ -34,16 +34,19 @@ names in the first row are the `KoalaSessionClient` extension files next to
 | `BonjourHostBrowser`, `DiscoveredBonjourHost` | `ios/StreamCore/SavedHostStore.swift` | Browses `_koala._tcp`. |
 | `RelayCredentialStore`, `SystemRelayKeychainStore`, `InMemoryRelayCredentialStore` | `ios/StreamCore/RelayKeychainStore.swift` | Keychain-backed relay configuration per Mac. |
 | `ConnectionRacePlanner`, `ConnectionRaceAction`, `ConnectionRaceLeg` | `ios/StreamCore/ConnectionRacePlanner.swift` | Pure state machine for LAN versus relay racing and retry policy. |
+| `AtomicChannelPromotionGate`, `ChannelAttemptState` | `ios/StreamCore/AtomicChannelPromotionGate.swift`, `ios/StreamCore/ChannelAttemptState.swift` | Per-channel gate that holds every message except the authentication challenge and result until the server HMAC is verified, then hands them over in arrival order on the channel's receive queue; used on every connection path. |
 | `PhoneRelayBridge` | `ios/StreamCore/PhoneRelayBridge.swift` | Local TLS listener plus relay WebSocket for the phone side. |
 | `ConnectionDiagnosticsRecorder`, `ConnectionDiagnosticsTextBuilder`, `ConnectionStage` | `ios/StreamCore/ConnectionDiagnostics.swift` | Staged connection diagnostics and redacted text export. |
 | `StreamSurfaceUIView`, `StreamSurfaceContainerUIView`, `StreamSurfaceRepresentable` | `ios/StreamCore/StreamSurfaceView.swift` | `AVSampleBufferDisplayLayer` view backed by `IOSurface` for zero-black-bar display. |
 | `MacAudioPlaybackController`, `AVAudioEngineMacAudioOutput` | `ios/StreamCore/MacAudioPlayback.swift` | Jitter buffer and playback of Mac system audio. |
-| `PhoneFileTransferController` | `ios/StreamCore/PhoneFileTransferController.swift` | Upload and download state, SHA-256 checks, temporary file cleanup. |
+| `PhoneFileTransferController` | `ios/StreamCore/PhoneFileTransferController.swift` | Upload and download state, SHA-256 checks, temporary file cleanup. The launch sweep of the system Inbox directories (`PhoneFileTransferStorage.cleanUpInboxes`) removes entries added more than 10 minutes ago and keeps any entry whose added date, type or directory contents it cannot read. |
 | `LastKnownMacState` | `ios/StreamCore/LastKnownMacState.swift` | Last explicit session-ending reason reported by a Mac, persisted with the saved host and cleared after re-authentication. |
 | `DisplaySourceMemoryStore`, `DisplaySourceScaleFormatter` | `ios/StreamCore/DisplaySourceSupport.swift` | In-memory per-Mac display source preference and scale formatting. |
 | `MacSwitcherRowModel`, `MacSwitcherPresentation` | `ios/StreamCore/MacSwitcherSupport.swift` | Rows for switching between saved Macs. |
 | `StreamPictureInPictureController` | `ios/StreamCore/PictureInPictureController.swift` | Picture in picture for the stream. |
 | `ViewportZoomTransform`, `TouchInteractionMode` | `ios/StreamCore/ViewportZoomTransform.swift` | Local zoom state and input mode. |
+| `ProtocolReason.localizedText`, `localizedMessage` and the like on the result payloads | `ios/StreamCore/ProtocolReasonText.swift` | The text of a Mac's protocol 9 reason code, looked up in the String Catalog; for a Mac before protocol 9 the Mac's own text; a general message for an unknown code. |
+| `SessionConnectionPath.localizedTitle`, `DisplaySizeTier.localizedTitle`, `VideoQualityPreset.localizedTitle` | `ios/StreamCore/LocalizedTitles.swift` | Names of `KoalaShared` values as the phone shows them, looked up in the String Catalog; the segment titles are `LocalizedStringResource`. The `displayTitle` properties in `KoalaShared` stay Chinese for the Mac logs and `koala-mac` output. |
 
 ### Interaction
 
@@ -101,17 +104,40 @@ Mac can restore pulled windows.
 
 1. The phone sends `hello`, answers the challenge with its HMAC, and
    receives `authenticationResult`. On protocol 8, USB handshakes use
-   `USBKeySelector` against the challenge's `keyHint`.
+   `USBKeySelector` against the challenge's `keyHint`. Until the phone has
+   verified `serverHMAC` on the main actor, every other message on that
+   channel, video included, is held in arrival order by the channel's
+   `AtomicChannelPromotionGate` (at most 32 messages; later ones are
+   dropped) and is not decoded, shown or applied. After verification the
+   held messages are handed over in arrival order on the queue that
+   delivers the channel's live messages (the `NWConnection` queue, named by
+   `ClientSessionTransportChannel.messageDeliveryQueue`, or a session
+   serial queue when the channel names none). Held video is therefore
+   decoded where live video is, never on the main thread, and other held
+   messages move from that queue to the main actor in the same order as
+   live ones do. Messages that arrive while the held ones are being handed
+   over join the end of the held queue; later messages are delivered
+   directly only once it is empty. If the Mac rejects the phone, the
+   server HMAC does not verify, or the channel fails or is replaced first,
+   the held messages are discarded. USB, Bonjour without a relay, and the
+   LAN and relay race legs all follow this rule.
 2. The phone sends its viewport and quality preset through
    `updateViewport` and `updateQualityPreset`, and receives
    `displayConfiguration` and `videoParameterSets`.
 3. `videoFrame` payloads are decoded by `HardwareVideoDecoder` and shown
    in `StreamSurfaceUIView`; `receiverStatistics` is reported once per
-   second. Pointer movement is coalesced with `CADisplayLink`.
+   second. Pointer movement is coalesced with `CADisplayLink`. A decode
+   failure on the current decoder is counted and asks the Mac for a
+   keyframe. When the channel closes or the display source changes,
+   `replaceDecoder` installs the new decoder and its generation before it
+   invalidates the old one, so a frame that was still decoding on the old
+   decoder and fails because of the invalidation is ignored: it is not
+   counted and does not request a keyframe.
 4. Input leaves through `inputEvent` messages (pointer, scroll with phase
    and momentum, text, special keys, modifiers, desktop swipes). Window,
    application, clipboard, unlock, audio, and file messages use the same
-   session.
+   session. From protocol 9 their results carry a reason code, which the
+   phone shows in its own language (`ProtocolReasonText.swift`).
 5. The phone sends a heartbeat every second while in the foreground. The
    client pauses retries in the background and resumes on return.
 
@@ -129,3 +155,10 @@ Under `ios/Tests/`:
 - `MacAudioPlaybackTests.swift`
 - `PictureInPictureSessionTests.swift`
 - `ViewOnlyModeTests.swift`
+- `ProtocolReasonTextTests.swift`: on a zh-Hans phone every reason code shows
+  the Mac's Chinese text; an older Mac's text and unknown codes are shown as
+  specified.
+- `SimplifiedChineseTextTests.swift`: the compiled zh-Hans String Catalog
+  table resolves every key to its Chinese source text, the en table has the
+  same format arguments, and each text looked up in the catalog is the text
+  the code produced before it was moved there.

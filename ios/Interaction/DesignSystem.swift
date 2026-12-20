@@ -592,12 +592,13 @@ public struct KoalaSegmentedControl<Option: Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
     public let options: [Option]
     @Binding public var selection: Option
-    public let title: (Option) -> String
+    /// The segment title, looked up in the String Catalog in the view's locale.
+    public let title: (Option) -> LocalizedStringResource
 
     public init(
         options: [Option],
         selection: Binding<Option>,
-        title: @escaping (Option) -> String
+        title: @escaping (Option) -> LocalizedStringResource
     ) {
         self.options = options
         self._selection = selection

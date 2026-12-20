@@ -6,7 +6,8 @@ public enum TouchInteractionMode: String, Codable, CaseIterable, Sendable {
     case trackpad = "trackpad"
     case directTouch = "directTouch"
 
-    public var displayTitle: String {
+    /// Segment title in the settings sheet, looked up in the String Catalog in the view's locale.
+    public var localizedTitle: LocalizedStringResource {
         switch self {
         case .trackpad: return "触控板"
         case .directTouch: return "直接触控"

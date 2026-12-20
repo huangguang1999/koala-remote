@@ -490,10 +490,14 @@ func valueAt(f []string, i int) string {
 	return ""
 }
 
-// ratchetRule describes one counted pattern for checkRatchet.
+// ratchetRule describes one counted pattern for checkRatchet: a regular
+// expression matched against the code with comments and string contents
+// blanked out, or, when find is set, a function that returns the offsets of
+// the occurrences in a file.
 type ratchetRule struct {
 	name string
 	re   *regexp.Regexp
+	find func(sf *swiftFile) []int
 	fix  string // how to remove an occurrence
 }
 
@@ -509,9 +513,17 @@ func checkRatchet(t *testing.T, root, baselineName string, files []string, rules
 	for _, rel := range files {
 		sf := lexSwift(rel, readRepoFile(t, root, rel))
 		for _, r := range rules {
-			for _, loc := range r.re.FindAllStringIndex(sf.Code, -1) {
+			var offsets []int
+			if r.find != nil {
+				offsets = r.find(sf)
+			} else {
+				for _, loc := range r.re.FindAllStringIndex(sf.Code, -1) {
+					offsets = append(offsets, loc[0])
+				}
+			}
+			for _, off := range offsets {
 				k := baselineKey{rel, r.name}
-				found[k] = append(found[k], sf.lineAt(loc[0]))
+				found[k] = append(found[k], sf.lineAt(off))
 			}
 		}
 	}
