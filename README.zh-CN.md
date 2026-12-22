@@ -6,7 +6,7 @@ Koala 让你用 iPhone 通过 USB、局域网或自部署中继查看和控制�
 
 ## Koala 适合你吗？
 
-如果你有一台 Mac 和一部 iPhone，想在手机上查看和控制这台 Mac，Koala 适合你：在桌边用数据线连接，在同一网络内直连，或者通过你自己运行的中继从其他网络连接。本仓库不提供预编译的 App：Mac 端和 iPhone App 都需要从源码构建，把 iPhone App 安装到真机还需要你自己的 Apple 签名身份。
+如果你有一台 Mac 和一部 iPhone，想在手机上查看和控制这台 Mac，Koala 适合你：在桌边用数据线连接，在同一网络内直连，或者通过你自己运行的中继从其他网络连接。Mac 菜单栏 App 以签名并公证的安装包发布（见 [Mac 菜单栏 App](#mac-菜单栏-app)）；其余部分需要从源码构建，把自己构建的 iPhone App 安装到真机还需要你自己的 Apple 签名身份。
 
 以下情况不适合使用 Koala：
 
@@ -24,7 +24,7 @@ swift build
 .build/debug/koala-mac serve --usb
 ```
 
-按提示授予「屏幕录制」和「辅助功能」权限；从终端启动时，这两项权限要授予终端 App。详见[首次运行与 macOS 权限](#首次运行与-macos-权限)。如果想改用菜单栏 App，用 `scripts/build-koala-mac-app.sh` 构建。
+按提示授予「屏幕录制」和「辅助功能」权限；从终端启动时，这两项权限要授予终端 App。详见[首次运行与 macOS 权限](#首次运行与-macos-权限)。如果想改用菜单栏 App，可以安装发布版或自己构建，见 [Mac 菜单栏 App](#mac-菜单栏-app)。
 
 **2 · 安装 iPhone App。** 把 `Config.example.xcconfig` 复制为 `Config.xcconfig`，把 `DEVELOPMENT_TEAM` 和 `KOALA_BUNDLE_ID_PREFIX` 设为你自己的值。运行 `make generate`，打开 `Koala.xcodeproj`，在你的 iPhone 上运行 `KoalaiOS` scheme。
 
@@ -74,6 +74,8 @@ Swift 包（`Package.swift`）声明的平台为 macOS 26 和 iOS 18。XcodeGen 
 | `ios/StreamCore`、`ios/Interaction`、`ios/App` | iOS 会话层、SwiftUI 界面、App 入口 |
 | `mac/App` | Koala macOS 菜单栏 App |
 | `relay/` | Go WebSocket 中继 `koala-relay` |
+| `website/` | 项目网站：首页、隐私政策和支持页 |
+| `appstore/` | App Store 商店文字、审核备注和合规问答 |
 | `Tests/`、`ios/Tests/` | SwiftPM 与 iOS 单元测试 |
 | `docs/` | 参考文档、子系统说明、代码规范、设计系统说明 |
 
@@ -88,7 +90,7 @@ make test-mac     # swift test
 make build-ios    # 先 xcodegen generate，再做无签名通用 iOS 构建
 make test-relay   # relay/ 下运行 go vet 和 go test -race
 make build-relay  # 交叉编译 koala-relay 到 relay/dist/
-make test-scripts # 泄漏扫描脚本的测试
+make test-scripts # 泄漏扫描脚本、网站构建脚本和 Mac 发布脚本的测试
 make leak-scan    # 把 HEAD 导出为公开快照并做泄漏扫描
 make check        # 依次执行 build-mac、test-mac、build-ios、test-relay、test-scripts
 make check-all    # 先执行 check，再在模拟器上运行 iOS 测试
@@ -123,7 +125,15 @@ cp Config.example.xcconfig Config.xcconfig
 
 ### Mac 菜单栏 App
 
-`scripts/build-koala-mac-app.sh <输出目录> [--unsigned]` 会生成工程、以 Release 构建 `KoalaMac` scheme，并把 `Koala.app` 复制到 `<输出目录>`。带 `--unsigned` 时跳过代码签名；不带时脚本会校验签名。
+Koala.app 的发布版在本仓库的发布页面上，标签为 `mac-v<版本号>`，附带 DMG、装着同一个 App 的 ZIP 和 `SHA256SUMS`。发布版使用 Developer ID 签名并经过 Apple 公证，支持搭载 Apple 芯片、macOS 26 及以上的 Mac。安装步骤：
+
+1. 打开 DMG，把 Koala 拖进「应用程序」文件夹。只有放在「应用程序」里，「开机时自动打开」才会生效。
+2. 从「应用程序」打开 Koala，在设置窗口里授予「屏幕录制」和「辅助功能」权限（见[首次运行与 macOS 权限](#首次运行与-macos-权限)）。
+3. 用 iPhone App 扫描它显示的二维码。
+
+如果之前用过自己构建的 Koala.app，装上发布版后要重新授予这两项权限，换回自己构建的版本时也一样：macOS 把权限绑定在 App 的签名上，签名一变权限就不再生效，即使「系统设置」里 Koala 仍显示为已允许。请在「系统设置 > 隐私与安全性」里，分别在「屏幕录制」和「辅助功能」中选中 Koala，点减号移除，再打开 Koala 重新授予。之后的发布版会保留权限。配对不受影响，因为密钥保存在 `~/Library/Application Support/Koala/`。
+
+自己构建时，`scripts/build-koala-mac-app.sh <输出目录> [--unsigned]` 会生成工程、以 Release 构建 `KoalaMac` scheme，并把 `Koala.app` 复制到 `<输出目录>`。带 `--unsigned` 时跳过代码签名；不带时脚本会校验签名。发布版由 `scripts/release-koala-mac-app.sh` 制作，见 [Releasing the Mac app](docs/code-standards.md#releasing-the-mac-app)。
 
 ## 首次运行与 macOS 权限
 
@@ -133,6 +143,8 @@ Mac 端需要两项 macOS 权限：
 - **辅助功能**（`AXIsProcessTrusted`），用于注入指针和键盘事件。
 
 菜单栏 App 会在设置窗口中引导你完成这两步，并大约每 2 秒复查一次，两项都授予后自动启动服务。命令行服务在启动时检查同样两项权限、打印状态，缺失时给出警告。
+
+macOS 按 App 的代码签名记录这两项权限。Koala.app 换成签名方式不同的副本后（例如自己构建的版本换成发布版），要在「系统设置」的两个列表里移除 Koala 再重新授予，见 [Mac 菜单栏 App](#mac-菜单栏-app)。
 
 把 App 放进「应用程序」文件夹后，「开机时自动打开」才会生效。菜单栏菜单提供显示配对二维码、重新启动服务、打开收发文件夹，以及「接电源时不让 Mac 睡眠」开关。
 

@@ -1,0 +1,28 @@
+Koala Remote streams the screen of your own Mac to your phone. Tap, type, scroll and switch apps from the phone, and send files between the two. The picture and your input travel only between your phone and your Mac.
+
+Before you start:
+• You need a Mac with macOS 26 or later and the Koala app for Mac. The Mac app is open source and can be downloaded from the project's GitHub Releases.
+• Turn on Screen Recording and Accessibility for Koala on the Mac, then tap "Scan to Pair" on your phone and scan the QR code the Mac shows.
+
+What it does
+• Low-latency picture: the Mac encodes its screen in hardware at up to 120 frames per second and adjusts frame rate and bitrate to the network.
+• Virtual display: by default the Mac creates a virtual display with your phone's proportions. You can show one of the Mac's existing displays instead.
+• Touch and keyboard: trackpad and direct touch modes, momentum scrolling, a floating keyboard with a shortcut bar, hardware keyboards and system dictation.
+• Windows and apps: pull a window from the Mac onto the phone's display; it goes back where it was when you finish. Switch between running apps from a list.
+• Audio and files: play the Mac's system audio on the phone, and send files both ways, checked with SHA-256 when they arrive.
+• Remote unlock: when the Mac is locked, type its password on the phone. The password is encrypted for that session only and never stored.
+• Several Macs: pair one phone with several Macs and switch between them.
+
+Three ways to connect
+• Cable: plug in and go, with the lowest latency. Data goes only through your cable.
+• Same network: the phone and the Mac are on the same network, encrypted with TLS all the way. This currently needs the command-line server on the Mac.
+• Your own relay: when you are on different networks, connect through the open-source relay you deploy yourself. The relay only forwards end-to-end encrypted data and cannot see the picture or your input.
+
+Every connection starts with mutual authentication using the pairing key. A device without that key cannot connect or read the session.
+
+Privacy
+• No account, no ads, no analytics, tracking or crash reporting code, and no third-party SDK.
+• The developer runs no server for the app and no public relay, and never receives your screen, audio, input, clipboard or files.
+• Pairing keys stay in the phone's Keychain and do not move to another device with a backup.
+
+Koala connects only to your own Macs that you have paired. Use it to check on or use your computer from the sofa, a meeting room or anywhere away from your desk, or as a small extra display for your Mac.

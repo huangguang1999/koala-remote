@@ -45,7 +45,8 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
-        NSCameraUsageDescription: "用于扫描 Mac 终端显示的配对二维码以完成加密配对。"
+        NSCameraUsageDescription: "用于扫描 Mac 上显示的配对二维码以完成加密配对。"
+        NSPhotoLibraryAddUsageDescription: "用于把你从 Mac 收到的图片存到相册。"
         CFBundleDocumentTypes:
           - CFBundleTypeName: "任意文件"
             CFBundleTypeRole: "Viewer"
@@ -133,6 +134,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
+        # 本地构建与发布构建用同一份 entitlements（目前为空，每项为什么不需要写在文件注释里）；
+        # 发布脚本 scripts/release-koala-mac-app.sh 签名时也用它。
+        CODE_SIGN_ENTITLEMENTS: mac/Koala.entitlements
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         SWIFT_EMIT_LOC_STRINGS: YES
 

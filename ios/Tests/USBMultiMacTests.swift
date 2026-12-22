@@ -298,6 +298,38 @@ final class USBMultiMacTests: XCTestCase {
         XCTAssertEqual(client.activeConnectionPath, .relay)
     }
 
+    /// After the phone fell back to the relay, the Mac's next USB tunnel comes from the same Mac. The phone moves
+    /// the session to USB without asking, as DESIGN.md says (USB takes over a relay session from the same entry).
+    func testActiveRelaySessionToMacAMovesToUSBWhenTheCableCarriesMacA() async throws {
+        let macA = try makeCredentials(0x13, host: "127.0.0.1", name: "MacBook", usbPort: 47801)
+        let relayA = try PairingCredentials(
+            secretKey: macA.secretKey,
+            host: macA.host,
+            port: macA.port,
+            useTLS: false,
+            serverName: macA.serverName,
+            usbAvailable: true,
+            usbPort: macA.usbPort,
+            relayConfiguration: try RelayConfiguration(url: "wss://relay.example.com/koala-relay", token: nil)
+        )
+        seed(relayA)
+
+        let client = makeClient()
+        defer { client.disconnect() }
+        client.applyPairingCredentials(relayA)
+        try await waitUntil { !self.createdChannels.isEmpty }
+        let relayChannel = try XCTUnwrap(createdChannels.last)
+        relayChannel.onReady?()
+        try await waitUntil { relayChannel.sentMessages.contains { $0.messageType == .hello } }
+        try await completeAutoSession(channel: relayChannel, client: client, macKey: macA.secretKey, expectedPath: .relay)
+
+        let usbProbe = try await startProbe(on: client, name: "usb-mac-a-while-relay-a")
+        try await completeAutoSession(channel: usbProbe, client: client, macKey: macA.secretKey, expectedPath: .usb)
+        XCTAssertTrue(relayChannel.didClose, "同一台 Mac 的 USB 认证后应关闭中继通道")
+        XCTAssertEqual(client.activeConnectionPath, .usb)
+        XCTAssertNil(client.usbAutoSelectionNoticeForTesting, "同一台 Mac 不应提示切换")
+    }
+
     func testUnpairedUSBMacWithKeyHintAbandonsWithSingleNoticeAndStopsProbing() async throws {
         let macA = try makeCredentials(0x21, host: "203.0.113.1", name: "MacBook")
         let stranger = try makeCredentials(0x99, host: "203.0.113.9", name: "陌生人 Mac")
@@ -392,6 +424,47 @@ final class USBMultiMacTests: XCTestCase {
         try await waitUntil { ch3.didClose }
         XCTAssertTrue(ch3.sentMessages.isEmpty, "停止轮换后不再连接也不再提示")
         XCTAssertEqual(client.windowActionNotice?.identifier, noticeID)
+    }
+
+    /// A Mac that rejects the automatic probe's hello because of the version: the next probe uses the Mac's
+    /// version, read from the reason code from protocol 9 and from the text before. A code whose version cannot
+    /// be read is unknown, so the next probe keeps the phone's version even though the text names one.
+    func testUSBProbeVersionRejectionUsesTheCodeAndTheTextOnlyWithoutACode() async throws {
+        let current = ProtocolConstants.protocolVersion
+        let older = current - 1
+        var codeOnly = AuthenticationResultPayload(
+            isAuthenticated: false,
+            reason: ProtocolReason(.protocolVersionMismatch, String(current), String(older))
+        )
+        codeOnly.message = ""
+        let textOnly = AuthenticationResultPayload(
+            isAuthenticated: false,
+            message: "协议版本不匹配：客户端 v\(current)，服务端 v\(older)"
+        )
+        var unreadableCode = textOnly
+        unreadableCode.reason = ProtocolReason(
+            rawCode: ProtocolReasonCode.protocolVersionMismatch.rawValue,
+            arguments: [String(current), "v\(older)"]
+        )
+        let cases: [(name: String, rejection: AuthenticationResultPayload, nextHelloVersion: UInt16)] = [
+            ("code only", codeOnly, older),
+            ("Mac before protocol 9", textOnly, older),
+            ("unreadable version in the code", unreadableCode, current),
+        ]
+        for (index, testCase) in cases.enumerated() {
+            let mac = try makeCredentials(UInt8(0x51 + index), host: "203.0.113.\(index + 1)", name: "Mac \(index)")
+            seed(mac)
+            let client = makeClient()
+            defer { client.disconnect() }
+
+            let first = try await startProbe(on: client, name: "probe-\(index)")
+            XCTAssertEqual(try hello(on: first).protocolVersion, current, testCase.name)
+            first.onMessage?(.authenticationResult(testCase.rejection))
+            try await waitUntil { first.didClose }
+
+            let next = try await startProbe(on: client, name: "probe-\(index)-next")
+            XCTAssertEqual(try hello(on: next).protocolVersion, testCase.nextHelloVersion, testCase.name)
+        }
     }
 
     func testSingleSavedMacWithoutKeyHintStillUsesItsKey() async throws {

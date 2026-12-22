@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Koala</title>
+<meta name="description" content="Koala's privacy policy: what data it handles, where the data is kept and where it goes. Koala collects no data and has no account, ads or analytics.">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="alternate" hreflang="zh-Hans" href="../privacy.html">
+<link rel="alternate" hreflang="en" href="privacy.html">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html"><img src="../assets/koala-icon-192.png" alt="" aria-hidden="true" width="36" height="36">Koala</a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="index.html#download">Download</a></li>
+        <li><a href="support.html">Support</a></li>
+        <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+        <li><a href="../privacy.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container reading">
+    <div class="page-header">
+      <h1>Privacy Policy</h1>
+      <p>Effective date: December 22, 2026</p>
+      <p>This policy explains what data Koala handles, where it is kept and where it goes. It covers the Koala iPhone app (named “Koala Remote” on the App Store), Koala for Mac (the menu bar app and the command-line server <code>koala-mac</code>), the relay <code>koala-relay</code> if you deploy it yourself, and this website.</p>
+    </div>
+
+    <div class="prose">
+      <nav class="toc" aria-label="On this page">
+        <ol>
+          <li><a href="#summary">Summary</a></li>
+          <li><a href="#iphone">Data kept on your iPhone</a></li>
+          <li><a href="#mac">Data kept on your Mac</a></li>
+          <li><a href="#session">Data sent while connected</a></li>
+          <li><a href="#permissions">Permissions</a></li>
+          <li><a href="#network">Network connections</a></li>
+          <li><a href="#relay">Relay</a></li>
+          <li><a href="#diagnostics">Diagnostics</a></li>
+          <li><a href="#apple">Services provided by Apple</a></li>
+          <li><a href="#website">This website</a></li>
+          <li><a href="#delete">Deleting your data</a></li>
+          <li><a href="#children">Children</a></li>
+          <li><a href="#changes">Changes to this policy</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="summary">Summary</h2>
+      <ul>
+        <li>Koala collects no data about you. There is no account, no advertising, and no analytics, tracking or crash reporting code.</li>
+        <li>The developer runs no server for the apps and no public relay. Your screen, audio, input, clipboard and files travel only between your iPhone and your Mac, and the developer never receives them.</li>
+        <li>The apps connect only to your own Mac and to a relay you configure yourself, never to a server of the developer or of any third party.</li>
+        <li>The app uses only frameworks that come with Apple's operating systems and contains no third-party SDK.</li>
+        <li>Koala is free and has no in-app purchases.</li>
+      </ul>
+
+      <h2 id="iphone">Data kept on your iPhone</h2>
+      <p>This data stays on your iPhone and is never sent to the developer.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Where</th><th scope="col">Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>The pairing key of each Mac</td>
+              <td>iOS Keychain</td>
+              <td>Readable after the first unlock, on this device only. It does not move to another device with a backup.</td>
+            </tr>
+            <tr>
+              <td>Relay address and token, if you set up a relay</td>
+              <td>iOS Keychain</td>
+              <td>As above, one item per Mac.</td>
+            </tr>
+            <tr>
+              <td>The list of saved Macs</td>
+              <td>The app's settings storage (UserDefaults)</td>
+              <td>Name, address, port, whether the connection is encrypted, last connection time, USB settings and the reason the last session ended. A pairing key stays here only while it cannot be written to the Keychain yet; the app tries again on its next launch.</td>
+            </tr>
+            <tr>
+              <td>Settings</td>
+              <td>The app's settings storage (UserDefaults)</td>
+              <td>The Mac used last, auto-connect over USB, touch mode, view-only mode, display size, video quality, whether Mac audio plays and whether the stream continues in a small window in the background.</td>
+            </tr>
+            <tr>
+              <td>Installation identifier</td>
+              <td>The app's settings storage (UserDefaults)</td>
+              <td>A random number the app creates the first time it needs one, not taken from the device hardware or any Apple identifier. When connecting, the app sends it only to the Macs you paired, so a Mac can tell another phone taking over the connection from this phone reconnecting over another path. It is not sent to the developer and is not in the diagnostics. It is deleted with the app.</td>
+            </tr>
+            <tr>
+              <td>Files downloaded from your Mac</td>
+              <td>The app's Documents folder, shown in the Files app under On My iPhone › Koala</td>
+              <td>A download is written to the app's temporary folder first and moved to Documents only after it passes its check; on failure or cancel the temporary file is deleted.</td>
+            </tr>
+            <tr>
+              <td>Files you send to your Mac</td>
+              <td>The app's temporary folder</td>
+              <td>The files you pick are copied before sending and deleted when the transfer finishes, fails or is cancelled. The app also clears these copies when it starts.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The remote unlock password is never stored; see “Remote unlock password” below.</p>
+
+      <h2 id="mac">Data kept on your Mac</h2>
+      <p>This data stays on your Mac and is never sent to the developer.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Where</th><th scope="col">Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pairing master key</td>
+              <td><code>~/Library/Application Support/Koala/pairing.key</code></td>
+              <td>A random 256-bit key created on first start; only your user account can read or write the file. Deleting it unpairs every phone.</td>
+            </tr>
+            <tr>
+              <td>Relay configuration</td>
+              <td><code>~/.config/koala/relay.json</code></td>
+              <td>Relay address and token. When the setup window writes it, only your user account can read or write the file.</td>
+            </tr>
+            <tr>
+              <td>Log (menu bar app only)</td>
+              <td><code>~/Library/Logs/Koala/koala.log</code></td>
+              <td>Kept on your Mac only. Pairing keys, relay tokens and full room identifiers are removed before lines are written; the known exceptions are listed in the <a href="https://github.com/<owner>/<repo>/blob/main/SECURITY.md">security policy</a>. File names are not logged. At start, a log larger than 5 MiB is renamed to <code>koala.log.1</code>.</td>
+            </tr>
+            <tr>
+              <td>Files received from your phone</td>
+              <td><code>~/Koala/收件箱</code> (“Inbox”)</td>
+              <td>A file gets its final name only after it passes its check.</td>
+            </tr>
+            <tr>
+              <td>Files offered to your phone</td>
+              <td><code>~/Koala/发到手机</code> (“Send to Phone”)</td>
+              <td>Only files you put in this folder appear in the phone's file list.</td>
+            </tr>
+            <tr>
+              <td>Menu bar app settings</td>
+              <td>The Mac's app settings storage</td>
+              <td>Whether setup was finished, whether the permission prompts were shown, “keep awake while on power”, and whether the app registered itself to open at login. No keys.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The command-line server <code>koala-mac serve</code> prints the pairing string and QR code to the terminal on purpose, and they contain the pairing key. Do not run it while sharing or recording your screen.</p>
+
+      <h2 id="session">Data sent while connected</h2>
+      <h3>Screen, audio and input</h3>
+      <p>While connected, the Mac encodes one display and sends it to the phone: by default a virtual display created for the phone, or one of the Mac's existing displays that you pick. When “Play Mac audio” is on, the Mac also sends its system audio. The phone sends your touches, keyboard input and dictated text to the Mac. The Mac also sends what the session needs, such as the pointer's shape and position, whether the screen is locked, the list of displays you can pick, and the window list and running apps (names and icons).</p>
+      <p>Koala does not record or store the screen or the audio. This data travels only between your phone and your Mac:</p>
+      <ul>
+        <li><strong>USB cable:</strong> data goes only through your cable and the Mac's usbmuxd system service. Both sides first authenticate each other with the pairing key; after that the content is not encrypted on the cable.</li>
+        <li><strong>Local network:</strong> encrypted with TLS 1.2, with a key derived from the pairing key.</li>
+        <li><strong>Relay:</strong> TLS 1.2 runs end to end between the phone and the Mac, and the relay only forwards the encrypted bytes.</li>
+      </ul>
+
+      <h3>Clipboard</h3>
+      <ul>
+        <li><strong>Mac to phone:</strong> while connected, text you copy on the Mac is sent to the phone automatically and put on the phone's clipboard.</li>
+        <li><strong>Phone to Mac:</strong> Koala reads text from the phone's clipboard and sends it to the Mac when you tap “Paste phone clipboard to Mac”, when you press ⌘V on a hardware keyboard, and when you return to Koala while connected to your Mac and the phone's clipboard has new text. While no Mac is connected, Koala does not read the clipboard to send it to a Mac. In view-only mode the phone does not send its clipboard to the Mac. iOS may ask whether to allow Koala to paste, and Koala keeps running while it waits for your answer. If the connection drops or reconnects before you answer, the text is not sent to the Mac and the app tells you it was not sent.</li>
+        <li>Only text is handled, up to 2 MB at a time. Clipboard content is not stored and is not sent anywhere except your Mac.</li>
+        <li>When you tap “Paste” on the home screen, Koala reads a pairing string from the clipboard and uses it only for pairing. When you tap “Copy Diagnostics”, Koala puts the diagnostics report on the clipboard.</li>
+      </ul>
+
+      <h3>Files</h3>
+      <ul>
+        <li><strong>Phone to Mac:</strong> files you pick in Files, in Photos or from the system share sheet. Photos are picked with the system photo picker, so Koala receives only the items you choose and needs no photo library permission. The Mac saves files in <code>~/Koala/收件箱</code> and checks them with SHA-256.</li>
+        <li><strong>Mac to phone:</strong> the phone can see and download only the files in the Mac's <code>~/Koala/发到手机</code> folder.</li>
+        <li>Logs and diagnostics contain no file names or paths.</li>
+      </ul>
+
+      <h3 id="unlock">Remote unlock password</h3>
+      <p>The Mac password you type on the phone is never stored. The phone encrypts it with a key derived for the current session (AES-256-GCM) before sending, so it is not sent in plain text even over the unencrypted USB connection. The Mac decrypts and types it only after confirming the screen is locked, wipes it from memory right after use, and never writes it to disk or to a log.</p>
+
+      <h2 id="permissions">Permissions</h2>
+      <h3>iPhone</h3>
+      <ul>
+        <li><strong>Camera:</strong> opened only when you tap “Scan to Pair”, to read the pairing QR code your Mac shows. Camera images are not stored or sent anywhere.</li>
+        <li><strong>Local network:</strong> used to find Macs running Koala on your local network with Bonjour and to connect to them directly.</li>
+        <li><strong>Microphone and speech recognition:</strong> Koala does not use the microphone or speech recognition and never asks for these permissions. Koala's dictation button only opens the keyboard; when you then tap the keyboard's microphone, you are using the dictation built into iOS, and your voice is handled by Apple under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a> and your iOS settings. The resulting text is sent to the Mac like typed text.</li>
+        <li><strong>Photos:</strong> no photo library permission is requested; see “Files” above.</li>
+        <li><strong>Background:</strong> with “Keep showing in a small window when in the background” turned on, Koala keeps showing the Mac's screen in a Picture in Picture window after you leave the app.</li>
+      </ul>
+      <h3>Mac</h3>
+      <ul>
+        <li><strong>Screen Recording:</strong> to capture the display and the system audio sent to the phone.</li>
+        <li><strong>Accessibility:</strong> to apply your taps and keyboard input on the Mac, to move windows and put them back, and to type the unlock password you send while the Mac is locked.</li>
+      </ul>
+
+      <h2 id="network">Network connections</h2>
+      <ul>
+        <li>The iPhone app connects only to your Mac (over a USB cable, the local network and Bonjour discovery) and to a relay you configure.</li>
+        <li>Koala for Mac connects only to your phone (over a USB cable, or over the local network when the command-line server listens on it) and to a relay you configure.</li>
+        <li>Neither side contacts a server of the developer. There is no update check and no usage reporting.</li>
+        <li>If you turn on local network mode with <code>koala-mac serve --lan</code>, the Mac announces a Koala service (<code>_koala._tcp</code>) on the local network under its computer name. Devices on the same network can see that name, but they cannot get the pairing key or connect.</li>
+      </ul>
+
+      <h2 id="relay">Relay</h2>
+      <p>The developer runs no public relay. A connection goes through a relay only if you deploy <code>koala-relay</code> yourself, or use one deployed by someone you trust. The relay cannot decrypt the session, but whoever runs it can see this connection information:</p>
+      <ul>
+        <li>when connections are made, how many bytes they carry, and the IP addresses of the phone and the Mac;</li>
+        <li>the room identifier, which is derived from the pairing key and cannot be turned back into it; <code>koala-relay</code> logs only its first 8 characters;</li>
+        <li>the token sent with the connection: the relay has to check it, so whoever runs the relay can obtain it. <code>koala-relay</code> itself keeps only SHA-256 digests of tokens in memory and never logs a token.</li>
+      </ul>
+      <p>The <code>koala-relay</code> log has one line per connection: the first 8 characters of the room identifier, the role (Mac or phone), the IP address, the start and end times, the byte counts, and the close code and reason.</p>
+
+      <h2 id="diagnostics">Diagnostics</h2>
+      <p>Diagnostics are created only when you tap “Copy Diagnostics”. The report always has the same fields: the time it was made, app version and build, iOS version, device model, current connection path, round-trip latency, frame rate, receive bitrate, Mac audio playback statistics, codec and refresh rate, display size, whether a relay is configured and whether it uses <code>wss://</code>, relay status, the last known Mac state, the number of automatic reconnects, the duration of the current connection, and the last 20 connection events.</p>
+      <p>The report leaves out pairing keys, relay tokens and the relay address, goes only to the phone's clipboard and is sent nowhere. Whether you share it, and with whom, is up to you; please read it before you post it with an issue.</p>
+
+      <h2 id="apple">Services provided by Apple</h2>
+      <p>Koala is distributed through the App Store; downloads and updates are handled by Apple under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>. If you turn on “Share With App Developers” in iOS Settings › Privacy &amp; Security › Analytics &amp; Improvements, Apple may share crash reports and similar summary information with the developer. That data is collected and processed by Apple; Koala itself collects none.</p>
+
+      <h2 id="website">This website</h2>
+      <p>This website is a set of static pages. It uses no cookies, runs no analytics or tracking scripts, and loads no fonts, scripts or images from other sites. Like most websites, the server that hosts it may keep access logs (IP address, time, requested page and browser information); they are used only to keep the site running and secure, not to analyse or track people.</p>
+
+      <h2 id="delete">Deleting your data</h2>
+      <ul>
+        <li><strong>iPhone:</strong> deleting a saved Mac in the app also deletes its pairing key and relay settings from the Keychain. Deleting the app removes its settings and files. Keychain items are managed by iOS and may stay on the device after the app is deleted; to remove them too, delete your saved Macs in the app before deleting the app.</li>
+        <li><strong>Mac:</strong> quit Koala, then delete <code>~/Library/Application Support/Koala</code>, <code>~/.config/koala</code> and <code>~/Library/Logs/Koala</code>. <code>~/Koala</code> holds the files you sent and received, so check it before deleting it. Turn off Screen Recording and Accessibility for Koala in System Settings › Privacy &amp; Security.</li>
+        <li><strong>Relay:</strong> the relay's logs and token file are managed by whoever deployed it.</li>
+      </ul>
+
+      <h2 id="children">Children</h2>
+      <p>Koala is not directed at children and collects no personal information from anyone.</p>
+
+      <h2 id="changes">Changes to this policy</h2>
+      <p>If the way Koala handles data changes, we will update this page and its effective date. Earlier versions of this page can be found in the public source repository.</p>
+
+      <h2 id="contact">Contact</h2>
+      <ul>
+        <li>General and privacy questions: open an issue on <a href="https://github.com/<owner>/<repo>/issues">GitHub Issues</a>. Please never post a pairing string, a pairing QR code, a relay token or a password in an issue.</li>
+        <li>Security issues: report them privately through <a href="https://github.com/<owner>/<repo>/security/advisories/new">GitHub Security Advisories</a>, not in a public issue.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <ul>
+      <li><a href="privacy.html">Privacy</a></li>
+      <li><a href="support.html">Support</a></li>
+      <li><a href="https://github.com/<owner>/<repo>">Source code</a></li>
+      <li><a href="../privacy.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+    </ul>
+    <p>Koala is open source software released under the MIT License.</p>
+    <p>Apple, iPhone, iPad, Mac, macOS and App Store are trademarks of Apple Inc., registered in the U.S. and other countries and regions. Koala is not affiliated with Apple Inc.</p>
+    <!-- koala:icp:start
+    <p><a href="https://beian.miit.gov.cn/" rel="noopener noreferrer">{{KOALA_ICP_TEXT}}</a></p>
+    koala:icp:end -->
+  </div>
+</footer>
+</body>
+</html>

@@ -57,6 +57,10 @@ extension MacStreamServer {
     }
 
     func handleAuthenticatedMessage(_ message: ProtocolMessage, from context: ClientSessionContext) {
+        // A session that another one replaced, or that was torn down, is closed shortly after
+        // (`endReplacedSession` waits up to a second for the takeover notice). Nothing it still sends may change
+        // the display, the stream, the clipboard or the windows of the session that replaced it.
+        guard isActiveSession(context) else { return }
         switch message {
         case .displaySourceListRequest(let request):
             sessionSetupQueue.async { [weak self, weak context] in

@@ -9,4 +9,7 @@ xcuserdata/
 *.dSYM.zip
 *.dSYM
 Config.xcconfig
+# App Store Connect API keys for notarization live outside the repository;
+# this only stops one copied here by mistake from being committed.
+*.p8
 Koala.xcodeproj/

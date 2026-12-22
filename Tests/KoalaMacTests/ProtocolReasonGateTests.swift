@@ -116,10 +116,19 @@ final class ProtocolReasonGateTests: XCTestCase {
         var peerVersion: UInt16?
         let underlying = RecordingChannel()
         let gated = PeerVersionGatedChannel(underlying) { peerVersion }
+        var droppedBeforeHello = 0
         for version: UInt16? in [nil, 8, 9] {
             peerVersion = version
             for message in messages {
+                let countBefore = underlying.messages.count
                 gated.send(message)
+                guard message.messageType.isDecodable(byPeerProtocolVersion: version) else {
+                    // Before a hello only types every version knows are sent (SystemAuthorizationPromptMonitorTests).
+                    XCTAssertNil(version, "\(message.messageType) is known to v\(String(describing: version))")
+                    XCTAssertEqual(underlying.messages.count, countBefore, "\(message.messageType) before a hello")
+                    droppedBeforeHello += 1
+                    continue
+                }
                 XCTAssertEqual(
                     underlying.messages.last,
                     message.adapted(toPeerProtocolVersion: version),
@@ -132,7 +141,8 @@ final class ProtocolReasonGateTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(underlying.messages.count, messages.count * 3)
+        XCTAssertEqual(droppedBeforeHello, 4, "clipboardPasteResult, displaySourceSelectionResult and both fileTransfer results")
+        XCTAssertEqual(underlying.messages.count, messages.count * 3 - droppedBeforeHello)
         XCTAssertEqual(messages.compactMap(Self.reason(of:)).count, 8, "all eight message types carry a reason here")
     }
 

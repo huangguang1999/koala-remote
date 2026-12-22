@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import XCTest
 import KoalaShared
 @testable import Koala
@@ -339,12 +340,166 @@ final class SimplifiedChineseTextTests: XCTestCase {
         XCTAssertEqual(subtitle("2001:db8::1", relay: relay), "[2001:db8::1]:47800 · TLS-PSK · 中继已配置")
     }
 
+    // MARK: - KoalaShared errors (ios/StreamCore/SharedErrorText.swift)
+
+    /// The phone words KoalaShared's errors itself, and in Simplified Chinese each one must be exactly the text
+    /// KoalaShared writes for the Mac's logs, which is what the phone showed before. Every case is listed, with
+    /// numbers large enough that a localized format would add a thousands separator.
+    func testSharedErrorTextsAreTheTextsKoalaSharedWrites() {
+        let relayErrors: [RelayConnectionError] = [
+            .macOffline, .unauthorizedToken, .invalidRoomIdentifier, .roomLimitExceeded, .payloadOrBacklogTooLarge,
+            .dataBeforePaired, .unexpectedHTTPStatus(503), .unexpectedCloseCode(4500), .unreachable(nil),
+            .unreachable("detail"), .notConfigured,
+        ]
+        for error in relayErrors {
+            XCTAssertEqual(error.localizedText, error.userFacingMessage, "\(error)")
+        }
+
+        let relayConfigurationErrors: [RelayConfigurationError] = [
+            .emptyURL, .invalidURL("x"), .unsupportedScheme("ws"), .unsupportedScheme("WS"),
+            .unsupportedScheme("http"), .missingHost, .unexpectedQueryOrFragment,
+            .fileReadFailed("/tmp/relay.json"), .invalidJSONFormat(.missingField("url")),
+            .invalidJSONFormat(.typeMismatch(fieldPath: "url")), .invalidJSONFormat(.typeMismatch(fieldPath: "")),
+            .invalidJSONFormat(.valueMissing(fieldPath: "token")), .invalidJSONFormat(.valueMissing(fieldPath: "")),
+            .invalidJSONFormat(.notAJSONObject), .invalidJSONFormat(.unparsable),
+        ]
+        for error in relayConfigurationErrors {
+            XCTAssertEqual(error.localizedText, error.errorDescription, "\(error)")
+        }
+
+        let problems: [PairingStringProblem] = [
+            .empty, .unparsableURI, .wrongPath, .missingParameters, .missingKey, .invalidPort("abc"),
+            .invalidUSB("maybe"), .invalidUSBPort("99999"), .invalidRelay, .neitherPairingStringNorKey,
+            .savedKeyCorrupted,
+        ]
+        for problem in problems {
+            XCTAssertEqual(problem.localizedText, problem.chineseText, "\(problem)")
+        }
+
+        let securityErrors: [PairingSecurityError] = [
+            .keyTooShort(byteCount: 1234), .randomGenerationFailed(-25300), .fileOperationFailed("detail"),
+            .invalidPairingString(.missingKey), .protocolVersionMismatch(clientVersion: 9, serverVersion: 8),
+            .unauthenticatedMessageRejected(.hello), .authenticationFailed, .serverAuthenticationFailed,
+            .invalidSessionNonce, .unlockEncryptionFailed("detail"), .unlockDecryptionFailed,
+        ]
+        for error in securityErrors {
+            XCTAssertEqual(error.localizedText, error.errorDescription, "\(error)")
+        }
+
+        let codecErrors: [BinaryCodecError] = [
+            .truncatedData(needed: 12345, remaining: 1234), .invalidUTF8String,
+            .invalidEnumRawValue(typeName: "Sample", rawValue: 1234), .invalidFrameMagic(0x0BEF),
+            .payloadTooLarge(1_234_567), .negativeOrInvalidLength(-1234), .invalidValue(field: "sample"),
+            .trailingBytes(1234),
+        ]
+        for error in codecErrors {
+            XCTAssertEqual(error.localizedText, error.errorDescription, "\(error)")
+        }
+
+        let messages: [ConnectionFailureMessage] = relayErrors.map { .relay($0) }
+            + relayConfigurationErrors.map { .invalidRelayConfiguration($0) }
+            + problems.map { .invalidPairingString($0) }
+            + [
+                .pairingKeyTooShort(byteCount: 1234), .invalidPort(0), .keyMismatch,
+                .protocolVersionMismatch(phoneVersion: 9, macVersion: 8), .pairingFailure(detail: "detail"),
+                .timedOut, .closedByMac, .closedBeforeAuthentication, .connectionSetupFailed(detail: "detail"),
+                .sendFailed(detail: "detail"), .hostNotResolved, .networkUnreachable, .connectionRefused,
+                .localPortInUse(detail: "detail"), .resetByPeer(detail: "detail"), .networkFailure(detail: "detail"),
+                .unknownNetworkError(detail: "detail"), .usbPortInUse(port: 47801),
+                .usbPortPermissionDenied(port: 47801), .usbLoopbackUnavailable(port: 47801),
+                .usbListenerFailed(detail: "detail"),
+            ]
+        for message in messages {
+            XCTAssertEqual(message.localizedText, message.chineseText, "\(message)")
+        }
+
+        for notice in [USBSelectionNotice.unpaired, .usbMacDiffers(displayName: "Mac Studio")] {
+            XCTAssertEqual(notice.localizedText, notice.chineseText, "\(notice)")
+        }
+    }
+
+    /// The phone's formatter wraps another error's text as a detail in the phone's language; in Simplified
+    /// Chinese the whole text is what KoalaShared's formatter writes.
+    func testLocalizedConnectionErrorTextIsTheFormattersText() {
+        let errors: [Error] = [
+            RelayConnectionError.unexpectedCloseCode(4500), RelayConfigurationError.missingHost,
+            PairingSecurityError.invalidPairingString(.wrongPath), PairingSecurityError.invalidSessionNonce,
+            PairingSecurityError.unlockDecryptionFailed, TransportError.connectionClosed,
+            TransportError.connectionFailed("detail"), NWErrorSample.refused, NWErrorSample.reset,
+            NSError(domain: "CustomTestDomain", code: 7, userInfo: [NSLocalizedDescriptionKey: "synthetic-fault-7"]),
+        ]
+        for error in errors {
+            for (ready, authenticated) in [(false, false), (true, false), (true, true)] {
+                XCTAssertEqual(
+                    ConnectionErrorFormatter.localizedText(
+                        error, isTLS: true, duringAuthentication: !authenticated,
+                        hasReachedReady: ready, wasAuthenticated: authenticated
+                    ),
+                    ConnectionErrorFormatter.format(
+                        error, isTLS: true, duringAuthentication: !authenticated,
+                        hasReachedReady: ready, wasAuthenticated: authenticated
+                    ),
+                    "\(error)"
+                )
+            }
+            XCTAssertEqual(
+                ConnectionErrorFormatter.localizedUSBListenerText(error, port: 47801),
+                ConnectionErrorFormatter.formatUSBListenerError(error, port: 47801),
+                "\(error)"
+            )
+        }
+        for error in [NWErrorSample.inUse, NWErrorSample.permissionDenied, NWErrorSample.loopbackUnavailable] {
+            XCTAssertEqual(
+                ConnectionErrorFormatter.localizedUSBListenerText(error, port: 47801),
+                ConnectionErrorFormatter.formatUSBListenerError(error, port: 47801),
+                "\(error)"
+            )
+        }
+        // A KoalaShared error inserted as a detail is the phone's text for it, not its description.
+        XCTAssertEqual(
+            ConnectionErrorFormatter.localizedDetail(BinaryCodecError.trailingBytes(1234)),
+            BinaryCodecError.trailingBytes(1234).localizedText
+        )
+    }
+
+    // MARK: - Info.plist (ios/Resources/InfoPlist.xcstrings)
+
+    /// The permission texts and the document type name the system shows for the app. Their keys are the Info.plist
+    /// keys (the type name for a document type), so the zh-Hans value must be the text the Info.plist holds, which
+    /// is the text a Simplified Chinese phone showed before the catalog existed. Two texts differ on purpose: the
+    /// photo library text is new, and the camera text says the code is shown on the Mac rather than in its
+    /// terminal, because the menu bar app shows it in its settings window and only `koala-mac` in a terminal.
+    func testInfoPlistTextsAreUnchangedInSimplifiedChineseAndTranslatedInEnglish() throws {
+        let previousTexts = [
+            "NSCameraUsageDescription": "用于扫描 Mac 上显示的配对二维码以完成加密配对。",
+            "NSLocalNetworkUsageDescription": "用于在局域网自动发现并连接你的 Mac 上的 Koala 服务。",
+            "NSPhotoLibraryAddUsageDescription": "用于把你从 Mac 收到的图片存到相册。",
+            "任意文件": "任意文件",
+        ]
+        let info = try XCTUnwrap(Bundle.main.infoDictionary)
+        let documentTypes = try XCTUnwrap(info["CFBundleDocumentTypes"] as? [[String: Any]])
+        XCTAssertEqual(documentTypes.compactMap { $0["CFBundleTypeName"] as? String }, ["任意文件"])
+        for key in ["NSCameraUsageDescription", "NSLocalNetworkUsageDescription", "NSPhotoLibraryAddUsageDescription"] {
+            XCTAssertEqual(info[key] as? String, previousTexts[key], "Info.plist value of \(key)")
+            XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: key) as? String, previousTexts[key], "zh-Hans \(key)")
+        }
+
+        let chinese = try compiledTable(name: "InfoPlist", localization: "zh-Hans")
+        XCTAssertEqual(chinese, previousTexts)
+        let english = try compiledTable(name: "InfoPlist", localization: "en")
+        XCTAssertEqual(Set(english.keys), Set(previousTexts.keys))
+        for (key, value) in english {
+            XCTAssertFalse(value.isEmpty, "English value of \(key)")
+            XCTAssertFalse(Self.containsHan(value), "English value of \(key) contains Chinese: \(value)")
+        }
+    }
+
     // MARK: - Helpers
 
-    private func compiledTable(localization: String) throws -> [String: String] {
+    private func compiledTable(name: String = "Localizable", localization: String) throws -> [String: String] {
         let path = try XCTUnwrap(
-            Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: localization),
-            "Localizable.strings for \(localization) in the app bundle"
+            Bundle.main.path(forResource: name, ofType: "strings", inDirectory: nil, forLocalization: localization),
+            "\(name).strings for \(localization) in the app bundle"
         )
         return try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String], "\(localization) table")
     }
@@ -393,4 +548,13 @@ final class SimplifiedChineseTextTests: XCTestCase {
         }
         return arguments.sorted { $0.position < $1.position }.map(\.kind)
     }
+}
+
+/// System network errors the formatter maps to its own texts.
+private enum NWErrorSample {
+    static let refused = NWError.posix(.ECONNREFUSED)
+    static let reset = NWError.posix(.ECONNRESET)
+    static let inUse = NWError.posix(.EADDRINUSE)
+    static let permissionDenied = NWError.posix(.EACCES)
+    static let loopbackUnavailable = NWError.posix(.EADDRNOTAVAIL)
 }

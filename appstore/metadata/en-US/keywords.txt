@@ -1,0 +1,1 @@
+desktop,remote control,screen share,mirror,trackpad,usb,lan,relay,file transfer,virtual display

@@ -71,7 +71,7 @@ by review.
 | Rule | What a reviewer looks at |
 | --- | --- |
 | A protocol change is made on both Mac and iOS in one change. | Message types and constants live in `Sources/KoalaShared/ProtocolMessages.swift`. Any new message type or field needs handling in the Mac server (`MacStreamServer.handleAuthenticatedMessage`), the iOS session client (`KoalaSessionClient`), and tests in `Tests/KoalaSharedTests` (`ProtocolAndSecurityTests`). |
-| Raising the protocol version keeps older peers working. | `ProtocolConstants.protocolVersion` is the current version (`ProtocolMessages.swift`), with `minimumSupportedProtocolVersion` for the oldest accepted peer. Features added after version 1 are each gated by a `*MinimumProtocolVersion` constant and are only sent to peers at or above it: `sessionEndingMinimumProtocolVersion` (3), `atomicClipboardPasteMinimumProtocolVersion` (4), `audioMinimumProtocolVersion` (5), `fileTransferMinimumProtocolVersion` (6, `Sources/KoalaShared/FileTransferSupport.swift`), and `displaySourceMinimumProtocolVersion` (7, `Sources/KoalaShared/DisplaySourceSupport.swift`), `keyHintMinimumProtocolVersion` (8) and `reasonCodeMinimumProtocolVersion` (9, `Sources/KoalaShared/ProtocolReason.swift`). `ServerSessionSecurityGate.processIncomingMessage(_:)` in `Sources/KoalaShared/PairingSecurity.swift` checks the hello version against both bounds and throws `PairingSecurityError.protocolVersionMismatch` otherwise. The server checks feature gates before handling a message (`pushDisplaySourceCatalogs` and `handleAuthenticatedMessage` in `Sources/KoalaMacKit/MacStreamServer.swift`). A field appended to an existing payload is removed for older peers in one place, the session channel (`PeerVersionGatedChannel` and `ProtocolMessage.adapted(toPeerProtocolVersion:)`), because a peer on an older version rejects bytes it does not expect. |
+| Raising the protocol version keeps older peers working. | `ProtocolConstants.protocolVersion` is the current version (`ProtocolMessages.swift`), with `minimumSupportedProtocolVersion` for the oldest accepted peer. Features added after version 1 are each gated by a `*MinimumProtocolVersion` constant and are only sent to peers at or above it: `sessionEndingMinimumProtocolVersion` (3), `atomicClipboardPasteMinimumProtocolVersion` (4), `audioMinimumProtocolVersion` (5), `fileTransferMinimumProtocolVersion` (6, `Sources/KoalaShared/FileTransferSupport.swift`), and `displaySourceMinimumProtocolVersion` (7, `Sources/KoalaShared/DisplaySourceSupport.swift`), `keyHintMinimumProtocolVersion` (8), `reasonCodeMinimumProtocolVersion` (9, `Sources/KoalaShared/ProtocolReason.swift`) and `systemAuthorizationPromptMinimumProtocolVersion` (10, `Sources/KoalaShared/SystemAuthorizationPrompt.swift`). `ServerSessionSecurityGate.processIncomingMessage(_:)` in `Sources/KoalaShared/PairingSecurity.swift` checks the hello version against both bounds and throws `PairingSecurityError.protocolVersionMismatch` otherwise. The server checks feature gates before handling a message (`pushDisplaySourceCatalogs` and `handleAuthenticatedMessage` in `Sources/KoalaMacKit/MacStreamServer.swift`). A field appended to an existing payload is removed for older peers in one place, the session channel (`PeerVersionGatedChannel` and `ProtocolMessage.adapted(toPeerProtocolVersion:)`), because a peer on an older version rejects bytes it does not expect. The same channel drops a whole message whose type the peer cannot decode (`ProtocolMessageType.minimumPeerProtocolVersion`); a new message type gets its minimum there. |
 | Transport encryption matches the connection path. | `NetworkParametersBuilder.makeParameters(enableTLS:masterSecret:loopbackOnlyPort:)` in `Sources/KoalaShared/NetworkTransport.swift` adds TLS 1.2 with the pre-shared key derived from the pairing key only when `enableTLS` is true; otherwise it returns plain TCP (`tls: nil`). `MacStreamServer.startNetworkListener` passes `enableTLS: options.allowLAN`, so only LAN has TLS; the default loopback listener and the USB path have no TLS and rely on the HMAC-SHA256 handshake. `startRelayLoopbackListenerAndBridge` passes `enableTLS: true`, and `KoalaSessionClient.createAndStartUSBListener` passes `enableTLS: false`. Do not assume TLS on every path or describe the protocol as always running over TLS-PSK. |
 | Protocol and storage identifiers use the Koala name. | `koala://` is built by `PairingCredentials.toPairingURIString()` in `Sources/KoalaShared/PairingSecurity.swift`; `_koala._tcp` is `ProtocolConstants.bonjourServiceType` (`ProtocolMessages.swift`); the HKDF strings are `PairingCrypto.hmacDerivationInfo`, `tlsPSKDerivationInfo`, `unlockKeyDerivationInfo`, `relayRoomSalt` and `relayRoomInfo` in `PairingSecurity.swift`; the default ports are `ProtocolConstants.defaultServerPort` and `defaultUSBDevicePort` (`ProtocolMessages.swift`). Changing any of these strings or the `Koala.*` settings keys requires updating both Mac and iOS in the same change and either raising `ProtocolConstants.protocolVersion` or providing a migration for stored data. |
 | Stored data stays readable by the previous release. | A change to a stored record keeps writing every field the previous release requires, and a test decodes the new data with that release's strict decoder (`testPersistedJSONStillDecodesWithLegacyStrictDecoderRequiringSecretKeyHex` in `ios/Tests/PairingSecretStoreTests.swift`). A migration that fails keeps the value the user already had (`testWhenKeychainWriteFailsLoadUsesUserDefaultsSecretNotStaleKeychainValue` in the same file). Without this, a user who goes back to an earlier build loses every saved Mac. |
@@ -104,15 +104,80 @@ request from someone else, read its diff against
 
 ## Releases
 
-Only the relay is released as a binary. People run `koala-relay` on servers
-that are reachable from the internet, so a release has to be one they can
-check. Relay tags are written `relay-v<version>`.
+Two things are released as binaries outside the App Store: the relay and
+the Mac menu bar app. People run `koala-relay` on servers that are reachable
+from the internet and install Koala.app from a download, so a release has to
+be one they can check. Relay tags are written `relay-v<version>`, Mac app
+tags `mac-v<version>`. The iPhone app is released only through TestFlight
+and the App Store.
 
 | Rule | What a reviewer looks at |
 | --- | --- |
 | A tag goes only on a commit on `main` whose CI run finished green. | `git merge-base --is-ancestor <tag> origin/main` succeeds, and a CI run on that commit, or on a later commit that contains it, finished green. A run cancelled by a later push is not a pass. |
 | A relay release is complete only when the three binaries and `SHA256SUMS` are all attached. | The release for `relay-v<version>` has four assets: the three binaries `relay/build.sh` builds (Linux amd64, Linux arm64, macOS arm64) and `SHA256SUMS`, and `shasum -a 256 -c SHA256SUMS` passes on the downloaded files. Until then the version is not announced or named to anyone. |
+| The Mac app is built, signed and notarized on a maintainer's Mac by `scripts/release-koala-mac-app.sh`, from a clean checkout of the commit that is released. CI never signs, and no certificate, private key or notarization key is stored in the repository or in GitHub Secrets. | The release text is the `release-notes.md` the script wrote. No workflow under `.github/workflows/` imports a certificate or runs `codesign` or `notarytool`. |
+| A Mac app release is complete only when `Koala-<version>.dmg`, `Koala-<version>.zip` and `SHA256SUMS` are all attached and the downloaded app passes Gatekeeper on another Mac. | On a Mac other than the one that built it, `shasum -a 256 -c SHA256SUMS` passes on the downloaded files; Koala.app copied from the DMG into Applications opens without a Gatekeeper warning, `spctl --assess --type execute --verbose=2` on it prints `source=Notarized Developer ID`, and `xcrun stapler validate` passes for the app and for the DMG. Until then the version is not announced or named to anyone. |
+| The Mac app's version is `MARKETING_VERSION` of the `KoalaMac` target in `project.yml`, the same as the iPhone app's and as `KoalaMacVersion.versionString`; its build number is the build time as YYYYMMDDHHMM, the rule the iPhone app's TestFlight builds use. | `CFBundleShortVersionString` of the released app matches the tag and `CFBundleVersion` is larger than the previous release's. The script refuses to release when `KoalaMacVersion.versionString` differs from `MARKETING_VERSION`. |
+| Every Mac release keeps the same bundle ID and Team ID. | A different bundle ID or Team ID is a different app to macOS: Screen Recording and Accessibility are lost and "Open at Login" registers a second item. The script refuses the `com.example` placeholder bundle ID. |
 | A failed release gets an issue; the next tag does not cover it. | An issue names the tag and the step that failed, and stays open until that version is published or withdrawn. |
+
+### Releasing the Mac app
+
+Koala.app uses the private `CGVirtualDisplay` API, so it cannot be on the Mac
+App Store. It is distributed with a Developer ID signature, the hardened
+runtime and Apple's notarization, as a DMG and a ZIP on the release page and
+the website; App Review downloads it from there too.
+
+**Who.** A maintainer whose Mac has the team's Developer ID Application
+certificate with its private key in the login keychain, and an App Store
+Connect API key with the Developer role or higher for `notarytool`. By
+default only the Account Holder of the Apple Developer team can create a
+Developer ID Application certificate.
+
+**Private configuration.** None of it is written into the repository or
+into GitHub Secrets.
+
+| Setting | Where | What |
+| --- | --- | --- |
+| `KOALA_DEVELOPER_ID_IDENTITY` | Environment, or `Config.xcconfig` | Full name of the Developer ID Application certificate, or its SHA-1 hash |
+| `KOALA_TEAM_ID` | Environment, or `DEVELOPMENT_TEAM` in `Config.xcconfig` | The Team ID the signature must carry |
+| `KOALA_MAC_BUNDLE_ID` or `KOALA_BUNDLE_ID_PREFIX` | `Config.xcconfig` | The bundle ID earlier builds were given to users with |
+| `KOALA_NOTARY_KEY_PATH`, `KOALA_NOTARY_KEY_ID`, `KOALA_NOTARY_ISSUER_ID` | Environment | The API key file (`.p8`, outside the repository, mode 600), its Key ID and its Issuer ID |
+
+**Steps.**
+
+1. For a new version, raise `MARKETING_VERSION` of both app targets in
+   `project.yml` and `KoalaMacVersion.versionString` in one reviewed commit,
+   and wait for CI on `main`.
+2. In a clean checkout of that commit, run
+   `scripts/release-koala-mac-app.sh --dry-run <output-dir>`. It prints every
+   command of the release with placeholders for the private values and says
+   which settings are missing, without printing any value.
+3. Run `scripts/release-koala-mac-app.sh <output-dir>`, with the output
+   directory outside the repository. It builds Release for Apple silicon
+   without signing and strips the executable; checks the version, the bundle
+   ID and that no path of the build Mac is left in the app; signs nested code
+   deepest first and the app last with `mac/Koala.entitlements`, `--options
+   runtime` and `--timestamp`, and checks the signature; notarizes the app
+   and staples it; packs the ZIP and the DMG; signs, notarizes and staples
+   the DMG; and writes `SHA256SUMS` and `release-notes.md`. Any failed check
+   stops it with a non-zero status. A rejected submission leaves Apple's log
+   in `work/notarization/` of the output directory and prints it with the
+   private values replaced.
+4. Copy the DMG to another Mac, install from it, open Koala once and run the
+   checks of the rule above.
+5. Fill in "What's new" in `release-notes.md` from `CHANGELOG.md`. Create the
+   tag `mac-v<version>` in the repository that publishes the release (in the
+   public repository, on the commit synced from the one that was built), and
+   create the release with the DMG, the ZIP and `SHA256SUMS` attached and
+   `release-notes.md` as its text. The `work/` and `symbols/` folders (the
+   dSYM for crash reports) stay with the maintainer.
+
+The notes come from `docs/mac-release-notes-template.md`. Its section on
+permissions stays in every release: macOS ties Screen Recording and
+Accessibility to the app's signature, so a Mac that ran a copy built locally
+(ad hoc or Apple Development) has to grant both again once after installing
+the Developer ID build.
 
 ## Commit messages
 

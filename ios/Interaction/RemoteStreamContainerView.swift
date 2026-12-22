@@ -129,6 +129,9 @@ public struct RemoteStreamContainerView: View {
         .onChange(of: session.zoomTransform) { _, transform in
             if transform == .identity {
                 isLocalZoomModeActive = false
+            } else if transform == session.systemAuthorizationPromptZoom {
+                // The zoom onto an authorization prompt behaves like a double-tap zoom: pan and pinch stay local.
+                isLocalZoomModeActive = true
             }
         }
         .onChange(of: session.isViewOnlyModeEnabled, initial: true) { _, isViewOnly in
@@ -196,7 +199,8 @@ public struct RemoteStreamContainerView: View {
                     modifierState: $modifierState
                 )
 
-                if session.shouldShowAccessibilityPermissionBanner || session.shouldShowMacLockedBanner {
+                if session.shouldShowAccessibilityPermissionBanner || session.shouldShowMacLockedBanner
+                    || session.systemAuthorizationPromptBanner != nil {
                     macStatusBannersOverlay
                         .padding(.top, 26)
                         .padding(.horizontal, 10)
@@ -217,6 +221,10 @@ public struct RemoteStreamContainerView: View {
 
     private var macStatusBannersOverlay: some View {
         VStack(spacing: 8) {
+            if let promptBanner = session.systemAuthorizationPromptBanner {
+                SystemAuthorizationPromptBannerView(session: session, banner: promptBanner)
+            }
+
             if session.shouldShowAccessibilityPermissionBanner {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -291,6 +299,7 @@ public struct RemoteStreamContainerView: View {
         }
         .animation(.easeInOut(duration: 0.18), value: session.shouldShowAccessibilityPermissionBanner)
         .animation(.easeInOut(duration: 0.18), value: session.shouldShowMacLockedBanner)
+        .animation(.easeInOut(duration: 0.18), value: session.systemAuthorizationPromptBanner)
     }
 
     // MARK: - Portrait Top Safe-Area Controls (Status Bar & Dynamic Island Row)

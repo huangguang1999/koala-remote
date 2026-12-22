@@ -172,9 +172,10 @@ final class USBKeySelectorTests: XCTestCase {
             .ignoreActiveSession(
                 activeID: macA.id,
                 usbMacID: macB.id,
-                notice: "USB 上连着「Mac Studio」，要切换请在设置里选它"
+                notice: .usbMacDiffers(displayName: "Mac Studio")
             )
         )
+        XCTAssertEqual(first.noticeForTesting?.chineseText, "USB 上连着「Mac Studio」，要切换请在设置里选它")
         let second = selector.decide(
             keyHint: hintB,
             serverNonce: nonce,
@@ -220,10 +221,8 @@ final class USBKeySelectorTests: XCTestCase {
             activeAuthenticatedMacID: nil,
             state: &state
         )
-        XCTAssertEqual(
-            first,
-            .abandon(notice: "插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码")
-        )
+        XCTAssertEqual(first, .abandon(notice: .unpaired))
+        XCTAssertEqual(first.noticeForTesting?.chineseText, "插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码")
         let second = selector.decide(
             keyHint: hint,
             serverNonce: nonce,
@@ -260,10 +259,7 @@ final class USBKeySelectorTests: XCTestCase {
         XCTAssertFalse(selector.hasRemainingRotationCandidates(candidates: candidates, state: state))
 
         // 全部失败后提示一次并停止轮换。
-        XCTAssertEqual(
-            attempt(),
-            .abandon(notice: "插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码")
-        )
+        XCTAssertEqual(attempt(), .abandon(notice: .unpaired))
         XCTAssertEqual(attempt(), .abandon(notice: nil))
         XCTAssertEqual(attempt(), .abandon(notice: nil))
         XCTAssertEqual(state.rotatedCandidateIDs, [macA.id, macB.id, macC.id])
@@ -315,7 +311,7 @@ final class USBKeySelectorTests: XCTestCase {
         ) else {
             return XCTFail("没有保存任何 Mac 时应放弃握手")
         }
-        XCTAssertEqual(notice, USBKeySelector.unpairedNotice)
+        XCTAssertEqual(notice, .unpaired)
     }
 
     private func XCTAssertNullNotice(_ state: USBKeySelectorState, file: StaticString = #filePath, line: UInt = #line) {
@@ -325,7 +321,7 @@ final class USBKeySelectorTests: XCTestCase {
 }
 
 private extension USBKeySelection {
-    var noticeForTesting: String? {
+    var noticeForTesting: USBSelectionNotice? {
         switch self {
         case .use:
             return nil

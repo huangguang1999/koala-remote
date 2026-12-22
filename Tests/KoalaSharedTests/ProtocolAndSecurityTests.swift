@@ -1198,7 +1198,9 @@ final class ProtocolAndSecurityTests: XCTestCase {
     }
 
     func testRelayConfigurationMessageCodecAndProtocolVersionCompatibility() throws {
-        XCTAssertEqual(ProtocolConstants.protocolVersion, 9)
+        XCTAssertEqual(ProtocolConstants.protocolVersion, 11)
+        XCTAssertEqual(ProtocolConstants.sessionTakeoverMinimumProtocolVersion, 11)
+        XCTAssertEqual(ProtocolConstants.systemAuthorizationPromptMinimumProtocolVersion, 10)
         XCTAssertEqual(ProtocolConstants.reasonCodeMinimumProtocolVersion, 9)
         XCTAssertEqual(ProtocolConstants.sessionEndingMinimumProtocolVersion, 3)
         XCTAssertEqual(ProtocolConstants.atomicClipboardPasteMinimumProtocolVersion, 4)

@@ -97,7 +97,8 @@ help:
 	@echo "  make test-relay      Relay checks: gofmt -l, go vet for linux and darwin, go test -race"
 	@echo "  make build-relay     Cross-compile the relay with relay/build.sh into relay/dist/,"
 	@echo "                       including SHA256SUMS"
-	@echo "  make test-scripts    Run the tests of the repository scripts (leak scanner)"
+	@echo "  make test-scripts    Run the tests of the repository scripts (leak scanner, website build,"
+	@echo "                       Mac release script dry runs; the last on macOS only)"
 	@echo "  make guards          Source guard tests in scripts/guards: gofmt -l, go vet, go test"
 	@echo "  make leak-scan       Export the committed HEAD to $(BUILD_DIR)/ and scan it for leaks;"
 	@echo "                       uses the private denylist when present, generic rules otherwise"
@@ -193,13 +194,17 @@ build-relay:
 
 test-scripts:
 	bash scripts/tests/test-leak-scan.sh
+	bash scripts/tests/test-website-build.sh
+	bash scripts/tests/test-release-koala-mac-app.sh
 
 # Source guard tests (scripts/guards/README.md): documents name files and
 # tests that exist, the protocol and CLI references match the source, tests
-# use reserved addresses only, the String Catalogs are complete, and two
-# ratchets. Same checks as the guards CI job. -count=1 turns off the go test
-# cache: it only notices changes to files inside the scripts/guards module,
-# so after an edit elsewhere in the repository it would report an old pass.
+# use reserved addresses only, the String Catalogs are complete and looked
+# up, the iPhone privacy manifest matches the code, the website and the App
+# Store text keep their rules, and the ratchets. Same checks as the guards CI
+# job. -count=1 turns off the go test cache: it only notices changes to files
+# inside the scripts/guards module, so after an edit elsewhere in the
+# repository it would report an old pass.
 guards:
 	$(call require_tool,$(GO),guards,install Go (version in scripts/guards/go.mod) and make sure go is on PATH)
 	@set -e; cd scripts/guards; \

@@ -46,9 +46,11 @@
 		<string>_koala._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>用于扫描 Mac 终端显示的配对二维码以完成加密配对。</string>
+	<string>用于扫描 Mac 上显示的配对二维码以完成加密配对。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于在局域网自动发现并连接你的 Mac 上的 Koala 服务。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>用于把你从 Mac 收到的图片存到相册。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

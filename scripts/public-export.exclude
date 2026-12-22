@@ -26,6 +26,7 @@ Config.local.xcconfig
 *.local.xcconfig
 *.mobileprovision
 *.p12
+*.p8
 *.pem
 *.key
 .env

@@ -89,6 +89,9 @@ final class KoalaMacAppSupportTests: XCTestCase {
     /// it: while the Mac and relay suites ran alongside, 10 of 900 servers started on such a port
     /// failed with "address in use". A port below the range is taken only by a process that binds
     /// that exact number. The Koala default ports are skipped.
+    ///
+    /// The iOS tests keep a copy, `allocateFreeLoopbackTestPort` in `ios/Tests/LoopbackTestPort.swift`,
+    /// because the iOS test target cannot compile a file from this SwiftPM target. Change them together.
     private func allocateFreeLoopbackTestPort() throws -> UInt16 {
         var automaticRangeFirst: Int32 = 49_152
         var size = MemoryLayout<Int32>.size

@@ -305,7 +305,7 @@ struct KoalaIOSApp: App {
             if let creds = session.hostStore.mostRecentCredentials {
                 session.applyPairingCredentials(creds)
             } else {
-                session.presentPairingFormatError(RelayConnectionError.notConfigured.userFacingMessage)
+                session.presentPairingFormatError(RelayConnectionError.notConfigured.localizedText)
             }
             return
         }

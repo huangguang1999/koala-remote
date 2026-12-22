@@ -32,7 +32,7 @@ public enum RelayConfigurationError: Error, Equatable, LocalizedError, Sendable 
     case missingHost
     case unexpectedQueryOrFragment
     case fileReadFailed(String)
-    case invalidJSONFormat(String)
+    case invalidJSONFormat(RelayJSONProblem)
 
     public var errorDescription: String? {
         switch self {
@@ -51,8 +51,31 @@ public enum RelayConfigurationError: Error, Equatable, LocalizedError, Sendable 
             return "中继基础地址不应包含查询参数或 # 片段"
         case .fileReadFailed(let path):
             return "无法读取中继配置文件：\(path)"
-        case .invalidJSONFormat(let detail):
-            return "中继配置文件 JSON 格式无效：\(detail)"
+        case .invalidJSONFormat(let problem):
+            return "中继配置文件 JSON 格式无效：\(problem.chineseText)"
+        }
+    }
+}
+
+/// What is wrong with the content of a relay settings file. `chineseText` is the Simplified Chinese text that
+/// `koala-mac` prints; the menu bar app and the iPhone app word each case in their own language.
+public enum RelayJSONProblem: Equatable, Sendable {
+    /// A required field is missing.
+    case missingField(String)
+    /// The field at this path, or the root object when the path is empty, has the wrong type.
+    case typeMismatch(fieldPath: String)
+    /// The field at this path, or the root object when the path is empty, has no value.
+    case valueMissing(fieldPath: String)
+    case notAJSONObject
+    case unparsable
+
+    public var chineseText: String {
+        switch self {
+        case .missingField(let field): return "缺少字段 \(field)"
+        case .typeMismatch(let path): return "字段类型不匹配（\(path.isEmpty ? "根对象" : path)）"
+        case .valueMissing(let path): return "字段值为空（\(path.isEmpty ? "根对象" : path)）"
+        case .notAJSONObject: return "不是合法的 JSON 对象"
+        case .unparsable: return "解析失败"
         }
     }
 }
@@ -150,20 +173,20 @@ public struct RelayConfiguration: Equatable, Sendable, Codable, CustomStringConv
         } catch let decodingError as DecodingError {
             switch decodingError {
             case .keyNotFound(let key, _):
-                throw RelayConfigurationError.invalidJSONFormat("缺少字段 \(key.stringValue)")
+                throw RelayConfigurationError.invalidJSONFormat(.missingField(key.stringValue))
             case .typeMismatch(_, let context):
                 let field = context.codingPath.map(\.stringValue).joined(separator: ".")
-                throw RelayConfigurationError.invalidJSONFormat("字段类型不匹配（\(field.isEmpty ? "根对象" : field)）")
+                throw RelayConfigurationError.invalidJSONFormat(.typeMismatch(fieldPath: field))
             case .valueNotFound(_, let context):
                 let field = context.codingPath.map(\.stringValue).joined(separator: ".")
-                throw RelayConfigurationError.invalidJSONFormat("字段值为空（\(field.isEmpty ? "根对象" : field)）")
+                throw RelayConfigurationError.invalidJSONFormat(.valueMissing(fieldPath: field))
             case .dataCorrupted:
-                throw RelayConfigurationError.invalidJSONFormat("不是合法的 JSON 对象")
+                throw RelayConfigurationError.invalidJSONFormat(.notAJSONObject)
             @unknown default:
-                throw RelayConfigurationError.invalidJSONFormat("解析失败")
+                throw RelayConfigurationError.invalidJSONFormat(.unparsable)
             }
         } catch {
-            throw RelayConfigurationError.invalidJSONFormat("解析失败")
+            throw RelayConfigurationError.invalidJSONFormat(.unparsable)
         }
     }
 

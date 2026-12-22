@@ -21,8 +21,9 @@ import (
 //  4. The target of a relative Markdown link, src= or srcset= exists.
 
 // scannedDocs returns the documents the guards read: the top-level guides,
-// docs/**/*.md, the relay READMEs and this directory's README. Files that the
-// public export drops are skipped.
+// docs/**/*.md, the relay READMEs, this directory's README and the Markdown
+// files at the top of website/ and appstore/. Files that the public export
+// drops are skipped.
 func scannedDocs(t *testing.T, root string) []string {
 	t.Helper()
 	ex := loadExportExcludes(t, root)
@@ -47,6 +48,13 @@ func scannedDocs(t *testing.T, root string) []string {
 	})...)
 	if isRegularFile(filepath.Join(root, "scripts", "guards", "README.md")) {
 		docs = append(docs, "scripts/guards/README.md")
+	}
+	for _, dir := range []string{"website", "appstore"} {
+		if _, err := os.Stat(filepath.Join(root, dir)); err == nil {
+			docs = append(docs, walkRepoFiles(t, root, dir, func(rel string) bool {
+				return path.Dir(rel) == dir && strings.HasSuffix(rel, ".md")
+			})...)
+		}
 	}
 	var kept []string
 	for _, d := range docs {

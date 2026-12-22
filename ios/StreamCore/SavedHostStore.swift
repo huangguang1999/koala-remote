@@ -94,7 +94,7 @@ public struct SavedMacHost: Codable, Identifiable, Equatable, Sendable {
 
     public func toPairingCredentials() throws -> PairingCredentials {
         guard let keyData = Data(hexEncoded: secretKeyHex) else {
-            throw PairingSecurityError.invalidPairingString("保存的密钥格式损坏")
+            throw PairingSecurityError.invalidPairingString(.savedKeyCorrupted)
         }
         return try PairingCredentials(
             secretKey: keyData,

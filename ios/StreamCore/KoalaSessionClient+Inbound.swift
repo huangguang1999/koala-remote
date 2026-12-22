@@ -25,6 +25,8 @@ extension KoalaSessionClient {
                   receiveGate.channel === channel,
                   let decoder = receiveGate.decoder else { return }
             onVideoMessageReachingDecoderForTesting?(message)
+            // 参数集到过一次，这一代解码器就不再处于「等第一组参数集」的状态；即使下面创建失败，之后的失败也照常计数。
+            recordVideoParameterSetsArrived(generation: receiveGate.decoderGeneration)
             do {
                 try decoder.updateParameterSets(ps)
             } catch {
@@ -58,6 +60,19 @@ extension KoalaSessionClient {
                 guard receiveGateStore.snapshot().decoderGeneration == receiveGate.decoderGeneration else {
                     return
                 }
+                // 新解码器收到第一组参数集之前，缺参数集的帧静默丢弃：Mac 随后发带参数集的关键帧。
+                // 等太久（帧数或时间到上限）才请求一次关键帧，见 `VideoParameterSetWait`。
+                if case .missingFormatDescription? = error as? VideoCodecError {
+                    switch decideForFrameMissingParameterSets(generation: receiveGate.decoderGeneration) {
+                    case .dropSilently:
+                        return
+                    case .dropAndRequestKeyframe:
+                        channel.send(.requestKeyframe)
+                        return
+                    case .reportDecodeFailure:
+                        break
+                    }
+                }
                 recordDecodeFailure(error, generation: receiveGate.decoderGeneration)
                 channel.send(.requestKeyframe)
             }
@@ -71,7 +86,8 @@ extension KoalaSessionClient {
                     protocolVersion: protocolVersion,
                     serverNonce: sNonce,
                     clientNonce: cNonce,
-                    initialDisplaySource: initialDisplaySourceTarget
+                    initialDisplaySource: initialDisplaySourceTarget,
+                    installationIdentifier: self.installationIdentifier
                 )
                 Task { @MainActor [weak self, weak channel] in
                     guard let self = self,
@@ -99,7 +115,7 @@ extension KoalaSessionClient {
                         )
                     } else {
                         self.closeActiveChannelOnly()
-                        let message = ConnectionErrorFormatter.format(
+                        let message = ConnectionErrorFormatter.localizedText(
                             error,
                             isTLS: false,
                             duringAuthentication: true,
@@ -138,7 +154,7 @@ extension KoalaSessionClient {
                         self.handleUSBAutoCandidateRejected(
                             attemptState: attemptState,
                             candidate: candidate,
-                            serverMessage: result.message
+                            rejection: result
                         )
                         self.lastConnectionError = nil
                         if let port = self.usbListenerPort {
@@ -149,7 +165,7 @@ extension KoalaSessionClient {
                     if let credentials = self.activeCredentials ?? saveOnSuccess {
                         if isDirectOutbound,
                            self.retryWithLowerProtocolIfNeeded(
-                               serverMessage: result.message,
+                               rejection: result,
                                credentials: credentials,
                                isAutoReconnect: isAutoReconnect
                            ) {
@@ -157,7 +173,7 @@ extension KoalaSessionClient {
                         }
                         if !isDirectOutbound,
                            self.prepareLowerProtocolFallbackForUSBIfNeeded(
-                               serverMessage: result.message,
+                               rejection: result,
                                credentials: credentials
                            ) {
                             return
@@ -196,7 +212,7 @@ extension KoalaSessionClient {
                 )) ?? false
                 guard okServer else {
                     attemptState.hasResolvedTerminalFailure = true
-                    let message = ConnectionErrorFormatter.format(
+                    let message = ConnectionErrorFormatter.localizedText(
                         PairingSecurityError.serverAuthenticationFailed,
                         isTLS: isTLS,
                         duringAuthentication: true,
@@ -206,7 +222,7 @@ extension KoalaSessionClient {
                     if !isDirectOutbound, attemptState.usbAutoCandidate != nil {
                         self.closeActiveChannelOnly()
                         self.usbKeySelection.markAbandonedUntilReplug()
-                        self.publishUSBSelectionNotice(USBKeySelector.unpairedNotice)
+                        self.publishUSBSelectionNotice(.unpaired)
                         self.lastConnectionError = nil
                         if let port = self.usbListenerPort {
                             self.connectionState = .listeningUSB(port)
@@ -466,6 +482,21 @@ extension KoalaSessionClient {
                 self.recordLastKnownMacState(reason: payload.reason)
             }
 
+        case .sessionTakenOver:
+            guard protocolVersion >= ProtocolConstants.sessionTakeoverMinimumProtocolVersion else { break }
+            // Recorded here, on the receive queue, before the Mac closes the channel: the disconnect handler checks
+            // it, so the phone does not reconnect even when the disconnect runs on the main actor before this task.
+            attemptState.sessionTakenOverReceived.withLock { $0 = true }
+            Task { @MainActor [weak self, weak channel] in
+                guard let self else { return }
+                let delay = self.sessionTakenOverNoticeDelayNanosecondsForTesting
+                if delay > 0 {
+                    try? await Task.sleep(nanoseconds: delay)
+                }
+                guard let channel else { return }
+                self.applySessionTakenOver(on: channel)
+            }
+
         case .pong(let pong):
             let nowNs = DispatchTime.now().uptimeNanoseconds
             Task { @MainActor [weak self, weak channel] in
@@ -489,6 +520,13 @@ extension KoalaSessionClient {
             Task { @MainActor [weak self, weak channel] in
                 guard let self = self, self.activeChannel === channel else { return }
                 self.applyUnlockMacResponse(response)
+            }
+
+        case .systemAuthorizationPrompt(let payload):
+            guard protocolVersion >= ProtocolConstants.systemAuthorizationPromptMinimumProtocolVersion else { break }
+            Task { @MainActor [weak self, weak channel] in
+                guard let self = self, self.activeChannel === channel else { return }
+                self.applySystemAuthorizationPrompt(payload)
             }
 
         default:
@@ -540,6 +578,8 @@ extension KoalaSessionClient {
             || displaySourceSelectionRequestIdentifier != nil
             || awaitingDisplaySourceChangeID != nil
             || isAwaitingInitialPhysicalConfirmation
+        // The catalog decides whether the banner can offer a switch to the prompt's display.
+        refreshSystemAuthorizationPromptBanner()
     }
 
     internal func presentPhysicalDisplayDisconnectNotice(_ text: String) {

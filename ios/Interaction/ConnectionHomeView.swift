@@ -55,14 +55,18 @@ public struct ConnectionHomeView: View {
                                 HStack(spacing: 10) {
                                     Button {
                                         dismissKeyboard()
-                                        guard let clip = UIPasteboard.general.string,
-                                              !clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                                            session.presentPairingFormatError(String(localized: "配对串格式错误：剪贴板为空，请先复制 Mac 终端输出的配对串"))
-                                            return
+                                        // 在主线程以外读取：iOS 问「允许粘贴」时界面不会卡住。用户不允许时什么也不做。
+                                        session.readClipboardTextForPairing { result in
+                                            if result == .notAllowed { return }
+                                            guard case .text(let clip) = result,
+                                                  !clip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                                                session.presentPairingFormatError(String(localized: "配对串格式错误：剪贴板为空，请先复制 Mac 上显示的配对串"))
+                                                return
+                                            }
+                                            pairingInput = clip
+                                            populateFieldsFromPairingIfValid(clip)
+                                            session.applyPairingString(clip)
                                         }
-                                        pairingInput = clip
-                                        populateFieldsFromPairingIfValid(clip)
-                                        session.applyPairingString(clip)
                                     } label: {
                                         Label("粘贴", systemImage: "doc.on.clipboard")
                                             .frame(maxWidth: .infinity)
@@ -371,7 +375,7 @@ public struct ConnectionHomeView: View {
         case .listeningUSB:
             return session.isLANBackoffReconnectActive ? DesignSystem.Colors.warning : DesignSystem.Colors.tertiaryText
         case .disconnected, .failed:
-            return DesignSystem.Colors.tertiaryText
+            return session.sessionTakeover != nil ? DesignSystem.Colors.warning : DesignSystem.Colors.tertiaryText
         }
     }
 
@@ -395,6 +399,9 @@ public struct ConnectionHomeView: View {
             }
             return "未连接 · USB 监听 :\(String(port))"
         case .disconnected, .failed:
+            if session.sessionTakeover != nil {
+                return "已被另一台设备接管"
+            }
             if let relayHost = session.effectiveRelayConfiguration?.hostName {
                 return "未连接 · 中继 \(relayHost)"
             }
@@ -407,6 +414,7 @@ public struct ConnectionHomeView: View {
     @ViewBuilder
     private var statusBanner: some View {
         let hasFailure = session.lastConnectionError != nil && !session.connectionState.isConnected
+        let takeoverMessage = session.connectionState.isConnected ? nil : session.sessionTakeoverMessage
         let hasActiveStateBanner: Bool = {
             switch session.connectionState {
             case .connecting, .listeningUSB, .reconnecting, .connected:
@@ -418,8 +426,11 @@ public struct ConnectionHomeView: View {
             }
         }()
 
-        if hasFailure || hasActiveStateBanner {
+        if hasFailure || hasActiveStateBanner || takeoverMessage != nil {
             VStack(alignment: .leading, spacing: 10) {
+                if let takeoverMessage {
+                    sessionTakeoverCard(message: takeoverMessage)
+                }
                 if let failure = session.lastConnectionError, !session.connectionState.isConnected {
                     connectionErrorCard(message: failure.message, canRetry: failure.canRetry)
                 }
@@ -528,6 +539,25 @@ public struct ConnectionHomeView: View {
         return "\(base) · \(stage.displayTitle)"
     }
 
+    /// Protocol 11: another device took over this phone's session. Nothing reconnects until the user acts.
+    private func sessionTakeoverCard(message: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                KoalaStatusTag("已被接管", tone: .warning, showDot: true)
+                Spacer(minLength: 8)
+                Button("重新连接") {
+                    session.reconnectAfterSessionTakeover()
+                }
+                .buttonStyle(KoalaPrimaryButtonStyle(compact: true))
+            }
+            Text(message)
+                .font(DesignSystem.Typography.caption)
+                .foregroundStyle(DesignSystem.Colors.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .koalaCard(padding: 12)
+    }
+
     private func connectionErrorCard(message: String, canRetry: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
@@ -632,16 +662,18 @@ public struct ConnectionHomeView: View {
                 }
                 creds = recent
             } else {
-                session.presentPairingFormatError(String(localized: "首次连接请粘贴或扫描 Mac 终端打印的配对串"))
+                session.presentPairingFormatError(String(localized: "首次连接请粘贴或扫描 Mac 上显示的配对串"))
                 return
             }
             session.applyPairingCredentials(creds)
         } catch {
-            session.presentPairingFormatError(ConnectionErrorFormatter.format(error))
+            session.presentPairingFormatError(ConnectionErrorFormatter.localizedText(error))
         }
     }
 
     private func startUSBListeningWithCurrentOrSavedKey() {
+        // Starting USB listening by hand is the user's decision to connect again after a takeover.
+        session.clearSessionTakeover()
         let trimmedPairing = pairingInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedPairing.isEmpty {
             do {
@@ -649,7 +681,7 @@ public struct ConnectionHomeView: View {
                 session.hostStore.upsert(from: parsed)
                 session.startUSBAutoListener(port: parsed.usbPort, secretKey: parsed.secretKey)
             } catch {
-                session.presentPairingFormatError(ConnectionErrorFormatter.format(error))
+                session.presentPairingFormatError(ConnectionErrorFormatter.localizedText(error))
             }
         } else if let saved = session.hostStore.mostRecentCredentials {
             session.startUSBAutoListener(port: saved.usbPort, secretKey: saved.secretKey)

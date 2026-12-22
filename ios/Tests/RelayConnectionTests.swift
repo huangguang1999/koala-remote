@@ -123,51 +123,180 @@ private final class RelayMockPhoneBridge: PhoneRelayBridging, @unchecked Sendabl
     }
 }
 
-private final class FakeSessionPasteboard: SessionPasteboard {
+/// 会话在读取队列上读 `hasStrings` 和 `string`，测试在主线程上读计数，所以全部状态都在锁内。
+private final class FakeSessionPasteboard: SessionPasteboard, @unchecked Sendable {
+    private let lock = NSLock()
     private var storedChangeCount = 0
-    private(set) var changeCountReadCount = 0
-    private(set) var hasStringsReadCount = 0
-    private(set) var stringReadCount = 0
-    private(set) var stringWriteCount = 0
+    private var storedChangeCountReadCount = 0
+    private var storedHasStringsReadCount = 0
+    private var storedStringReadCount = 0
+    private var storedStringWriteCount = 0
     private var storedString: String?
     private var stringsAvailable = false
 
+    private func locked<Value>(_ body: () -> Value) -> Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+
+    var changeCountReadCount: Int { locked { storedChangeCountReadCount } }
+    var hasStringsReadCount: Int { locked { storedHasStringsReadCount } }
+    var stringReadCount: Int { locked { storedStringReadCount } }
+    var stringWriteCount: Int { locked { storedStringWriteCount } }
+
     var changeCount: Int {
-        changeCountReadCount += 1
-        return storedChangeCount
+        locked {
+            storedChangeCountReadCount += 1
+            return storedChangeCount
+        }
     }
 
     var hasStrings: Bool {
-        hasStringsReadCount += 1
-        return stringsAvailable
+        locked {
+            storedHasStringsReadCount += 1
+            return stringsAvailable
+        }
     }
 
     var string: String? {
         get {
-            stringReadCount += 1
-            return storedString
+            locked {
+                storedStringReadCount += 1
+                return storedString
+            }
         }
         set {
-            storedString = newValue
-            stringsAvailable = newValue?.isEmpty == false
-            stringWriteCount += 1
+            locked {
+                storedString = newValue
+                stringsAvailable = newValue?.isEmpty == false
+                storedStringWriteCount += 1
+                storedChangeCount += 1
+            }
+        }
+    }
+
+    var stringForInspection: String? { locked { storedString } }
+
+    func simulateExternalText(_ text: String) {
+        locked {
+            storedString = text
+            stringsAvailable = true
             storedChangeCount += 1
         }
     }
 
-    var stringForInspection: String? { storedString }
-
-    func simulateExternalText(_ text: String) {
-        storedString = text
-        stringsAvailable = true
-        storedChangeCount += 1
-    }
-
     func simulateExternalContentWithoutStrings() {
-        storedString = "不应读取的内容"
-        stringsAvailable = false
-        storedChangeCount += 1
+        locked {
+            storedString = "不应读取的内容"
+            stringsAvailable = false
+            storedChangeCount += 1
+        }
     }
+}
+
+/// 读取文字会一直停住的剪贴板：内容来自别的 App 时，iOS 弹出「允许粘贴」，`string` 的 getter 一直阻塞到用户作答。
+/// 这里每次读取都停在 getter 里，直到测试调用 `allowPaste()` 或 `declinePaste()`；不允许时像 iOS 那样返回 nil。
+/// 测试 2 秒内没有作答时 getter 自行返回并记下超时，好让在主线程上同步读取的实现以断言失败结束，而不是卡死。
+private final class BlockingSessionPasteboard: SessionPasteboard, @unchecked Sendable {
+    private enum Answer {
+        case allow
+        case decline
+    }
+
+    private let lock = NSLock()
+    private let answers = DispatchSemaphore(value: 0)
+    private var storedChangeCount = 0
+    private var storedText: String?
+    private var pendingAnswers: [Answer] = []
+    private var storedChangeCountReadCount = 0
+    private var storedStringReadCount = 0
+    private var storedPendingReadCount = 0
+    private var storedFinishedReadCount = 0
+    private var storedReadsOnMainThread: [Bool] = []
+    private var storedAnswerTimedOut = false
+
+    private func locked<Value>(_ body: () -> Value) -> Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+
+    var changeCount: Int {
+        locked {
+            storedChangeCountReadCount += 1
+            return storedChangeCount
+        }
+    }
+
+    var hasStrings: Bool { locked { storedText?.isEmpty == false } }
+
+    var string: String? {
+        get {
+            locked {
+                storedStringReadCount += 1
+                storedPendingReadCount += 1
+                storedReadsOnMainThread.append(Thread.isMainThread)
+            }
+            let timedOut = answers.wait(timeout: .now() + 2) == .timedOut
+            return locked {
+                storedPendingReadCount -= 1
+                storedFinishedReadCount += 1
+                if timedOut {
+                    storedAnswerTimedOut = true
+                    return storedText
+                }
+                let answer = pendingAnswers.isEmpty ? .allow : pendingAnswers.removeFirst()
+                return answer == .allow ? storedText : nil
+            }
+        }
+        set {
+            locked {
+                storedText = newValue
+                storedChangeCount += 1
+            }
+        }
+    }
+
+    var changeCountReadCount: Int { locked { storedChangeCountReadCount } }
+    var stringReadCount: Int { locked { storedStringReadCount } }
+    /// 正停在 getter 里等用户作答的读取数。
+    var pendingReadCount: Int { locked { storedPendingReadCount } }
+    var finishedReadCount: Int { locked { storedFinishedReadCount } }
+    /// 每次读取文字时是否在主线程上，按读取顺序。
+    var readsOnMainThread: [Bool] { locked { storedReadsOnMainThread } }
+    var answerTimedOut: Bool { locked { storedAnswerTimedOut } }
+
+    /// 像用户在别的 App 里复制了文字：内容和计数都变，读取它会触发「允许粘贴」。
+    func copyFromAnotherApp(_ text: String) {
+        locked {
+            storedText = text
+            storedChangeCount += 1
+        }
+    }
+
+    func allowPaste() {
+        locked { pendingAnswers.append(.allow) }
+        answers.signal()
+    }
+
+    func declinePaste() {
+        locked { pendingAnswers.append(.decline) }
+        answers.signal()
+    }
+
+    /// 测试结束时放行仍在等待的读取，不留后台线程停在 getter 里。
+    func allowPendingReads() {
+        for _ in 0..<pendingReadCount {
+            allowPaste()
+        }
+    }
+}
+
+/// 记下首页「粘贴」读取交回的结果；只在主 actor 上读写。
+@MainActor
+private final class ClipboardReadResultRecorder {
+    var results: [ClipboardTextReadResult] = []
 }
 
 private final class FakePhoneRelayWebSocket: RelayWebSocketConnection, @unchecked Sendable {
@@ -290,32 +419,6 @@ final class RelayConnectionTests: XCTestCase {
         try RelayConfiguration(url: "wss://relay.example.com/koala-relay", token: token)
     }
 
-    private func allocateEphemeralClosedLoopbackPort() throws -> UInt16 {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        XCTAssertGreaterThanOrEqual(fd, 0)
-        defer { Darwin.close(fd) }
-        var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = 0
-        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-        let bindResult = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        XCTAssertEqual(bindResult, 0)
-        var boundAddress = sockaddr_in()
-        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let nameResult = withUnsafeMutablePointer(to: &boundAddress) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                getsockname(fd, $0, &length)
-            }
-        }
-        XCTAssertEqual(nameResult, 0)
-        return UInt16(bigEndian: boundAddress.sin_port)
-    }
-
     private func makeLoopbackCredentials(
         usbPort: UInt16,
         includeRelay: Bool = true,
@@ -422,7 +525,9 @@ final class RelayConnectionTests: XCTestCase {
         recorder: USBGraceRecorder,
         pasteboard: SessionPasteboard = UIPasteboard.general,
         batteryStateProvider: (() -> UIDevice.BatteryState)? = { .unknown },
-        audioOutput: MacAudioOutput? = nil
+        audioOutput: MacAudioOutput? = nil,
+        videoDecoderFactory: KoalaSessionClient.VideoDecoderFactory? = nil,
+        legMessageDeliveryQueue: DispatchQueue? = nil
     ) -> KoalaSessionClient {
         KoalaSessionClient(
             hostStore: store,
@@ -435,10 +540,14 @@ final class RelayConnectionTests: XCTestCase {
             clipboardPasteTimeoutSeconds: clipboardPasteTimeoutSeconds,
             legChannelFactory: { leg, _ in
                 recorder.legs.append(leg)
-                let channel = RelayMockClientTransportChannel(remoteDescription: "usb-grace-\(leg.rawValue)")
+                let channel = RelayMockClientTransportChannel(
+                    remoteDescription: "usb-grace-\(leg.rawValue)",
+                    messageDeliveryQueue: legMessageDeliveryQueue
+                )
                 recorder.channels.append(channel)
                 return channel
             },
+            videoDecoderFactory: videoDecoderFactory,
             relayBridgeFactory: { _, _, _, _ in
                 let bridge = RelayMockPhoneBridge()
                 recorder.bridges.append(bridge)
@@ -451,9 +560,17 @@ final class RelayConnectionTests: XCTestCase {
         )
     }
 
+    /// 用真实 VideoToolbox 解码的测试，其通道接收队列用 utility。生产环境的接收队列是 user-interactive，在上面解码并
+    /// `VTDecompressionSessionWaitForAsynchronousFrames` 时，线程性能检查器会报告它在等 VideoToolbox 不带 QoS 的工作线程
+    /// （`docs/subsystems/ios-client.md` 记为已知现象，生产代码保留这个优先级）。这些测试只核对在哪条队列上、按什么顺序解码，
+    /// 与队列优先级无关；用 utility 后这条已知报告不再出现在测试输出里，别处新出现的优先级反转才看得出来。
+    private func makeRealDecoderTestReceiveQueue(label: String) -> DispatchQueue {
+        DispatchQueue(label: label, qos: .utility)
+    }
+
     @MainActor
     private func makeConnectedClipboardSession(
-        pasteboard: FakeSessionPasteboard,
+        pasteboard: SessionPasteboard,
         clipboardPasteTimeoutSeconds: TimeInterval = 2.0
     ) async throws -> (
         client: KoalaSessionClient,
@@ -466,7 +583,7 @@ final class RelayConnectionTests: XCTestCase {
         let suiteName = "KoalaTestSuite.Clipboard.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -1024,7 +1141,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let usbPort = try allocateEphemeralClosedLoopbackPort()
+        let usbPort = try allocateFreeLoopbackTestPort()
         let credentials = try makeLoopbackCredentials(usbPort: usbPort)
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0.12, recorder: recorder)
@@ -1049,7 +1166,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -1075,7 +1192,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -1101,7 +1218,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         store.upsert(from: credentials)
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
@@ -1131,7 +1248,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         store.upsert(from: credentials)
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
@@ -1193,7 +1310,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let knownMacState = store.recordLastKnownMacState(reason: .serviceStopping, for: credentials)
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
@@ -1253,7 +1370,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -1302,7 +1419,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -1348,7 +1465,7 @@ final class RelayConnectionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
         let credentials = try makeLoopbackCredentials(
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             includeRelay: false
         )
         let recorder = USBGraceRecorder()
@@ -1403,7 +1520,7 @@ final class RelayConnectionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
         let credentials = try makeLoopbackCredentials(
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             includeRelay: false
         )
         let recorder = USBGraceRecorder()
@@ -1465,7 +1582,7 @@ final class RelayConnectionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
         let credentials = try makeLoopbackCredentials(
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             includeRelay: false
         )
         let recorder = USBGraceRecorder()
@@ -1515,7 +1632,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0.12, recorder: recorder)
         defer { client.disconnect() }
@@ -1542,7 +1659,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
         defer { client.disconnect() }
@@ -1578,7 +1695,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
         defer { client.disconnect() }
@@ -1607,7 +1724,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0.12, recorder: recorder)
         defer { client.disconnect() }
@@ -1629,13 +1746,76 @@ final class RelayConnectionTests: XCTestCase {
         XCTAssertTrue(client.hasUSBListenerForTesting, "中继兜底期间仍需监听 USB 重新插入")
     }
 
+    /// The app starts the USB listener with the saved Mac's key; after a USB session ends the client asks for the
+    /// listener again without naming a key. That used to count as a different listener and rebuild it, and a Mac
+    /// tunnel that had already reached the old listener was dropped without being closed, so the Mac waited on it
+    /// and the phone stayed on the relay. The listener must stay, and the Mac's next tunnel must get the hello.
+    /// (The tunnel arrives through `LoopbackUSBConnectionSource`, because the simulator drops a test socket's
+    /// connection to the client's own local-only listener before the handler runs.)
+    @MainActor
+    func testUSBSessionEndKeepsTheListenerSoTheNextMacTunnelGetsTheHandshake() async throws {
+        let suiteName = "KoalaTestSuite.USBListenerKept.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        let usbPort = try allocateFreeLoopbackTestPort()
+        let credentials = try makeLoopbackCredentials(usbPort: usbPort)
+        let recorder = USBGraceRecorder()
+        let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0.12, recorder: recorder)
+        defer { client.disconnect() }
+        client.applyPairingCredentials(credentials)
+        try await waitUntil { client.usbListenerState == .ready }
+        let listenerBeforeSession = try XCTUnwrap(client.usbListener)
+        XCTAssertEqual(client.usbListenerCreationCount, 1)
+
+        let usbChannel = RelayMockClientTransportChannel(remoteDescription: "usb-session-before-drop")
+        client.injectUSBIncomingChannelForTesting(usbChannel, secretKey: credentials.secretKey)
+        try await completeMockSession(
+            on: usbChannel,
+            client: client,
+            secretKey: credentials.secretKey,
+            expectedPath: .usb
+        )
+
+        let legsBeforeDrop = recorder.legs.count
+        usbChannel.onDisconnect?(NWError.posix(.ECONNRESET))
+        try await waitUntil { recorder.legs.count == legsBeforeDrop + 1 }
+        XCTAssertTrue(client.usbListener === listenerBeforeSession, "USB 会话结束后不能重建同端口同密钥的监听器")
+        XCTAssertEqual(client.usbListenerCreationCount, 1)
+        XCTAssertEqual(client.usbListenerState, .ready)
+
+        // The Mac's next tunnel, handed over as the listener's connection handler hands it.
+        let source = try LoopbackUSBConnectionSource { [weak client] connection in
+            guard let client else {
+                connection.cancel()
+                return
+            }
+            client.acceptUSBListenerConnection(
+                connection,
+                from: listenerBeforeSession,
+                preferredSecretKey: credentials.secretKey
+            )
+        }
+        defer { source.cancel() }
+        try await waitUntil { source.port != nil }
+        let tunnelPort = try XCTUnwrap(source.port)
+        let mac = try FakeMacTunnelEnd(port: tunnelPort)
+        defer { mac.close() }
+        try await waitUntil {
+            mac.poll()
+            return mac.firstFrameType != nil || mac.isClosedByPhone
+        }
+        XCTAssertFalse(mac.isClosedByPhone, "当前监听器交来的 USB 连接不能被关闭")
+        XCTAssertEqual(mac.firstFrameType, ProtocolMessageType.hello.rawValue, "Mac 的下一条隧道应收到手机的 hello")
+    }
+
     @MainActor
     func testLoopbackWithoutRelayNeverStartsRelayCandidate() async throws {
         let suiteName = "KoalaTestSuite.USBNoRelay.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let usbPort = try allocateEphemeralClosedLoopbackPort()
+        let usbPort = try allocateFreeLoopbackTestPort()
         let credentials = try makeLoopbackCredentials(usbPort: usbPort, includeRelay: false)
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0.03, recorder: recorder)
@@ -1655,7 +1835,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -1679,7 +1859,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
         defer { client.disconnect() }
@@ -1793,6 +1973,7 @@ final class RelayConnectionTests: XCTestCase {
         postWillEnterForeground()
 
         try await waitUntil { pasteboard.stringReadCount == 1 }
+        try await waitForClipboardReadToFinish(session.client)
         XCTAssertEqual(pasteboard.hasStringsReadCount, 1)
         let messages = clipboardMessages(from: session.channel)
         XCTAssertEqual(messages.count, 1)
@@ -1813,6 +1994,7 @@ final class RelayConnectionTests: XCTestCase {
         postWillEnterForeground()
 
         try await waitUntil { pasteboard.hasStringsReadCount == 1 }
+        try await waitForClipboardReadToFinish(session.client)
         XCTAssertEqual(pasteboard.stringReadCount, 0)
         XCTAssertTrue(clipboardMessages(from: session.channel).isEmpty)
     }
@@ -1870,6 +2052,379 @@ final class RelayConnectionTests: XCTestCase {
     }
 
     @MainActor
+    func testClipboardIsNeverReadWithoutAnAuthenticatedSession() async throws {
+        // 回到前台会调用 syncLocalClipboardToMacIfNeeded。没连上 Mac 时读剪贴板会弹出 iOS 的「允许粘贴」提示，
+        // 而读到的文字也无处可发，所以同步时既不读文字，也不读 hasStrings 和计数。
+        let pasteboard = FakeSessionPasteboard()
+        let suiteName = "KoalaTestSuite.ClipboardIdle.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let idleClient = makeUSBGraceClient(
+            store: SavedHostStore(defaults: defaults),
+            defaults: defaults,
+            graceSeconds: 0,
+            recorder: USBGraceRecorder(),
+            pasteboard: pasteboard
+        )
+        pasteboard.simulateExternalText("未连接时复制的文字")
+        // 客户端创建时会读一次计数作为起点；读计数不会弹提示，这里只看同步本身有没有再读。
+        let changeCountReadsBefore = pasteboard.changeCountReadCount
+
+        idleClient.syncLocalClipboardToMacIfNeeded(force: false)
+        idleClient.syncLocalClipboardToMacIfNeeded(force: true)
+
+        XCTAssertEqual(pasteboard.stringReadCount, 0, "没有会话时不得读取剪贴板文字")
+        XCTAssertEqual(pasteboard.hasStringsReadCount, 0)
+        XCTAssertEqual(pasteboard.changeCountReadCount, changeCountReadsBefore)
+
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer { session.defaults.removePersistentDomain(forName: session.suiteName) }
+        session.client.disconnect()
+        let readsBefore = pasteboard.stringReadCount
+        let messagesBefore = clipboardMessages(from: session.channel).count
+        pasteboard.simulateExternalText("断开后复制的文字")
+
+        session.client.syncLocalClipboardToMacIfNeeded(force: false)
+
+        XCTAssertEqual(pasteboard.stringReadCount, readsBefore, "断开后回到前台不得读取剪贴板文字")
+        XCTAssertEqual(clipboardMessages(from: session.channel).count, messagesBefore)
+    }
+
+    /// 剪贴板在读取队列上读，读完回到主 actor 处理；等这次读取连同结果处理都结束。
+    @MainActor
+    private func waitForClipboardReadToFinish(_ client: KoalaSessionClient) async throws {
+        try await waitUntil { !client.isClipboardReadInFlightForTesting }
+    }
+
+    private func pingCount(on channel: RelayMockClientTransportChannel) -> Int {
+        channel.sentMessages.filter { $0.messageType == .ping }.count
+    }
+
+    /// 通道上 `v` 加上这组修饰键的按键消息在已发消息里的位置。
+    private func modifiedVIndices(
+        in channel: RelayMockClientTransportChannel,
+        modifiers: InputModifierFlags
+    ) -> [Int] {
+        let messages = channel.sentMessages
+        return messages.indices.filter { index in
+            guard case .inputEvent(.modifiedCharacter(let character, let flags)) = messages[index] else {
+                return false
+            }
+            return character == "v" && flags == modifiers
+        }
+    }
+
+    /// 通道上剪贴板文字消息在已发消息里的位置。
+    private func clipboardTextIndices(in channel: RelayMockClientTransportChannel) -> [Int] {
+        let messages = channel.sentMessages
+        return messages.indices.filter { index in
+            guard case .clipboardText = messages[index] else { return false }
+            return true
+        }
+    }
+
+    private func specialKeyCount(on channel: RelayMockClientTransportChannel) -> Int {
+        channel.sentMessages.filter { message in
+            guard case .inputEvent(.specialKey) = message else { return false }
+            return true
+        }.count
+    }
+
+    /// 2026-12-22 真机：回到前台时 iOS 弹出「允许粘贴」，主线程同步读取剪贴板停了约 3 分钟，心跳停发，Mac 10 秒后结束会话，
+    /// 点「允许粘贴」后文字也没有发出。读取必须在主线程以外等用户作答，等待期间心跳和输入照常发出，作答后文字发给 Mac。
+    @MainActor
+    func testClipboardReadWaitingForPastePermissionKeepsMainActorRunningAndSendsTextAfterAllow() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer {
+            pasteboard.allowPendingReads()
+            session.client.disconnect()
+            session.defaults.removePersistentDomain(forName: session.suiteName)
+        }
+        pasteboard.copyFromAnotherApp("从别的 App 复制的文字")
+
+        postWillEnterForeground()
+
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+        XCTAssertEqual(pasteboard.readsOnMainThread, [false], "剪贴板文字必须在主线程以外读取")
+        XCTAssertEqual(pasteboard.pendingReadCount, 1, "读取应仍在等用户回答「允许粘贴」")
+
+        // 读取还在等作答：主 actor 上的心跳和输入照常发出。
+        let pingsBefore = pingCount(on: session.channel)
+        let keysBefore = specialKeyCount(on: session.channel)
+        session.client.handleOneSecondTelemetryTick()
+        session.client.sendSpecialKey(.returnKey)
+        XCTAssertEqual(pingCount(on: session.channel), pingsBefore + 1, "等作答期间心跳必须照常发出")
+        XCTAssertEqual(specialKeyCount(on: session.channel), keysBefore + 1, "等作答期间输入必须照常发出")
+        XCTAssertEqual(pasteboard.pendingReadCount, 1, "心跳和输入发出时，读取仍在等作答")
+        XCTAssertTrue(clipboardMessages(from: session.channel).isEmpty, "用户作答之前不得发出文字")
+
+        pasteboard.allowPaste()
+
+        try await waitUntil { clipboardMessages(from: session.channel).count == 1 }
+        XCTAssertEqual(clipboardMessages(from: session.channel).map(\.text), ["从别的 App 复制的文字"])
+        XCTAssertFalse(pasteboard.answerTimedOut, "读取应等到测试作答，而不是超时返回")
+        XCTAssertTrue(session.client.connectionState.isConnected)
+    }
+
+    /// 用户点「不允许粘贴」：什么也不发；剪贴板没有再变化时回到前台不再读取，也就不再弹提示。
+    /// 粘贴按钮被拒时提示用户没有粘贴。
+    @MainActor
+    func testDeclinedPastePermissionIsNotAskedAgainUntilTheClipboardChanges() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer {
+            pasteboard.allowPendingReads()
+            session.client.disconnect()
+            session.defaults.removePersistentDomain(forName: session.suiteName)
+        }
+        pasteboard.copyFromAnotherApp("不允许粘贴的文字")
+        let noticeBefore = session.client.windowActionNotice
+
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+        pasteboard.declinePaste()
+        try await waitForClipboardReadToFinish(session.client)
+
+        XCTAssertTrue(clipboardMessages(from: session.channel).isEmpty, "用户不允许粘贴时不得发出任何文字")
+        XCTAssertEqual(session.client.windowActionNotice, noticeBefore, "自动同步被拒时不提示")
+
+        let changeCountReadsBefore = pasteboard.changeCountReadCount
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.changeCountReadCount > changeCountReadsBefore }
+        XCTAssertEqual(pasteboard.stringReadCount, 1, "剪贴板没有再变化，回到前台不得再读取，否则 iOS 会再次弹出提示")
+        XCTAssertFalse(session.client.isClipboardReadInFlightForTesting)
+
+        pasteboard.copyFromAnotherApp("再次复制的文字")
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.stringReadCount == 2 }
+        pasteboard.allowPaste()
+        try await waitUntil { clipboardMessages(from: session.channel).count == 1 }
+        XCTAssertEqual(clipboardMessages(from: session.channel).map(\.text), ["再次复制的文字"])
+
+        session.client.pasteClipboardToMac()
+        try await waitUntil { pasteboard.stringReadCount == 3 }
+        pasteboard.declinePaste()
+        try await waitForClipboardReadToFinish(session.client)
+        XCTAssertEqual(session.client.windowActionNotice?.text, "未允许读取手机剪贴板，未粘贴")
+        XCTAssertTrue(clipboardPasteRequests(from: session.channel).isEmpty)
+        XCTAssertEqual(clipboardMessages(from: session.channel).count, 1)
+        XCTAssertFalse(pasteboard.answerTimedOut)
+    }
+
+    /// 同一时间只读一次：上一次读取还在等用户作答时，自动同步不发起、不记计数，粘贴操作给出提示，都不再读取。
+    @MainActor
+    func testOnlyOneClipboardReadRunsAtATime() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer {
+            pasteboard.allowPendingReads()
+            session.client.disconnect()
+            session.defaults.removePersistentDomain(forName: session.suiteName)
+        }
+        pasteboard.copyFromAnotherApp("第一次复制")
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+        let changeCountReadsWhilePending = pasteboard.changeCountReadCount
+        let noticeBefore = session.client.windowActionNotice
+
+        session.client.syncLocalClipboardToMacIfNeeded(force: false)
+        session.client.syncLocalClipboardToMacIfNeeded(force: true)
+        XCTAssertEqual(session.client.windowActionNotice, noticeBefore, "自动同步不提示")
+        session.client.syncLocalClipboardToMacThenSendModifiedCharacter("v", modifiers: [.command, .shift])
+        XCTAssertEqual(session.client.windowActionNotice?.text, "正在读取手机剪贴板")
+        session.client.windowActionNotice = nil
+        session.client.pasteClipboardToMac()
+        XCTAssertEqual(session.client.windowActionNotice?.text, "正在读取手机剪贴板")
+
+        XCTAssertEqual(pasteboard.stringReadCount, 1, "读取进行中不得再发起第二次读取")
+        XCTAssertEqual(pasteboard.pendingReadCount, 1)
+        XCTAssertEqual(pasteboard.changeCountReadCount, changeCountReadsWhilePending, "读取进行中不记计数")
+        XCTAssertTrue(modifiedVIndices(in: session.channel, modifiers: [.command, .shift]).isEmpty)
+
+        pasteboard.allowPaste()
+        try await waitForClipboardReadToFinish(session.client)
+        XCTAssertEqual(clipboardMessages(from: session.channel).map(\.text), ["第一次复制"])
+        XCTAssertTrue(clipboardPasteRequests(from: session.channel).isEmpty)
+        XCTAssertEqual(pasteboard.stringReadCount, 1)
+    }
+
+    /// 读取期间用户打开「只看不操作」（哪怕随后又关掉）或主动断开：读到的文字直接丢弃，不发也不提示。
+    @MainActor
+    func testClipboardReadIsDiscardedWhenTheUserTurnsOnViewOnlyModeOrDisconnectsDuringIt() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer {
+            pasteboard.allowPendingReads()
+            session.client.disconnect()
+            session.defaults.removePersistentDomain(forName: session.suiteName)
+        }
+        pasteboard.copyFromAnotherApp("切到只看模式前复制")
+        let noticeBefore = session.client.windowActionNotice
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+
+        session.client.isViewOnlyModeEnabled = true
+        session.client.isViewOnlyModeEnabled = false
+        pasteboard.allowPaste()
+        try await waitForClipboardReadToFinish(session.client)
+
+        XCTAssertTrue(clipboardMessages(from: session.channel).isEmpty, "读取期间开过只看模式，读到的文字不得发出")
+        XCTAssertEqual(session.client.windowActionNotice, noticeBefore)
+
+        pasteboard.copyFromAnotherApp("断开前复制")
+        session.client.syncLocalClipboardToMacIfNeeded(force: false)
+        try await waitUntil { pasteboard.stringReadCount == 2 }
+        session.client.disconnect()
+        pasteboard.allowPaste()
+        try await waitForClipboardReadToFinish(session.client)
+
+        XCTAssertTrue(clipboardMessages(from: session.channel).isEmpty, "用户断开后读到的文字不得发出")
+        XCTAssertNil(session.client.windowActionNotice)
+        XCTAssertFalse(pasteboard.answerTimedOut)
+    }
+
+    /// 读取期间会话断了又重连（同一台 Mac）：读到的文字不发给重连后的会话，界面明确提示没有发出；
+    /// 计数恢复到读取前，下次回到前台再读一次并发给当前会话，文字不会无声丢失。
+    @MainActor
+    func testClipboardTextReadWhileTheSessionReconnectsIsDiscardedWithNoticeAndSyncedOnNextReturn() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer {
+            pasteboard.allowPendingReads()
+            session.client.disconnect()
+            session.defaults.removePersistentDomain(forName: session.suiteName)
+        }
+        pasteboard.copyFromAnotherApp("断线前复制的文字")
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+
+        let bridge = try XCTUnwrap(session.recorder.bridges.first)
+        bridge.simulateTerminalError(RelayConnectionError.macOffline)
+        session.channel.onDisconnect?(nil)
+        try await waitUntil { session.client.lastConnectionError != nil }
+        session.client.retryLastDirectConnection()
+        try await waitUntil { session.recorder.channels.count == 2 }
+        let reconnectedChannel = session.recorder.channels[1]
+        try await completeMockSession(
+            on: reconnectedChannel,
+            client: session.client,
+            secretKey: session.credentials.secretKey,
+            expectedPath: .relay
+        )
+        XCTAssertEqual(pasteboard.pendingReadCount, 1, "重连完成时读取仍在等作答")
+
+        pasteboard.allowPaste()
+        try await waitForClipboardReadToFinish(session.client)
+
+        XCTAssertTrue(clipboardMessages(from: session.channel).isEmpty)
+        XCTAssertTrue(
+            clipboardMessages(from: reconnectedChannel).isEmpty,
+            "读取期间会话变了，读到的文字不得发给重连后的会话"
+        )
+        XCTAssertEqual(
+            session.client.windowActionNotice?.text,
+            "连接已变化，手机剪贴板的文字没有发给 Mac"
+        )
+
+        postWillEnterForeground()
+        try await waitUntil { pasteboard.stringReadCount == 2 }
+        pasteboard.allowPaste()
+        try await waitUntil { clipboardMessages(from: reconnectedChannel).count == 1 }
+        XCTAssertEqual(clipboardMessages(from: reconnectedChannel).map(\.text), ["断线前复制的文字"])
+        XCTAssertFalse(pasteboard.answerTimedOut)
+    }
+
+    /// 「粘贴手机剪贴板到 Mac」和外接键盘 ⌘⇧V 同样在主线程以外读取：等作答期间主 actor 照常运行；
+    /// ⌘⇧V 先发剪贴板文字再发按键；用户不允许时按键照常发出。
+    @MainActor
+    func testPasteAndHardwareKeyboardPasteReadOffTheMainThreadAndKeepOrder() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
+        defer {
+            pasteboard.allowPendingReads()
+            session.client.disconnect()
+            session.defaults.removePersistentDomain(forName: session.suiteName)
+        }
+        pasteboard.copyFromAnotherApp("按钮粘贴的文字")
+
+        session.client.pasteClipboardToMac()
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+        let pingsBefore = pingCount(on: session.channel)
+        session.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(pingCount(on: session.channel), pingsBefore + 1, "等作答期间心跳必须照常发出")
+        XCTAssertTrue(clipboardPasteRequests(from: session.channel).isEmpty)
+        pasteboard.allowPaste()
+        try await waitForClipboardReadToFinish(session.client)
+        XCTAssertEqual(clipboardPasteRequests(from: session.channel).map(\.text), ["按钮粘贴的文字"])
+
+        session.client.syncLocalClipboardToMacThenSendModifiedCharacter("v", modifiers: [.command, .shift])
+        try await waitUntil { pasteboard.stringReadCount == 2 }
+        XCTAssertTrue(
+            modifiedVIndices(in: session.channel, modifiers: [.command, .shift]).isEmpty,
+            "读到文字之前不得先发 ⌘⇧V"
+        )
+        pasteboard.allowPaste()
+        try await waitForClipboardReadToFinish(session.client)
+        let textIndex = try XCTUnwrap(clipboardTextIndices(in: session.channel).last)
+        let keyIndex = try XCTUnwrap(modifiedVIndices(in: session.channel, modifiers: [.command, .shift]).last)
+        XCTAssertLessThan(textIndex, keyIndex, "Mac 必须先收到剪贴板文字，再收到 ⌘⇧V")
+        XCTAssertEqual(clipboardMessages(from: session.channel).map(\.text), ["按钮粘贴的文字"])
+
+        session.client.syncLocalClipboardToMacThenSendModifiedCharacter("v", modifiers: [.command, .shift])
+        try await waitUntil { pasteboard.stringReadCount == 3 }
+        pasteboard.declinePaste()
+        try await waitForClipboardReadToFinish(session.client)
+        XCTAssertEqual(modifiedVIndices(in: session.channel, modifiers: [.command, .shift]).count, 2)
+        XCTAssertEqual(clipboardMessages(from: session.channel).count, 1, "用户不允许时不发文字")
+
+        XCTAssertEqual(pasteboard.readsOnMainThread, [false, false, false])
+        XCTAssertFalse(pasteboard.answerTimedOut)
+    }
+
+    /// 首页「粘贴」配对串：不需要会话，同样在主线程以外读取，同一时间只读一次；用户不允许时交回 `.notAllowed`。
+    @MainActor
+    func testPairingPasteReadsTheClipboardOffTheMainThreadWithoutASession() async throws {
+        let pasteboard = BlockingSessionPasteboard()
+        let suiteName = "KoalaTestSuite.ClipboardPairing.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let client = makeUSBGraceClient(
+            store: SavedHostStore(defaults: defaults),
+            defaults: defaults,
+            graceSeconds: 0,
+            recorder: USBGraceRecorder(),
+            pasteboard: pasteboard
+        )
+        defer {
+            pasteboard.allowPendingReads()
+            client.disconnect()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let recorder = ClipboardReadResultRecorder()
+        pasteboard.copyFromAnotherApp("koala://pairing-sample-for-tests")
+
+        XCTAssertTrue(client.readClipboardTextForPairing { recorder.results.append($0) })
+        try await waitUntil { pasteboard.stringReadCount == 1 }
+        XCTAssertEqual(pasteboard.readsOnMainThread, [false], "配对串也必须在主线程以外读取")
+        XCTAssertFalse(
+            client.readClipboardTextForPairing { recorder.results.append($0) },
+            "上一次读取还没结束时不得再读"
+        )
+        XCTAssertTrue(recorder.results.isEmpty)
+
+        pasteboard.allowPaste()
+        try await waitUntil { recorder.results.count == 1 }
+        XCTAssertEqual(recorder.results, [.text("koala://pairing-sample-for-tests")])
+
+        XCTAssertTrue(client.readClipboardTextForPairing { recorder.results.append($0) })
+        try await waitUntil { pasteboard.stringReadCount == 2 }
+        pasteboard.declinePaste()
+        try await waitUntil { recorder.results.count == 2 }
+        XCTAssertEqual(recorder.results.last, .notAllowed)
+        XCTAssertFalse(pasteboard.answerTimedOut)
+    }
+
+    @MainActor
     func testClipboardForceSyncStillReadsAndSendsWhenCountIsUnchanged() async throws {
         let pasteboard = FakeSessionPasteboard()
         let session = try await makeConnectedClipboardSession(pasteboard: pasteboard)
@@ -1879,8 +2434,11 @@ final class RelayConnectionTests: XCTestCase {
         }
         pasteboard.simulateExternalText("T24 显式同步")
 
+        // 同一时间只读一次，所以等第一次读完再发起第二次。
         session.client.syncLocalClipboardToMacIfNeeded(force: false)
+        try await waitForClipboardReadToFinish(session.client)
         session.client.syncLocalClipboardToMacIfNeeded(force: true)
+        try await waitForClipboardReadToFinish(session.client)
 
         XCTAssertEqual(pasteboard.hasStringsReadCount, 2)
         XCTAssertEqual(pasteboard.stringReadCount, 2)
@@ -1901,6 +2459,7 @@ final class RelayConnectionTests: XCTestCase {
         pasteboard.simulateExternalContentWithoutStrings()
 
         session.client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(session.client)
 
         XCTAssertEqual(session.client.windowActionNotice?.text, "手机剪贴板里没有文字")
         XCTAssertEqual(session.channel.sentMessages.count, initialMessageCount)
@@ -1912,7 +2471,9 @@ final class RelayConnectionTests: XCTestCase {
         )
         pasteboard.simulateExternalText(oversizedText)
         session.client.syncLocalClipboardToMacIfNeeded(force: true)
+        try await waitForClipboardReadToFinish(session.client)
         session.client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(session.client)
 
         XCTAssertEqual(session.client.windowActionNotice?.text, "剪贴板文字超过 2 MB，未粘贴")
         XCTAssertEqual(session.channel.sentMessages.count, initialMessageCount)
@@ -1932,6 +2493,7 @@ final class RelayConnectionTests: XCTestCase {
         pasteboard.simulateExternalText("中文 👨‍👩‍👧‍👦\n第二行")
 
         session.client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(session.client)
         let firstRequest = try XCTUnwrap(clipboardPasteRequests(from: session.channel).first)
         XCTAssertNotEqual(session.client.windowActionNotice?.text, "已粘贴到 Mac")
         XCTAssertTrue(commandVMessages(from: session.channel).isEmpty)
@@ -1943,6 +2505,7 @@ final class RelayConnectionTests: XCTestCase {
         XCTAssertTrue(commandVMessages(from: session.channel).isEmpty)
 
         session.client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(session.client)
         let requests = clipboardPasteRequests(from: session.channel)
         XCTAssertEqual(requests.count, 2)
         session.channel.onMessage?(.clipboardPasteResult(ClipboardPasteResultPayload(
@@ -1970,6 +2533,7 @@ final class RelayConnectionTests: XCTestCase {
         }
         pasteboard.simulateExternalText("等待超时")
         session.client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(session.client)
         let request = try XCTUnwrap(clipboardPasteRequests(from: session.channel).first)
 
         try await waitUntil { session.client.windowActionNotice?.text == "Mac 没有及时回应，未确认是否已粘贴" }
@@ -2150,7 +2714,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let output = FakeMacAudioOutput()
         let client = makeUSBGraceClient(
@@ -2189,7 +2753,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let output = FakeMacAudioOutput()
         let client = makeUSBGraceClient(
@@ -2229,7 +2793,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let pasteboard = FakeSessionPasteboard()
         pasteboard.string = "后台队列粘贴"
@@ -2252,6 +2816,7 @@ final class RelayConnectionTests: XCTestCase {
             expectedPath: .relay
         )
         client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(client)
         let pasteRequest = try XCTUnwrap(clipboardPasteRequests(from: channel).first)
         let configuration = try AACAudioEncoder().configuration
         let audioFrame = AudioFramePayload(
@@ -2295,7 +2860,7 @@ final class RelayConnectionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
         let credentials = try makeLoopbackCredentials(
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             includeRelay: false
         )
         let recorder = USBGraceRecorder()
@@ -2368,7 +2933,7 @@ final class RelayConnectionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
         let credentials = try makeLoopbackCredentials(
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             includeRelay: false
         )
         let recorder = USBGraceRecorder()
@@ -2426,6 +2991,7 @@ final class RelayConnectionTests: XCTestCase {
         XCTAssertTrue(client.connectionState.isConnected)
         pasteboard.simulateExternalText("旧 Mac USB 粘贴")
         client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(client)
         XCTAssertEqual(clipboardMessages(from: fallbackChannel).map(\.text), ["旧 Mac USB 粘贴"])
         XCTAssertEqual(commandVMessages(from: fallbackChannel).count, 1)
         XCTAssertTrue(clipboardPasteRequests(from: fallbackChannel).isEmpty)
@@ -2438,7 +3004,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let pasteboard = FakeSessionPasteboard()
         let client = makeUSBGraceClient(
@@ -2492,6 +3058,7 @@ final class RelayConnectionTests: XCTestCase {
         XCTAssertNil(client.lastConnectionError)
         pasteboard.simulateExternalText("旧 Mac 中继粘贴")
         client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(client)
         XCTAssertEqual(clipboardMessages(from: fallbackChannel).map(\.text), ["旧 Mac 中继粘贴"])
         XCTAssertEqual(commandVMessages(from: fallbackChannel).count, 1)
         XCTAssertTrue(clipboardPasteRequests(from: fallbackChannel).isEmpty)
@@ -2504,7 +3071,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let pasteboard = FakeSessionPasteboard()
         let client = makeUSBGraceClient(
@@ -2547,10 +3114,12 @@ final class RelayConnectionTests: XCTestCase {
         )
 
         client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(client)
         XCTAssertTrue(commandVMessages(from: fallbackChannel).isEmpty, "旧 Mac 空剪贴板也不能发送 ⌘V")
         XCTAssertTrue(clipboardMessages(from: fallbackChannel).isEmpty)
         pasteboard.simulateExternalText("协议 3 Mac 旧粘贴")
         client.pasteClipboardToMac()
+        try await waitForClipboardReadToFinish(client)
         XCTAssertEqual(clipboardMessages(from: fallbackChannel).map(\.text), ["协议 3 Mac 旧粘贴"])
         XCTAssertEqual(commandVMessages(from: fallbackChannel).count, 1)
         XCTAssertTrue(clipboardPasteRequests(from: fallbackChannel).isEmpty)
@@ -2563,7 +3132,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -2619,7 +3188,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let sharedUSBPort = try allocateEphemeralClosedLoopbackPort()
+        let sharedUSBPort = try allocateFreeLoopbackTestPort()
         let oldMac = try makeLoopbackCredentials(usbPort: sharedUSBPort, secretByte: 0x11)
         let newMac = try makeLoopbackCredentials(usbPort: sharedUSBPort, secretByte: 0x22)
         XCTAssertEqual(oldMac.host, newMac.host)
@@ -2679,13 +3248,134 @@ final class RelayConnectionTests: XCTestCase {
         XCTAssertEqual(rememberedOldHello.protocolVersion, 3)
     }
 
+    /// A version rejection from a Mac on protocol 9 or later, whose reason code names the Mac's version. The
+    /// text is empty here, so only the code can lead to the retry.
+    private func versionRejectionWithCodeOnly(macVersion: String) -> AuthenticationResultPayload {
+        var rejection = AuthenticationResultPayload(
+            isAuthenticated: false,
+            reason: ProtocolReason(.protocolVersionMismatch, String(ProtocolConstants.protocolVersion), macVersion)
+        )
+        rejection.message = ""
+        return rejection
+    }
+
+    @MainActor
+    func testVersionRejectionCodeFromNewerMacRetriesWithTheVersionInTheCode() async throws {
+        let suiteName = "KoalaTestSuite.ReasonCodeFallback.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
+        let recorder = USBGraceRecorder()
+        let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
+        defer { client.disconnect() }
+        client.applyPairingCredentials(credentials)
+        try await waitUntil { recorder.channels.count == 1 }
+        recorder.channels[0].onReady?()
+        try await waitUntil { recorder.channels[0].sentMessages.contains { $0.messageType == .hello } }
+
+        let macVersion = ProtocolConstants.protocolVersion - 1
+        recorder.channels[0].onMessage?(.authenticationResult(versionRejectionWithCodeOnly(macVersion: String(macVersion))))
+
+        try await waitUntil { recorder.channels.count == 2 }
+        let fallbackChannel = try XCTUnwrap(recorder.channels.dropFirst().first, "the phone did not connect again")
+        fallbackChannel.onReady?()
+        try await waitUntil { fallbackChannel.sentMessages.contains { $0.messageType == .hello } }
+        guard case .hello(let fallbackHello) = fallbackChannel.sentMessages.first(where: { $0.messageType == .hello }) else {
+            return XCTFail("expected the retry's hello")
+        }
+        XCTAssertEqual(fallbackHello.protocolVersion, macVersion)
+        try await completeMockSession(
+            on: fallbackChannel,
+            client: client,
+            secretKey: credentials.secretKey,
+            expectedPath: .relay,
+            startsChannel: false
+        )
+        XCTAssertTrue(client.connectionState.isConnected)
+        XCTAssertNil(client.lastConnectionError)
+    }
+
+    /// A code whose version argument cannot be read is an unknown version: the phone does not retry, even though
+    /// the text names a version it could use, and shows the rejection.
+    @MainActor
+    func testVersionRejectionCodeWithUnreadableVersionFailsWithoutRetrying() async throws {
+        let suiteName = "KoalaTestSuite.ReasonCodeNoFallback.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
+        let recorder = USBGraceRecorder()
+        let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
+        defer { client.disconnect() }
+        client.applyPairingCredentials(credentials)
+        try await waitUntil { recorder.channels.count == 1 }
+        recorder.channels[0].onReady?()
+        try await waitUntil { recorder.channels[0].sentMessages.contains { $0.messageType == .hello } }
+
+        var rejection = AuthenticationResultPayload(
+            isAuthenticated: false,
+            message: PairingSecurityError.protocolVersionMismatch(
+                clientVersion: ProtocolConstants.protocolVersion,
+                serverVersion: 2
+            ).localizedDescription
+        )
+        rejection.reason = ProtocolReason(
+            rawCode: ProtocolReasonCode.protocolVersionMismatch.rawValue,
+            arguments: [String(ProtocolConstants.protocolVersion), "v2"]
+        )
+        recorder.channels[0].onMessage?(.authenticationResult(rejection))
+
+        try await waitUntil { client.lastConnectionError != nil }
+        XCTAssertEqual(recorder.channels.count, 1, "no retry with a version read from the text")
+        XCTAssertEqual(
+            client.lastConnectionError?.message,
+            "连接失败：协议版本不匹配：客户端 v\(ProtocolConstants.protocolVersion)，服务端 vv2"
+        )
+    }
+
+    @MainActor
+    func testUSBVersionRejectionCodeKeepsListenerAndRetriesWithTheVersionInTheCode() async throws {
+        let suiteName = "KoalaTestSuite.USBReasonCodeFallback.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        let credentials = try makeLoopbackCredentials(
+            usbPort: allocateFreeLoopbackTestPort(),
+            includeRelay: false
+        )
+        let recorder = USBGraceRecorder()
+        let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
+        defer { client.disconnect() }
+        client.applyPairingCredentials(credentials)
+        let firstChannel = RelayMockClientTransportChannel(remoteDescription: "new-mac-usb")
+        client.injectUSBIncomingChannelForTesting(firstChannel, secretKey: credentials.secretKey)
+        firstChannel.onReady?()
+        try await waitUntil { firstChannel.sentMessages.contains { $0.messageType == .hello } }
+
+        let macVersion = ProtocolConstants.protocolVersion - 1
+        firstChannel.onMessage?(.authenticationResult(versionRejectionWithCodeOnly(macVersion: String(macVersion))))
+
+        try await waitUntil { firstChannel.didClose }
+        XCTAssertNil(client.lastConnectionError)
+        XCTAssertTrue(client.hasUSBListenerForTesting)
+        let fallbackChannel = RelayMockClientTransportChannel(remoteDescription: "new-mac-usb-retry")
+        client.injectUSBIncomingChannelForTesting(fallbackChannel, secretKey: credentials.secretKey)
+        fallbackChannel.onReady?()
+        try await waitUntil { fallbackChannel.sentMessages.contains { $0.messageType == .hello } }
+        guard case .hello(let fallbackHello) = fallbackChannel.sentMessages.first(where: { $0.messageType == .hello }) else {
+            return XCTFail("expected the USB retry's hello")
+        }
+        XCTAssertEqual(fallbackHello.protocolVersion, macVersion)
+    }
+
     @MainActor
     func testSessionWaitsForDecodedFrameBeforeOperationalAndRecordsConnectionDuration() async throws {
         let suiteName = "KoalaTestSuite.FirstFrameDiagnostics.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(store: store, defaults: defaults, graceSeconds: 0, recorder: recorder)
         defer { client.disconnect() }
@@ -2733,7 +3423,7 @@ final class RelayConnectionTests: XCTestCase {
             useTLS: false,
             serverName: "DiagnosticsTestMac",
             usbAvailable: true,
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             relayConfiguration: relay
         )
         let recorder = USBGraceRecorder()
@@ -2817,7 +3507,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let connector = FakePhoneRelayWebSocketConnector()
         let bridgeBox = WeakPhoneRelayBridgeBox()
         var channels: [RelayMockClientTransportChannel] = []
@@ -2876,7 +3566,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = KoalaSessionClient(
             hostStore: store,
@@ -2945,7 +3635,7 @@ final class RelayConnectionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
-        let credentials = try makeLoopbackCredentials(usbPort: allocateEphemeralClosedLoopbackPort())
+        let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
         let recorder = USBGraceRecorder()
         let client = makeUSBGraceClient(
             store: store,
@@ -3165,10 +3855,16 @@ final class RelayConnectionTests: XCTestCase {
             avccOrHvccData: Data([0x00, 0x00, 0x00, 0x01, 0x65])
         )
 
-        // 1. 当前代次解码失败：正常计入 decodeFailureCount 并请求关键帧
+        // 1. 当前代次解码失败：正常计入 decodeFailureCount 并请求关键帧。参数集之前的帧会被静默丢弃
+        //    （见 VideoParameterSetWait），所以先送一组无效参数集：创建失败请求一次关键帧，之后解不了的帧照常计数。
+        channel.onMessage?(.videoParameterSets(VideoParameterSetsPayload(
+            codec: .h264,
+            parameterSets: [Data([0x00]), Data([0x01])]
+        )))
+        XCTAssertEqual(channel.sentMessages.filter { $0.messageType == .requestKeyframe }.count, 1)
         channel.onMessage?(.videoFrame(unconfiguredFrame))
         XCTAssertEqual(client.decodeFailureCountForTesting, 1)
-        XCTAssertEqual(channel.sentMessages.filter { $0.messageType == .requestKeyframe }.count, 1)
+        XCTAssertEqual(channel.sentMessages.filter { $0.messageType == .requestKeyframe }.count, 2)
 
         // 2. 换代重置后，若在途旧代次解码失败落入 catch，不得计数、不得发 requestKeyframe
         client.replaceDecoderForTesting()
@@ -3201,13 +3897,14 @@ final class RelayConnectionTests: XCTestCase {
     private final class InFlightFailureVideoDecoder: SessionVideoDecoding {
         var onDecodedFrame: ((CVPixelBuffer, VideoFramePayload, UInt32, UInt64) -> Void)?
         var onDecompressionSessionCreated: (() -> Void)?
-        /// 在 `invalidate` 里、在途帧的报错已处理完时同步回调，此时 `replaceDecoder` 还没有返回。
+        /// 在 `invalidate` 里、在途帧的报错已处理完时同步回调，此时这次作废还没有结束。
         var onInFlightFailureHandledDuringInvalidate: (() -> Void)?
 
         private let lock = NSLock()
         private var holdsNextDecode = false
         private var hasInFlightDecode = false
-        private let decodeEntered = DispatchSemaphore(value: 0)
+        private var storedHasEnteredHeldDecode = false
+        private var storedHasFinishedInFlightInvalidate = false
         private let invalidated = DispatchSemaphore(value: 0)
         private let failureHandled = DispatchSemaphore(value: 0)
         private(set) var waitTimedOut = false
@@ -3227,7 +3924,9 @@ final class RelayConnectionTests: XCTestCase {
             hasInFlightDecode = holds
             lock.unlock()
             guard holds else { return nil }
-            decodeEntered.signal()
+            lock.lock()
+            storedHasEnteredHeldDecode = true
+            lock.unlock()
             if invalidated.wait(timeout: .now() + 2) == .timedOut {
                 markTimedOut()
             }
@@ -3246,10 +3945,23 @@ final class RelayConnectionTests: XCTestCase {
                 markTimedOut()
             }
             onInFlightFailureHandledDuringInvalidate?()
+            lock.lock()
+            storedHasFinishedInFlightInvalidate = true
+            lock.unlock()
         }
 
-        func waitUntilDecodeEntered() -> Bool {
-            decodeEntered.wait(timeout: .now() + 2) == .success
+        /// 被选中的那次 `decode` 已拿到解码器、正在等作废。
+        var hasEnteredHeldDecode: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedHasEnteredHeldDecode
+        }
+
+        /// 作废在途帧那次 `invalidate` 已执行完：在途帧的报错已由会话层处理，回调也已执行。
+        var hasFinishedInFlightInvalidate: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedHasFinishedInFlightInvalidate
         }
 
         func markInFlightFailureHandled() {
@@ -3312,18 +4024,20 @@ final class RelayConnectionTests: XCTestCase {
             isKeyframe: false,
             avccOrHvccData: Data([0x00, 0x00, 0x00, 0x01, 0x41])
         )
-        let receiveDone = DispatchGroup()
-        receiveDone.enter()
-        DispatchQueue.global(qos: .userInitiated).async {
+        // 这个假解码器让接收线程等作废队列上的 invalidate，好让报错固定发生在作废期间。作废队列是 utility，
+        // 接收线程若高于它，这次等待就成了测试自己造出的优先级反转，所以这里也用 utility；
+        // 主线程只轮询状态，不阻塞等这两条线程。
+        DispatchQueue.global(qos: .utility).async {
             channelBox.value.onMessage?(.videoFrame(inFlightFrame))
             decoderBox.value.markInFlightFailureHandled()
-            receiveDone.leave()
         }
-        XCTAssertTrue(oldDecoder.waitUntilDecodeEntered(), "在途帧应已进入旧解码器")
+        try await waitUntil(timeout: 2) { oldDecoder.hasEnteredHeldDecode }
+        XCTAssertTrue(oldDecoder.hasEnteredHeldDecode, "在途帧应已进入旧解码器")
 
-        // 2. 主线程换解码器；旧解码器被作废时，在途帧因会话失效报错，并在 invalidate 返回前处理完
+        // 2. 主线程换解码器；旧解码器在作废队列上被作废时，在途帧因会话失效报错，并在 invalidate 返回前处理完
         client.replaceDecoderForTesting()
-        XCTAssertEqual(receiveDone.wait(timeout: .now() + 2), .success)
+        try await waitUntil(timeout: 3) { oldDecoder.hasFinishedInFlightInvalidate }
+        XCTAssertTrue(oldDecoder.hasFinishedInFlightInvalidate, "旧解码器的作废应已执行完")
         XCTAssertFalse(oldDecoder.waitTimedOut, "在途帧必须在换解码器期间报错并处理完，测试的时序才成立")
         XCTAssertEqual(createdDecoders.count, decoderCountBeforeReplacement + 1)
 
@@ -3339,6 +4053,172 @@ final class RelayConnectionTests: XCTestCase {
             keyframeRequestsBefore,
             "旧解码器作废时在途帧的报错不得请求关键帧"
         )
+    }
+
+    private enum DecoderInvalidationPath: String {
+        case usb
+        case lanRaceLeg
+        case relay
+    }
+
+    /// 在一条路径上建立会话，再依次经过三个换解码器的入口：显示源切换调用的 `replaceDecoder`、通道断开和主动断开。
+    /// 每个换下来的解码器都必须在作废队列上作废一次，不在主线程作废；当前解码器不被作废。
+    @MainActor
+    private func runDecoderInvalidationScenario(_ path: DecoderInvalidationPath) async throws {
+        let suiteName = "KoalaTestSuite.DecoderInvalidation.\(path.rawValue).\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        store.isUSBAutoListenEnabled = false
+        let factory = InvalidationRecordingDecoderFactory()
+        let recorder = USBGraceRecorder()
+        let client = makeUSBGraceClient(
+            store: store,
+            defaults: defaults,
+            graceSeconds: 0,
+            recorder: recorder,
+            pasteboard: FakeSessionPasteboard(),
+            videoDecoderFactory: factory.makeDecoder
+        )
+        defer { client.disconnect() }
+
+        let channel: RelayMockClientTransportChannel
+        switch path {
+        case .usb:
+            let secretKey = Data(repeating: 0x5A, count: 32)
+            channel = RelayMockClientTransportChannel(remoteDescription: "decoder-invalidation-usb")
+            client.injectUSBIncomingChannelForTesting(channel, secretKey: secretKey)
+            try await completeMockSession(on: channel, client: client, secretKey: secretKey, expectedPath: .usb)
+        case .lanRaceLeg:
+            let credentials = try makeCredentials(relayConfiguration: makeRelayConfiguration())
+            client.applyPairingCredentials(credentials)
+            try await waitUntil { recorder.legs == [.lan, .relay] && recorder.channels.count == 2 }
+            channel = recorder.channels[0]
+            try await completeMockSession(
+                on: channel,
+                client: client,
+                secretKey: credentials.secretKey,
+                expectedPath: .lan
+            )
+        case .relay:
+            let credentials = try makeLoopbackCredentials(usbPort: allocateFreeLoopbackTestPort())
+            client.applyPairingCredentials(credentials)
+            try await waitUntil { recorder.channels.count == 1 }
+            channel = try XCTUnwrap(recorder.channels.first)
+            try await completeMockSession(
+                on: channel,
+                client: client,
+                secretKey: credentials.secretKey,
+                expectedPath: .relay
+            )
+        }
+
+        let decoderCountWhenConnected = factory.decoders.count
+        // 1. 显示源切换走的就是 replaceDecoder
+        client.replaceDecoderForTesting()
+        // 2. 通道断开
+        try await failMockChannel(channel)
+        try await waitUntil { factory.decoders.count >= decoderCountWhenConnected + 2 }
+        // 3. 主动断开
+        client.disconnect()
+        try await waitUntil { factory.decoders.count >= decoderCountWhenConnected + 3 }
+
+        await assertReplacedDecodersInvalidatedOffMainThread(
+            factory,
+            client: client,
+            minimumReplacedCount: decoderCountWhenConnected + 2,
+            context: path.rawValue
+        )
+    }
+
+    @MainActor
+    func testUSBDecoderReplacementInvalidatesOldDecoderOffMainThread() async throws {
+        try await runDecoderInvalidationScenario(.usb)
+    }
+
+    @MainActor
+    func testLANDecoderReplacementInvalidatesOldDecoderOffMainThread() async throws {
+        try await runDecoderInvalidationScenario(.lanRaceLeg)
+    }
+
+    @MainActor
+    func testRelayDecoderReplacementInvalidatesOldDecoderOffMainThread() async throws {
+        try await runDecoderInvalidationScenario(.relay)
+    }
+
+    /// 旧解码器在作废队列上作废时，VideoToolbox 仍可能交出一帧正在解码的画面。这一帧带旧代次，回到主线程后必须丢弃，
+    /// 界面只显示新解码器的帧。
+    @MainActor
+    func testFrameDeliveredWhileOldDecoderIsInvalidatedOffMainNeverReachesSurface() async throws {
+        let suiteName = "KoalaTestSuite.DecoderInvalidationFrame.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SavedHostStore(defaults: defaults)
+        store.isUSBAutoListenEnabled = false
+        let factory = InvalidationRecordingDecoderFactory()
+        let client = makeUSBGraceClient(
+            store: store,
+            defaults: defaults,
+            graceSeconds: 0,
+            recorder: USBGraceRecorder(),
+            pasteboard: FakeSessionPasteboard(),
+            videoDecoderFactory: factory.makeDecoder
+        )
+        defer { client.disconnect() }
+        let secretKey = Data(repeating: 0x5A, count: 32)
+        let channel = RelayMockClientTransportChannel(remoteDescription: "decoder-invalidation-frame")
+        client.injectUSBIncomingChannelForTesting(channel, secretKey: secretKey)
+        try await completeMockSession(on: channel, client: client, secretKey: secretKey, expectedPath: .usb)
+
+        // 界面上显示过的每一帧都经过这个出口，按显示顺序记下来
+        var presentedBuffers: [CVPixelBuffer] = []
+        client.streamSurfaceView.sampleBufferSinkForTesting = { sampleBuffer in
+            if let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
+                presentedBuffers.append(imageBuffer)
+            }
+        }
+        func frame(_ sequence: UInt64) -> VideoFramePayload {
+            VideoFramePayload(
+                codec: .h264,
+                frameSequenceNumber: sequence,
+                captureTimestampNanoseconds: 0,
+                presentationTimestampMicroseconds: 0,
+                isKeyframe: true,
+                avccOrHvccData: Data([0x00, 0x00, 0x00, 0x01, 0x65])
+            )
+        }
+
+        let oldDecoder = try XCTUnwrap(factory.decoders.last)
+        let staleBuffer = try makeIOSurfacePixelBufferForTesting()
+        oldDecoder.deliverDuringInvalidate(staleBuffer, frame: frame(41))
+        client.replaceDecoderForTesting()
+        await client.waitForDecoderInvalidationsForTesting()
+        XCTAssertEqual(oldDecoder.invalidations.map(\.isMainThread), [false], "旧解码器必须在作废队列上作废")
+
+        // 新解码器的帧在旧帧之后才排进主线程，它显示出来时旧帧回到主线程的那一步已经执行过
+        let newDecoder = try XCTUnwrap(factory.decoders.last)
+        XCTAssertFalse(newDecoder === oldDecoder)
+        let currentBuffer = try makeIOSurfacePixelBufferForTesting()
+        newDecoder.onDecodedFrame?(currentBuffer, frame(42), 0, DispatchTime.now().uptimeNanoseconds)
+        try await waitUntil { presentedBuffers.contains { $0 === currentBuffer } }
+        XCTAssertFalse(
+            presentedBuffers.contains { $0 === staleBuffer },
+            "旧解码器作废时交出的帧不得显示到界面"
+        )
+    }
+
+    private func makeIOSurfacePixelBufferForTesting() throws -> CVPixelBuffer {
+        var pixelBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            16,
+            16,
+            kCVPixelFormatType_32BGRA,
+            [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary,
+            &pixelBuffer
+        )
+        XCTAssertEqual(status, kCVReturnSuccess)
+        return try XCTUnwrap(pixelBuffer)
     }
 
     private enum SingleChannelVideoGatePath: String {
@@ -3402,7 +4282,7 @@ final class RelayConnectionTests: XCTestCase {
         let secretKey = Data(repeating: 0x5A, count: 32)
         let channel = RelayMockClientTransportChannel(
             remoteDescription: "single-channel-\(path.rawValue)",
-            messageDeliveryQueue: DispatchQueue(label: "test.single-channel.\(path.rawValue).receive", qos: .userInteractive)
+            messageDeliveryQueue: makeRealDecoderTestReceiveQueue(label: "test.single-channel.\(path.rawValue).receive")
         )
         var bonjourParameters: NWParameters?
         let client = KoalaSessionClient(
@@ -3842,7 +4722,7 @@ final class RelayConnectionTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SavedHostStore(defaults: defaults)
         let credentials = try makeLoopbackCredentials(
-            usbPort: allocateEphemeralClosedLoopbackPort(),
+            usbPort: allocateFreeLoopbackTestPort(),
             includeRelay: false
         )
         let pasteboard = FakeSessionPasteboard()
@@ -3967,7 +4847,8 @@ final class RelayConnectionTests: XCTestCase {
                 defaults: defaults,
                 graceSeconds: 0,
                 recorder: recorder,
-                pasteboard: FakeSessionPasteboard()
+                pasteboard: FakeSessionPasteboard(),
+                legMessageDeliveryQueue: makeRealDecoderTestReceiveQueue(label: "test.race-video.reject.receive")
             )
             defer { client.disconnect() }
 
@@ -4030,7 +4911,8 @@ final class RelayConnectionTests: XCTestCase {
                 defaults: defaults,
                 graceSeconds: 0,
                 recorder: recorder,
-                pasteboard: FakeSessionPasteboard()
+                pasteboard: FakeSessionPasteboard(),
+                legMessageDeliveryQueue: makeRealDecoderTestReceiveQueue(label: "test.race-video.promote.receive")
             )
             defer { client.disconnect() }
 

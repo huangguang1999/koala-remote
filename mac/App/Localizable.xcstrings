@@ -18,6 +18,17 @@
     "wss://relay.example.com": {
       "shouldTranslate": false
     },
+    "不是合法的 JSON 对象": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "it isn't a valid JSON object"
+          }
+        }
+      }
+    },
     "中继": {
       "extractionState": "manual",
       "localizations": {
@@ -194,6 +205,50 @@
         }
       }
     },
+    "关闭临时文件失败（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the temporary file couldn't be closed (%@)"
+          }
+        }
+      }
+    },
+    "写入失败（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "writing failed (%@)"
+          }
+        }
+      }
+    },
+    "写入提前中断": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "writing stopped early"
+          }
+        }
+      }
+    },
+    "原子替换失败（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the file couldn't be replaced (%@)"
+          }
+        }
+      }
+    },
     "取消": {
       "extractionState": "manual",
       "localizations": {
@@ -212,6 +267,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Optional; leave blank to use no token"
+          }
+        }
+      }
+    },
+    "启用 TLS-PSK 时必须提供有效配对密钥": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TLS-PSK requires a valid pairing key"
           }
         }
       }
@@ -238,6 +304,39 @@
         }
       }
     },
+    "字段值为空（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a field has no value (%@)"
+          }
+        }
+      }
+    },
+    "字段类型不匹配（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a field has the wrong type (%@)"
+          }
+        }
+      }
+    },
+    "安全随机数生成失败（OSStatus=%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't generate secure random bytes (OSStatus=%@)"
+          }
+        }
+      }
+    },
     "完成": {
       "extractionState": "manual",
       "localizations": {
@@ -256,6 +355,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Complete the three steps below to view and control this Mac from your phone."
+          }
+        }
+      }
+    },
+    "密钥文件读写失败：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read or write the key file: %@"
           }
         }
       }
@@ -442,6 +552,50 @@
         }
       }
     },
+    "无法创建临时文件（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a temporary file couldn't be created (%@)"
+          }
+        }
+      }
+    },
+    "无法创建配置目录": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the settings folder couldn't be created"
+          }
+        }
+      }
+    },
+    "无法设置文件权限（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the file's permissions couldn't be set (%@)"
+          }
+        }
+      }
+    },
+    "无法设置配置目录权限（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the settings folder's permissions couldn't be set (%@)"
+          }
+        }
+      }
+    },
     "无法读取中继配置文件": {
       "extractionState": "manual",
       "localizations": {
@@ -493,6 +647,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not configured"
+          }
+        }
+      }
+    },
+    "根对象": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "root object"
           }
         }
       }
@@ -591,6 +756,39 @@
         }
       }
     },
+    "编码失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the settings couldn't be encoded"
+          }
+        }
+      }
+    },
+    "缺少字段 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the %@ field is missing"
+          }
+        }
+      }
+    },
+    "解析失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "it couldn't be parsed"
+          }
+        }
+      }
+    },
     "让手机看到这台 Mac 的画面。": {
       "extractionState": "manual",
       "localizations": {
@@ -679,6 +877,17 @@
         }
       }
     },
+    "配对密钥长度不足：%@ 字节（最少需要 16 字节 / 128 位）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pairing key is too short: %@ bytes (at least 16 bytes / 128 bits are required)"
+          }
+        }
+      }
+    },
     "重新启动服务": {
       "extractionState": "manual",
       "localizations": {
@@ -719,6 +928,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permission needed; click “Settings…”"
+          }
+        }
+      }
+    },
+    "非法端口号：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid port number: %@"
           }
         }
       }

@@ -17,7 +17,7 @@ public enum RelayConfigurationStoreError: Error, Equatable, LocalizedError, Send
     case missingHost
     case unexpectedQueryOrFragment
     case fileReadFailed
-    case invalidJSONFormat(String)
+    case invalidJSONFormat(RelayJSONProblem)
     case writeFailed(String)
 
     public var errorDescription: String? {
@@ -34,8 +34,8 @@ public enum RelayConfigurationStoreError: Error, Equatable, LocalizedError, Send
             return "中继基础地址不应包含查询参数或 # 片段"
         case .fileReadFailed:
             return "无法读取中继配置文件"
-        case .invalidJSONFormat(let safeDetail):
-            return "中继配置文件 JSON 格式无效：\(safeDetail)"
+        case .invalidJSONFormat(let problem):
+            return "中继配置文件 JSON 格式无效：\(problem.chineseText)"
         case .writeFailed(let detail):
             return "保存中继配置失败：\(detail)"
         }
@@ -59,11 +59,11 @@ public enum RelayConfigurationStoreError: Error, Equatable, LocalizedError, Send
                 return .unexpectedQueryOrFragment
             case .fileReadFailed:
                 return .fileReadFailed
-            case .invalidJSONFormat(let detail):
-                return .invalidJSONFormat(detail)
+            case .invalidJSONFormat(let problem):
+                return .invalidJSONFormat(problem)
             }
         }
-        return .invalidJSONFormat("解析失败")
+        return .invalidJSONFormat(.unparsable)
     }
 }
 
@@ -146,7 +146,7 @@ public struct RelayConfigurationFileStore: Sendable {
             json.append(0x0A) // trailing newline
             encodedData = json
         } catch {
-            throw RelayConfigurationStoreError.writeFailed("编码失败")
+            throw RelayConfigurationStoreError.writeFailed(String(localized: "编码失败"))
         }
 
         let directoryURL = fileURL.deletingLastPathComponent()
@@ -159,12 +159,12 @@ public struct RelayConfigurationFileStore: Sendable {
                     attributes: [.posixPermissions: 0o700]
                 )
             } catch {
-                throw RelayConfigurationStoreError.writeFailed("无法创建配置目录")
+                throw RelayConfigurationStoreError.writeFailed(String(localized: "无法创建配置目录"))
             }
         }
         guard chmod(directoryURL.path, mode_t(0o700)) == 0 else {
             let reason = String(cString: strerror(errno))
-            throw RelayConfigurationStoreError.writeFailed("无法设置配置目录权限（\(reason)）")
+            throw RelayConfigurationStoreError.writeFailed(String(localized: "无法设置配置目录权限（\(reason)）"))
         }
 
         let tempFileURL = directoryURL.appendingPathComponent(
@@ -175,7 +175,7 @@ public struct RelayConfigurationFileStore: Sendable {
         let fd = open(tempPath, O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR)
         guard fd >= 0 else {
             let reason = String(cString: strerror(errno))
-            throw RelayConfigurationStoreError.writeFailed("无法创建临时文件（\(reason)）")
+            throw RelayConfigurationStoreError.writeFailed(String(localized: "无法创建临时文件（\(reason)）"))
         }
 
         var shouldUnlinkTemp = true
@@ -189,7 +189,7 @@ public struct RelayConfigurationFileStore: Sendable {
             guard fchmod(fd, S_IRUSR | S_IWUSR) == 0 else {
                 let reason = String(cString: strerror(errno))
                 close(fd)
-                throw RelayConfigurationStoreError.writeFailed("无法设置文件权限（\(reason)）")
+                throw RelayConfigurationStoreError.writeFailed(String(localized: "无法设置文件权限（\(reason)）"))
             }
 
             try encodedData.withUnsafeBytes { rawBuffer in
@@ -201,10 +201,10 @@ public struct RelayConfigurationFileStore: Sendable {
                     if written < 0 {
                         if errno == EINTR { continue }
                         let reason = String(cString: strerror(errno))
-                        throw RelayConfigurationStoreError.writeFailed("写入失败（\(reason)）")
+                        throw RelayConfigurationStoreError.writeFailed(String(localized: "写入失败（\(reason)）"))
                     }
                     if written == 0 {
-                        throw RelayConfigurationStoreError.writeFailed("写入提前中断")
+                        throw RelayConfigurationStoreError.writeFailed(String(localized: "写入提前中断"))
                     }
                     totalWritten += written
                 }
@@ -213,7 +213,7 @@ public struct RelayConfigurationFileStore: Sendable {
             _ = fsync(fd)
             guard close(fd) == 0 else {
                 let reason = String(cString: strerror(errno))
-                throw RelayConfigurationStoreError.writeFailed("关闭临时文件失败（\(reason)）")
+                throw RelayConfigurationStoreError.writeFailed(String(localized: "关闭临时文件失败（\(reason)）"))
             }
         } catch {
             _ = close(fd)
@@ -222,7 +222,7 @@ public struct RelayConfigurationFileStore: Sendable {
 
         guard rename(tempPath, fileURL.path) == 0 else {
             let reason = String(cString: strerror(errno))
-            throw RelayConfigurationStoreError.writeFailed("原子替换失败（\(reason)）")
+            throw RelayConfigurationStoreError.writeFailed(String(localized: "原子替换失败（\(reason)）"))
         }
         shouldUnlinkTemp = false
         _ = chmod(fileURL.path, S_IRUSR | S_IWUSR)

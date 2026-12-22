@@ -351,7 +351,7 @@ final class KoalaAppController: ObservableObject {
                 onMenuBarNeedsRefresh?()
             }
         } catch {
-            failAndCleanupServer(newServer, message: error.localizedDescription)
+            failAndCleanupServer(newServer, message: MacStreamServer.localizedStartFailure(error))
         }
     }
 

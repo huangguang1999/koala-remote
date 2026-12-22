@@ -436,6 +436,7 @@ enum ConnectionDiagnosticsTextBuilder {
     }
 
     /// 中继状态字段只允许已知固定文案与带数字的固定模板，其余一律收敛为「未知」。
+    /// 状态文字和这里比对的文字都是手机当前语言的版本（`relayStatusDisplayText`）。
     static func relayStatusSummary(_ rawValue: String) -> String {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
         var fixedValues: Set<String> = [
@@ -443,14 +444,14 @@ enum ConnectionDiagnosticsTextBuilder {
             String(localized: "已配置（待命）"),
             String(localized: "正在连接中继…"),
             String(localized: "已通过中继连接"),
-            RelayConnectionError.macOffline.userFacingMessage,
-            RelayConnectionError.unauthorizedToken.userFacingMessage,
-            RelayConnectionError.invalidRoomIdentifier.userFacingMessage,
-            RelayConnectionError.roomLimitExceeded.userFacingMessage,
-            RelayConnectionError.payloadOrBacklogTooLarge.userFacingMessage,
-            RelayConnectionError.dataBeforePaired.userFacingMessage,
-            RelayConnectionError.unreachable(nil).userFacingMessage,
-            RelayConnectionError.notConfigured.userFacingMessage
+            RelayConnectionError.macOffline.localizedText,
+            RelayConnectionError.unauthorizedToken.localizedText,
+            RelayConnectionError.invalidRoomIdentifier.localizedText,
+            RelayConnectionError.roomLimitExceeded.localizedText,
+            RelayConnectionError.payloadOrBacklogTooLarge.localizedText,
+            RelayConnectionError.dataBeforePaired.localizedText,
+            RelayConnectionError.unreachable(nil).localizedText,
+            RelayConnectionError.notConfigured.localizedText
         ]
         for path in SessionConnectionPath.allCases {
             fixedValues.insert(String(localized: "待命（当前走\(path.localizedTitle)）"))
@@ -458,15 +459,16 @@ enum ConnectionDiagnosticsTextBuilder {
         if fixedValues.contains(trimmed) {
             return trimmed
         }
-        if trimmed.hasPrefix("连不上中继服务器（HTTP ") && trimmed.hasSuffix("）"),
-           let code = Int(trimmed.dropFirst("连不上中继服务器（HTTP ".count).dropLast()),
-           (100...599).contains(code) {
-            return trimmed
-        }
-        if trimmed.hasPrefix("中继连接已断开（代码 "),
-           trimmed.hasSuffix("）"),
-           let code = Int(trimmed.dropFirst("中继连接已断开（代码 ".count).dropLast()) {
-            return RelayConnectionError.unexpectedCloseCode(code).userFacingMessage
+        // 带数字的模板：取出文字里的每一段数字，按它重新生成模板文字，完全一致才保留。
+        for digits in trimmed.split(whereSeparator: { !$0.isASCII || !$0.isNumber }) {
+            guard let code = Int(digits) else { continue }
+            if (100...599).contains(code),
+               RelayConnectionError.unexpectedHTTPStatus(code).localizedText == trimmed {
+                return trimmed
+            }
+            if RelayConnectionError.unexpectedCloseCode(code).localizedText == trimmed {
+                return trimmed
+            }
         }
         return String(localized: "未知")
     }

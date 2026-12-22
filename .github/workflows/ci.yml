@@ -83,6 +83,13 @@ jobs:
           xcodegen --version
           xcodegen generate
 
+      # Argument checks, dry runs with made-up private values and the order of
+      # signing, read from the printed commands. Nothing is built, signed or
+      # notarized; releases are made on a maintainer's Mac (Releases in
+      # docs/code-standards.md). Runs here because the script needs macOS.
+      - name: Test the Mac release script (dry runs)
+        run: bash scripts/tests/test-release-koala-mac-app.sh
+
       - name: Build iOS (unsigned, generic device)
         run: |
           xcodebuild build \
@@ -181,13 +188,20 @@ jobs:
       - name: Test the leak scanner
         run: bash scripts/tests/test-leak-scan.sh
 
+      # website/build.sh fills in the repository, App Store address and ICP
+      # line from the environment; its tests use made-up values only.
+      - name: Test the website build
+        run: bash scripts/tests/test-website-build.sh
+
       # Source guard tests (scripts/guards/README.md): documents name files and
       # tests that exist, the protocol and CLI references match the source,
       # tests use reserved addresses only, the String Catalogs are complete,
-      # and two ratchets. They read the checked-out tree and use no git
-      # command, so they run before the leak scan below, which moves .git
-      # aside in the public repository. They use only the standard library,
-      # so there is no go.sum and no module cache to restore.
+      # the iPhone privacy manifest matches the code, the website and the App
+      # Store text keep their rules, and two ratchets. They read the
+      # checked-out tree and use no git command, so they run before the leak
+      # scan below, which moves .git aside in the public repository. They use
+      # only the standard library, so there is no go.sum and no module cache to
+      # restore.
       - name: Install Go (version from scripts/guards/go.mod)
         uses: actions/setup-go@v7
         with:

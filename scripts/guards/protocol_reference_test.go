@@ -280,12 +280,14 @@ func TestMinimumProtocolVersionsAreInReference(t *testing.T) {
 // Documents state the protocol version in two ways: a backticked constant
 // followed by its value, such as `ProtocolConstants.protocolVersion` (8) or
 // `fileTransferMinimumProtocolVersion` (6, …), and the sentence "current
-// (protocol) version (is) N". Both must match the source. CHANGELOG.md is
-// skipped because it records the versions of earlier releases.
+// (protocol) version (is) N", or in Chinese 「协议版本现为 N」 or
+// 「当前协议版本为 N」. All must match the source. CHANGELOG.md is skipped
+// because it records the versions of earlier releases.
 var (
 	protocolIntConstRe = regexp.MustCompile(`\bstatic\s+let\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*U?Int(?:8|16|32|64)?\s*=\s*([0-9]+)\s*$`)
 	docConstValueRe    = regexp.MustCompile("`(?:ProtocolConstants\\.)?([A-Za-z_][A-Za-z0-9_]*)`\\s*\\(([0-9]+)[,)]")
 	currentVersionRe   = regexp.MustCompile(`(?i)\bcurrent (?:protocol )?version (?:is )?(?:` + "`[^`]*`" + ` )?\(?([0-9]+)\b`)
+	currentVersionZhRe = regexp.MustCompile(`(?:协议版本(?:现为|现在是|当前为|当前是)|当前(?:的)?协议版本(?:为|是))\s*v?([0-9]+)`)
 )
 
 func TestDocumentedProtocolVersionsMatchSource(t *testing.T) {
@@ -322,7 +324,9 @@ func TestDocumentedProtocolVersionsMatchSource(t *testing.T) {
 				t.Errorf("%s:%d: `%s` is given as %d, but the source sets it to %d.\n    fix: write %d.", rel, d.line(m[0]), name, got, want, want)
 			}
 		}
-		for _, m := range currentVersionRe.FindAllStringSubmatchIndex(d.prose, -1) {
+		matches := currentVersionRe.FindAllStringSubmatchIndex(d.prose, -1)
+		matches = append(matches, currentVersionZhRe.FindAllStringSubmatchIndex(d.prose, -1)...)
+		for _, m := range matches {
 			checked++
 			if got, _ := strconv.Atoi(d.prose[m[2]:m[3]]); got != current {
 				t.Errorf("%s:%d: the document says the current protocol version is %d, but ProtocolConstants.protocolVersion is %d.\n    fix: write %d.", rel, d.line(m[0]), got, current, current)
@@ -330,4 +334,29 @@ func TestDocumentedProtocolVersionsMatchSource(t *testing.T) {
 		}
 	}
 	t.Logf("checked %d stated protocol versions", checked)
+}
+
+func TestCurrentVersionSentenceSamples(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		want string
+	}{
+		{"The current protocol version is 10.", "10"},
+		{"current version (9)", "9"},
+		{"协议版本现为 8（最低仍支持 1）", "8"},
+		{"当前协议版本为 v10。", "10"},
+		{"当前的协议版本是 7", "7"},
+		{"核对活动会话 UUID 和当前协议版本，旧会话直接丢弃。", ""},
+		{"协议 8 在认证挑战末尾追加 8 字节", ""},
+	} {
+		got := ""
+		if m := currentVersionRe.FindStringSubmatch(c.text); m != nil {
+			got = m[1]
+		} else if m := currentVersionZhRe.FindStringSubmatch(c.text); m != nil {
+			got = m[1]
+		}
+		if got != c.want {
+			t.Errorf("%q: got version %q, want %q", c.text, got, c.want)
+		}
+	}
 }

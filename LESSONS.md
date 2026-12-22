@@ -1,4 +1,4 @@
-<!-- reviewed-through: 2026-12-20 -->
+<!-- reviewed-through: 2026-12-22 -->
 # Lessons
 
 What earlier changes to Koala got wrong, and the rule that would have caught
@@ -34,39 +34,6 @@ here until they either come back or expire.
 
 ## Lessons
 
-**Measure before calling a test flaky, fix the cause rather than the
-timeout, and when the result depends on an operating system default, let CI
-on that system decide.**
-- Why: a test that fails now and then teaches people to ignore red, and a
-  real regression hides among the reruns.
-- 2026-12-19:
-  `testReplacementDuringPhysicalCaptureStartStopsOldCaptureWithoutOldMessages`
-  failed 4 of 30 runs because the new session's setup block was queued after
-  the drain barrier; draining the setup queue again passed 50 of 50.
-- 2026-12-19: `TestStalledReceiverDoesNotGrowRelayBufferAndTimesOutWith4413`
-  and `TestPingDoesNotKillStalledConnectionBelowWriteTimeout` passed on macOS
-  and failed on Linux CI, which grows loopback socket buffers; the tests now
-  set `SO_RCVBUF` and `SO_SNDBUF` before connecting.
-- 2026-12-20: the first iOS run on the GitHub macOS runner failed two tests
-  that always passed locally. `testDesignSystemLightAndDarkColorTokensAndDynamicTraitResolution`
-  compares Chinese strings, and the runner's simulator is English; the
-  `KoalaiOS` test action in `project.yml` now pins the language to `zh-Hans`
-  and the region to `CN`.
-  `testIOS07DuplicateResultsAndOrdinaryInputBlockedWhileIndependentChannelsWork`
-  took its starting count before the automatic file-list request had been
-  sent, so on a slow machine the count rose by 2. A 0.1 s delay on the file
-  transfer queue failed it 5 of 5 runs; after the test waits for the
-  automatic request it passed 20 of 20 with the delay.
-- 2026-12-20: `testProtocolV5SessionNeverSendsOrAcceptsFileTransferMessages`
-  failed 2 of 150 runs because the failed items and the list error were
-  published in two main-queue blocks; after one block it passed 150 of 150.
-  The listener tests in `KoalaMacAppSupportTests` probed a port by binding
-  port 0 and closing it, and under load another process took it in 10 of
-  900 starts; picking a port below the automatic range failed 0 of 1800.
-- Rules: the flaky-test and operating-system rows in
-  [Tests](docs/code-standards.md#tests).
-- Seen 2× (2026-12-19, 2026-12-20).
-
 **Publish a change that others observe as one step: related values go out
 in one main-queue block, and a replacement is live before what it replaces
 is invalidated.**
@@ -97,7 +64,11 @@ version, a count) changes with the code.**
   `TestDocsTestNamesExist` fail on a path or test name that does not exist,
   and the protocol reference guards compare documented versions with the
   source (see `scripts/guards/README.md`).
-- Seen 1× (2026-12-19).
+- 2026-12-22: a Chinese sentence in `DESIGN.md` still gave 8 as the
+  protocol version at protocol 10, because the version guard matched only
+  English sentences. It now matches
+  the Chinese ones too (`TestCurrentVersionSentenceSamples`).
+- Seen 2× (2026-12-19, 2026-12-22).
 
 **Guards and test data never contain the real values they guard against:
 build scan patterns at run time, use only loopback addresses, documentation
@@ -117,8 +88,101 @@ name.**
   would flag.
 - Seen 1× (2026-12-19).
 
+**Program logic reads codes and numbers, never text written for people.**
+- Why: text gets translated and reworded; a decision that parses it stops
+  working without any error.
+- 2026-12-22: after a version rejection the phone found the Mac's version
+  by looking for 「服务端 v」 in the Chinese text, which a translation would
+  have broken. It now reads the argument of the `protocolVersionMismatch`
+  code and falls back to the text only for a Mac before protocol 9
+  (`testVersionRejectionReadsTheMacVersionFromTheCodeAndFromTheTextOnlyWithoutACode`).
+- Seen 1× (2026-12-22).
+
+**Every protected resource the app can reach, including through a system
+sheet it presents, has its usage description in the Info.plist.**
+- Why: iOS ends the app at once when it touches a protected resource
+  without one, and a simulator test rarely gets there.
+- 2026-12-22: the share sheet offers Save Image for a received picture, and
+  without `NSPhotoLibraryAddUsageDescription` that tap would crash. It was
+  found by reading the Info.plist against the features, not by a test; the
+  text is now in `project.yml` and `ios/Resources/InfoPlist.xcstrings`.
+- Seen 1× (2026-12-22).
+
+**Public text (the privacy policy, the store text, the review notes) states
+only what the code does, and each claim is checked against the code.**
+- Why: App Review and users hold the project to these words, and a claim
+  that is not true is worse than a missing one.
+- 2026-12-22: a draft said the developer runs no server, while the website
+  itself runs on one, and the phone read the clipboard on every return to
+  the foreground even with no Mac connected. The text now says no server
+  runs for the app, and the phone reads the clipboard only while connected
+  (`testClipboardIsNeverReadWithoutAnAuthenticatedSession`).
+- Seen 1× (2026-12-22).
+
+**Shell scripts that print Chinese write `${VAR}`, and their tests run
+under macOS's `/bin/bash` 3.2 as well.**
+- Why: bash 3.2 reads a full-width character right after `$VAR` as part of
+  the name, so the message loses its value; bash 5 does not.
+- 2026-12-22: messages of `scripts/release-koala-mac-app.sh` lost their
+  values under `/bin/bash` 3.2 while it was written;
+  `scripts/tests/test-release-koala-mac-app.sh` now runs every case under
+  both shells.
+- Seen 1× (2026-12-22).
+
+**Anything that can wait for the user, such as a system permission prompt,
+never runs on the main thread.**
+- Why: while the main thread waits, the picture, the heartbeat and input
+  stop, and the other end decides the session is dead.
+- 2026-12-22: reading the clipboard text waits until the user answers the
+  iOS paste prompt. The phone read it on the main thread, so the session
+  froze, the Mac ended the USB session after 10 seconds of silence, and the
+  text was lost. It is now read on a serial background queue
+  (`testClipboardReadWaitingForPastePermissionKeepsMainActorRunningAndSendsTextAfterAllow`).
+- 2026-12-22, same fix: once the main thread stopped waiting, a
+  picture-in-picture stop retry ran while the prompt still kept the app
+  inactive, iOS ignored it, and the small window stayed over the app. When
+  a wait moves off the main thread, check what used to run after it
+  (`testPictureInPictureStillShownWhenTheAppBecomesActiveIsStoppedAgain`).
+- Seen 1× (2026-12-22).
+
+**Every connection has an owner and a deadline: a connection that reaches a
+handler that no longer wants it is closed at once, and one that never
+finishes authentication is closed after a timeout.**
+- Why: a connection that is open but unused looks busy to the side that
+  would otherwise retry, so it never retries.
+- 2026-12-22: the phone rebuilt its USB listener after every USB session,
+  and a Mac tunnel that reached the replaced listener was dropped without
+  being cancelled, which Network.framework keeps open until the app exits.
+  The Mac's silence check covered only authenticated sessions, so it waited
+  on that tunnel and the phone stayed on the relay for minutes with the
+  cable in.
+  `testUSBTunnelWhosePhoneNeverAuthenticatesIsClosedAndTheDeviceIsTunneledAgainWithTheUsualBackoff`,
+  `testConnectionFromAUSBListenerTheClientNoLongerUsesIsClosed`.
+- Seen 1× (2026-12-22).
+
+**When one end closes a session on purpose, it tells the other end why
+before it closes.**
+- Why: a peer that sees only a closed connection treats it as a network
+  failure and reconnects, which can undo the reason for closing.
+- 2026-12-22: when a second phone connected, the Mac closed the first one
+  without a reason; the first phone reconnected and closed the second, and
+  the two phones took turns about every three seconds. The Mac now sends
+  `sessionTakenOver` first on protocol 11
+  (`testProtocol11PhoneTakenOverByAnotherDeviceIsToldBeforeItsChannelCloses`).
+- Seen 1× (2026-12-22).
+
 ## Moved to the code standards
 
+- **Measure before calling a test flaky, fix the cause rather than the
+  timeout, and when the result depends on an operating system default, let
+  CI on that system decide** (Seen 3×: 2026-12-19, 2026-12-20, 2026-12-22).
+  Now in [Tests](docs/code-standards.md#tests). The third time,
+  `UsbmuxdDeviceConnectorRetryTests` measured retry gaps on the wall clock
+  and failed 2 of 20 runs under load; with an injected manual clock it
+  passed 100 of 100, and the iOS tests' port picker failed 13 of 1800
+  starts before it chose ports below the automatic range and 0 of 1800
+  after. No guard: whether a test is flaky only shows by running it many
+  times under load.
 - **A failed read, decode or operation means "unknown": keep what was saved,
   and treat it neither as empty nor as old** (Seen 3×: 2026-12-17,
   2026-12-19, 2026-12-20). Now in

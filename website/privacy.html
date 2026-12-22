@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私政策 · Koala</title>
+<meta name="description" content="Koala 的隐私政策：处理哪些数据、存在哪里、发给谁。Koala 不收集任何数据，没有账号、广告和统计。">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" hreflang="zh-Hans" href="privacy.html">
+<link rel="alternate" hreflang="en" href="en/privacy.html">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html"><img src="assets/koala-icon-192.png" alt="" aria-hidden="true" width="36" height="36">Koala</a>
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        <li><a href="index.html">首页</a></li>
+        <li><a href="index.html#download">下载</a></li>
+        <li><a href="support.html">支持</a></li>
+        <li><a href="privacy.html" aria-current="page">隐私政策</a></li>
+        <li><a href="en/privacy.html" hreflang="en" lang="en">English</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container reading">
+    <div class="page-header">
+      <h1>隐私政策</h1>
+      <p>生效日期：2026 年 12 月 22 日</p>
+      <p>本政策说明 Koala 处理哪些数据、存在哪里、发给谁。它适用于 Koala iPhone App（App Store 名称「Koala 远程」）、Koala Mac 版（菜单栏 App 和命令行服务 <code>koala-mac</code>）、你自己部署的中继 <code>koala-relay</code>，以及本网站。</p>
+    </div>
+
+    <div class="prose">
+      <nav class="toc" aria-label="本页目录">
+        <ol>
+          <li><a href="#summary">简要说明</a></li>
+          <li><a href="#iphone">iPhone 上保存的数据</a></li>
+          <li><a href="#mac">Mac 上保存的数据</a></li>
+          <li><a href="#session">连接时传输的数据</a></li>
+          <li><a href="#permissions">权限</a></li>
+          <li><a href="#network">网络连接</a></li>
+          <li><a href="#relay">中继</a></li>
+          <li><a href="#diagnostics">诊断信息</a></li>
+          <li><a href="#apple">Apple 提供的服务</a></li>
+          <li><a href="#website">本网站</a></li>
+          <li><a href="#delete">删除数据</a></li>
+          <li><a href="#children">儿童</a></li>
+          <li><a href="#changes">政策变更</a></li>
+          <li><a href="#contact">联系我们</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="summary">简要说明</h2>
+      <ul>
+        <li>Koala 不收集你的任何数据。没有账号，没有广告，没有统计、分析、追踪或崩溃上报代码。</li>
+        <li>开发者没有为 App 运营任何服务器，也不运营公共中继。你的画面、声音、输入、剪贴板和文件只在你的 iPhone 和你的 Mac 之间传输，开发者收不到。</li>
+        <li>App 只连接你自己的 Mac 和你自己配置的中继，不连接开发者或任何第三方的服务器。</li>
+        <li>App 只使用 Apple 系统自带的框架，不包含任何第三方 SDK。</li>
+        <li>Koala 免费，没有 App 内购买。</li>
+      </ul>
+
+      <h2 id="iphone">iPhone 上保存的数据</h2>
+      <p>下面这些数据只保存在你的 iPhone 上，不会发给开发者。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">数据</th><th scope="col">存在哪里</th><th scope="col">说明</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>每台 Mac 的配对密钥</td>
+              <td>iOS 钥匙串</td>
+              <td>访问权限是「首次解锁后可用、仅限本设备」，不会随备份迁移到其他设备。</td>
+            </tr>
+            <tr>
+              <td>中继地址和令牌（配置了中继时）</td>
+              <td>iOS 钥匙串</td>
+              <td>同上，每台 Mac 一条。</td>
+            </tr>
+            <tr>
+              <td>保存的 Mac 列表</td>
+              <td>App 的设置存储（UserDefaults）</td>
+              <td>名称、地址、端口、是否加密、上次连接时间、USB 设置、上次会话结束的原因。配对密钥只在暂时无法写入钥匙串时留在这里，下次启动会再次尝试转入钥匙串。</td>
+            </tr>
+            <tr>
+              <td>设置</td>
+              <td>App 的设置存储（UserDefaults）</td>
+              <td>上次使用的 Mac、USB 有线自动连接、触控方式、只看不操作、显示尺寸、画质、是否播放 Mac 声音、是否在后台用小窗继续显示。</td>
+            </tr>
+            <tr>
+              <td>安装标识</td>
+              <td>App 的设置存储（UserDefaults）</td>
+              <td>App 第一次用到时随机生成的编号，不来自设备硬件或 Apple 的任何标识。连接时只发给你配对的 Mac，让 Mac 分清是另一台手机接管了连接，还是这台手机换了一条路径重新连上；不发给开发者，也不出现在诊断信息里。删除 App 时一并删除。</td>
+            </tr>
+            <tr>
+              <td>从 Mac 下载的文件</td>
+              <td>App 的文稿目录，在「文件」App 的「我的 iPhone › Koala」里可以看到</td>
+              <td>下载过程中先写到 App 的临时目录，校验通过后才移入文稿目录；失败或取消时删除临时文件。</td>
+            </tr>
+            <tr>
+              <td>要发给 Mac 的文件</td>
+              <td>App 的临时目录</td>
+              <td>你选的文件在发送前复制一份，发送完成、失败或取消后删除；App 启动时也会清理这些临时文件。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>远程解锁的密码不保存，见下文「远程解锁密码」。</p>
+
+      <h2 id="mac">Mac 上保存的数据</h2>
+      <p>下面这些数据只保存在你的 Mac 上，不会发给开发者。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">数据</th><th scope="col">存在哪里</th><th scope="col">说明</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>配对主密钥</td>
+              <td><code>~/Library/Application Support/Koala/pairing.key</code></td>
+              <td>首次启动时生成的 256 位随机密钥，文件只允许你的用户读写。删除它会让所有已配对的手机失效。</td>
+            </tr>
+            <tr>
+              <td>中继配置</td>
+              <td><code>~/.config/koala/relay.json</code></td>
+              <td>中继地址和令牌，由设置窗口写入时文件只允许你的用户读写。</td>
+            </tr>
+            <tr>
+              <td>日志（只有菜单栏 App 写）</td>
+              <td><code>~/Library/Logs/Koala/koala.log</code></td>
+              <td>只在你的 Mac 上。配对密钥、中继令牌和完整的房间号在写入前会被隐去，已知例外见 <a href="https://github.com/<owner>/<repo>/blob/main/SECURITY.md">安全说明</a>。日志不记录文件名。启动时超过 5 MiB 的日志改名为 <code>koala.log.1</code>。</td>
+            </tr>
+            <tr>
+              <td>手机发来的文件</td>
+              <td><code>~/Koala/收件箱</code></td>
+              <td>接收过程中的临时文件在校验通过后才改为正式文件名。</td>
+            </tr>
+            <tr>
+              <td>要发到手机的文件</td>
+              <td><code>~/Koala/发到手机</code></td>
+              <td>只有你放进这个文件夹的文件才会出现在手机的文件列表里。</td>
+            </tr>
+            <tr>
+              <td>菜单栏 App 的设置</td>
+              <td>Mac 的应用设置存储</td>
+              <td>是否完成设置引导、是否已请求过权限、「接电源时不让 Mac 睡眠」、是否已登记为登录时打开。不含密钥。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>命令行服务 <code>koala-mac serve</code> 按设计会在终端打印配对串和二维码，其中包含配对密钥。请不要在共享屏幕或录屏时运行它。</p>
+
+      <h2 id="session">连接时传输的数据</h2>
+      <h3>画面、声音和操作</h3>
+      <p>连接后，Mac 把一块屏幕的画面编码后发给手机：默认是为手机新建的虚拟显示器，也可以是你选的 Mac 现有屏幕。开启「播放 Mac 声音」时，Mac 还会发送系统声音。手机把你的触控、键盘输入和听写得到的文字发给 Mac。Mac 还会发送会话需要的信息，例如光标的形状和位置、是否锁屏、可选的屏幕列表、窗口列表和正在运行的应用（名称和图标）。</p>
+      <p>Koala 不录制、不保存画面和声音。这些数据只在你的手机和 Mac 之间传输：</p>
+      <ul>
+        <li><strong>USB 数据线：</strong>数据只经过你的数据线和 Mac 上的系统服务 usbmuxd。双方先用配对密钥做双向认证，之后的内容在数据线上不加密。</li>
+        <li><strong>局域网：</strong>使用 TLS 1.2 加密，密钥由配对密钥派生。</li>
+        <li><strong>中继：</strong>手机和 Mac 之间运行端到端的 TLS 1.2 加密，中继只转发加密后的字节。</li>
+      </ul>
+
+      <h3>剪贴板</h3>
+      <ul>
+        <li><strong>从 Mac 到手机：</strong>连接期间，你在 Mac 上复制的文字会自动发到手机，并写入手机的剪贴板。</li>
+        <li><strong>从手机到 Mac：</strong>在以下情况下，Koala 会读取手机剪贴板里的文字并发给 Mac：你点「粘贴手机剪贴板到 Mac」按钮；你在外接键盘上按 ⌘V；已连接 Mac 时你切回 Koala，而手机剪贴板里有新的文字。没有连接 Mac 时，Koala 不会读取剪贴板发给 Mac。开启「只看不操作」后，手机不会把剪贴板发给 Mac。iOS 可能会询问你是否允许 Koala 粘贴，你回答之前 Koala 照常运行。如果你回答之前连接断开或重新建立，读到的文字不会发给 Mac，App 会提示没有发出。</li>
+        <li>只处理文字，每次不超过 2 MB。剪贴板的内容不会被保存，也不会发到你的 Mac 以外的任何地方。</li>
+        <li>你在首页点「粘贴」时，Koala 读取剪贴板里的配对串，只用于配对。你点「复制诊断信息」时，Koala 把诊断报告写入剪贴板。</li>
+      </ul>
+
+      <h3>文件</h3>
+      <ul>
+        <li><strong>从手机发给 Mac：</strong>你从「文件」、照片或系统分享菜单里选的文件。照片通过系统的照片选择器选取，Koala 只拿到你选中的那些，不需要照片图库权限。Mac 把文件存到 <code>~/Koala/收件箱</code>，并用 SHA-256 校验文件完整。</li>
+        <li><strong>从 Mac 下载到手机：</strong>手机只能看到和下载 Mac 上 <code>~/Koala/发到手机</code> 文件夹里的文件。</li>
+        <li>日志和诊断信息不包含文件名或路径。</li>
+      </ul>
+
+      <h3 id="unlock">远程解锁密码</h3>
+      <p>你在手机上输入的 Mac 解锁密码不会保存。手机用本次会话派生的密钥（AES-256-GCM）加密后发送，所以即使在不加密的 USB 连接上也不会明文传输。Mac 只在确认屏幕已锁定时解密并输入密码，用完立即从内存里清除，不写入磁盘或日志。</p>
+
+      <h2 id="permissions">权限</h2>
+      <h3>iPhone</h3>
+      <ul>
+        <li><strong>相机：</strong>只在你点「扫码配对」时打开，用来识别 Mac 显示的配对二维码。相机画面不保存，也不发送到任何地方。</li>
+        <li><strong>本地网络：</strong>用来在局域网里通过 Bonjour 发现运行 Koala 的 Mac，并直接连接它。</li>
+        <li><strong>麦克风和语音识别：</strong>Koala 不使用麦克风，也不调用语音识别，所以不会请求这两项权限。Koala 的听写按钮只会打开键盘；之后你点键盘上的麦克风，使用的是 iOS 自带的听写，语音由 Apple 按 <a href="https://www.apple.com.cn/legal/privacy/">Apple 的隐私政策</a>和你在 iOS 中的设置处理。识别出的文字像键盘输入一样发给 Mac。</li>
+        <li><strong>照片：</strong>不请求照片图库权限，见上文「文件」。</li>
+        <li><strong>后台运行：</strong>开启「切到后台时用小窗继续显示」后，Koala 切到后台时会用画中画小窗继续显示 Mac 的画面。</li>
+      </ul>
+      <h3>Mac</h3>
+      <ul>
+        <li><strong>屏幕录制：</strong>采集要发给手机的屏幕画面和系统声音。</li>
+        <li><strong>辅助功能：</strong>把手机上的点按和键盘输入送到 Mac，移动和归还窗口，以及在锁屏时输入你发来的解锁密码。</li>
+      </ul>
+
+      <h2 id="network">网络连接</h2>
+      <ul>
+        <li>iPhone App 只连接你的 Mac（通过 USB 数据线、局域网和 Bonjour 发现）和你配置的中继。</li>
+        <li>Mac 版只和你的手机连接（通过 USB 数据线，或命令行服务开启局域网监听时通过局域网），以及连接你配置的中继。</li>
+        <li>两端都不连接开发者的服务器，没有更新检查，也没有统计上报。</li>
+        <li>如果你用 <code>koala-mac serve --lan</code> 开启局域网模式，Mac 会在局域网里用电脑名称广播 Koala 服务（<code>_koala._tcp</code>）。同一网络里的设备能看到这个名称，但拿不到配对密钥，也无法连接。</li>
+      </ul>
+
+      <h2 id="relay">中继</h2>
+      <p>开发者不运营公共中继。只有在你自己部署（或使用你信任的人部署的）<code>koala-relay</code> 时，连接才会经过中继。中继无法解密会话内容，但运营中继的人能看到这些连接信息：</p>
+      <ul>
+        <li>连接的时间、传输的字节数，以及手机和 Mac 的 IP 地址；</li>
+        <li>由配对密钥派生出的房间号，它无法反推出配对密钥，<code>koala-relay</code> 的日志只记录前 8 个字符；</li>
+        <li>连接时携带的令牌：中继要验证令牌，所以运营中继的人能拿到它。<code>koala-relay</code> 自身只在内存里保存令牌的 SHA-256 摘要，不把令牌写进日志。</li>
+      </ul>
+      <p><code>koala-relay</code> 的日志每个连接一行，记录房间号的前 8 个字符、角色（Mac 或手机）、IP 地址、开始和结束时间、字节数，以及关闭码和原因。</p>
+
+      <h2 id="diagnostics">诊断信息</h2>
+      <p>诊断信息只在你点「复制诊断信息」时生成，内容固定为：生成时间、App 版本和构建号、iOS 版本、设备型号、当前连接路径、往返延迟、帧率、接收码率、Mac 声音的播放统计、编码格式和刷新率、显示尺寸、是否配置了中继以及是否使用 <code>wss://</code>、中继状态、最近一次已知的 Mac 状态、自动重连次数、本次连接耗时，以及最近 20 条连接事件。</p>
+      <p>报告会隐去配对密钥、中继令牌和中继地址，只写入手机剪贴板，不会发送到任何地方。要不要分享、分享给谁，由你决定；提交问题前请再检查一遍内容。</p>
+
+      <h2 id="apple">Apple 提供的服务</h2>
+      <p>Koala 通过 App Store 分发，下载和更新由 Apple 处理，适用 <a href="https://www.apple.com.cn/legal/privacy/">Apple 的隐私政策</a>。如果你在 iOS 的「设置 › 隐私与安全性 › 分析与改进」里打开了「与 App 开发者共享」，Apple 可能会把崩溃报告等汇总信息提供给开发者。这些数据由 Apple 收集和处理，Koala 自身不收集。</p>
+
+      <h2 id="website">本网站</h2>
+      <p>本网站是纯静态页面：不使用 Cookie，不运行统计或追踪脚本，不从其他网站加载字体、脚本或图片。托管本网站的服务器可能像一般网站一样记录访问日志（IP 地址、访问时间、请求的页面和浏览器信息），这些日志只用于保障网站正常运行和安全，不用于分析或追踪个人。</p>
+
+      <h2 id="delete">删除数据</h2>
+      <ul>
+        <li><strong>iPhone：</strong>在 App 里删除一台保存的 Mac，会同时删除它在钥匙串里的配对密钥和中继设置。删除 App 会删除 App 的设置和文件；钥匙串里的条目由 iOS 管理，删除 App 后可能仍留在设备上，想一并清除时，请先在 App 里删除保存的 Mac，再删除 App。</li>
+        <li><strong>Mac：</strong>退出 Koala 后，删除 <code>~/Library/Application Support/Koala</code>、<code>~/.config/koala</code> 和 <code>~/Library/Logs/Koala</code>。<code>~/Koala</code> 里是你收发的文件，删除前请确认。在「系统设置 › 隐私与安全性」里关掉 Koala 的「屏幕录制」和「辅助功能」权限。</li>
+        <li><strong>中继：</strong>中继的日志和令牌文件由部署中继的人管理。</li>
+      </ul>
+
+      <h2 id="children">儿童</h2>
+      <p>Koala 不面向儿童，也不收集任何人的个人信息。</p>
+
+      <h2 id="changes">政策变更</h2>
+      <p>如果 Koala 处理数据的方式发生变化，我们会更新本页并修改生效日期。本页以前的版本可以在公开的源代码仓库里查看。</p>
+
+      <h2 id="contact">联系我们</h2>
+      <ul>
+        <li>一般问题和隐私问题：在 <a href="https://github.com/<owner>/<repo>/issues">GitHub Issues</a> 提交。请不要在 Issue 里贴配对串、配对二维码、中继令牌或密码。</li>
+        <li>安全问题：请通过 <a href="https://github.com/<owner>/<repo>/security/advisories/new">GitHub Security Advisories</a> 私下报告，不要公开提交。</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <ul>
+      <li><a href="privacy.html">隐私政策</a></li>
+      <li><a href="support.html">支持</a></li>
+      <li><a href="https://github.com/<owner>/<repo>">源代码</a></li>
+      <li><a href="en/privacy.html" hreflang="en" lang="en">English</a></li>
+    </ul>
+    <p>Koala 是开源软件，以 MIT 许可证发布。</p>
+    <p>Apple、iPhone、iPad、Mac、macOS 和 App Store 是 Apple Inc. 在美国及其他国家和地区注册的商标。Koala 与 Apple Inc. 没有关联。</p>
+    <!-- koala:icp:start
+    <p><a href="https://beian.miit.gov.cn/" rel="noopener noreferrer">{{KOALA_ICP_TEXT}}</a></p>
+    koala:icp:end -->
+  </div>
+</footer>
+</body>
+</html>

@@ -32,7 +32,7 @@
 | `4` | `4 B` | `payloadLength` | 负载字节数（上限 `16 MiB`） |
 
 主要消息类型涵盖：
-- **握手与安全**：`hello (0x01)`、`authenticationChallenge (0x02)`、`authenticationResponse (0x03)`、`authenticationResult (0x04)`；协议 7 使用携带初始显示源的 `authenticationResponseWithInitialDisplaySource (0xA5)`，旧协议仍只接受原 `0x03`。协议版本现为 8（最低仍支持 1）；协议 8 在认证挑战末尾追加 8 字节 `keyHint`（见下文「USB 多 Mac 识别」），Mac 只对 `hello.protocolVersion >= 8` 的手机附加，旧版手机收到的字节与协议 7 完全一致。
+- **握手与安全**：`hello (0x01)`、`authenticationChallenge (0x02)`、`authenticationResponse (0x03)`、`authenticationResult (0x04)`；协议 7 使用携带初始显示源的 `authenticationResponseWithInitialDisplaySource (0xA5)`，旧协议仍只接受原 `0x03`。协议版本现为 11（最低仍支持 1）；协议 9 起八种结果消息末尾附带原因代码（`ProtocolReason`），协议 10 新增 Mac 发往手机的 `systemAuthorizationPrompt (0xB0)`，协议 11 在 `authenticationResponseWithInitialDisplaySource` 末尾追加 16 字节安装标识，并新增 Mac 发往手机的 `sessionTakenOver (0x64)`：另一台设备接管会话时，Mac 先通知原来的手机再断开它，原来的手机不再自动重连，详见 `docs/reference.md`；协议 8 在认证挑战末尾追加 8 字节 `keyHint`（见下文「USB 多 Mac 识别」），Mac 只对 `hello.protocolVersion >= 8` 的手机附加，旧版手机收到的字节与协议 7 完全一致。
 - **USB 多 Mac 识别（协议 8）**：`keyHint = HMAC-SHA256(HKDF-SHA256(masterSecret, info = "Koala-KeyHint-v1"), "Koala-KeyHint-v1:" || serverNonce)` 取前 8 字节；hint 密钥独立派生，不复用认证密钥。`AuthenticationChallengePayload` 的 `keyHint: Data?` 有值才编码在 `serverNonce` 之后，解码时有剩余字节才读取且必须正好 8 字节。每次握手 `serverNonce` 不同，所以 `keyHint` 只是当次握手的匹配线索，不是固定标识，也推不出主密钥。手机在 USB 上收到认证挑战后按以下规则选 Mac：
   1. **有 keyHint**：对每台已保存 Mac（以及当前 `activeCredentials`）计算 hint，命中哪台就用哪台的密钥回应，不要求它是最近连过的那台。当前没有已认证会话时，认证成功后把 `activeCredentials`、显示名、`lastKnownMacState`、中继配置都切到这台并更新 `lastConnectedTimestamp`；当前正经中继或局域网连着 Mac A 而 USB 上是 Mac B 时，不打断 A，放弃这次握手并给一次不打扰的提示「USB 上连着「B 的名字」，要切换请在设置里选它」，同一次插线不重复提示；没有任何一台匹配时不发送任何认证响应，提示「插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码」并停止尝试直到 App 回到前台或重新插线，避免每秒重试的死循环提示。
   2. **无 keyHint（协议 7 旧 Mac）**：先按已保存顺序（最近连过在前）用第一台的密钥；USB 认证失败后下一次握手换下一台的密钥，每台最多一次；全部失败后显示同一条「还没配对」提示并停止轮换，直到回到前台或重新插线。只保存一台 Mac 时行为与之前一致（继续用它的密钥）；多台 Mac 且已有已认证会话时不打断当前会话。
@@ -86,6 +86,7 @@
    - 手机重连时把上次送回的窗口重新拉回，条件是窗口仍在送回后的位置，且人不在 Mac 前：本机键鼠闲置 20 秒以上，或者自手机最后一次输入以来本机没有任何键鼠事件。后一条是必要的，因为手机输入以 HID 事件注入，和本机键鼠共用同一个闲置计时，只看闲置时长会把刚用过手机误判为刚用过 Mac。
 4. **会话存活检测**（`MacStreamServer`、`PosixSocketTransportChannel`）：
    - 手机在前台每秒发一次心跳；Mac 端 10 秒收不到任何消息就主动结束会话。原因是 USB 隧道下手机关闭连接后 usbmuxd 不一定给 Mac 送来 EOF，手机锁屏或切到后台时连接也不会关，单靠 EOF 判断会让虚拟显示器和窗口一直留在看不见的屏幕上。
+   - 任何路径上连接后 16 秒仍未完成认证的连接，Mac 也会关闭（`unauthenticatedSessionTimeoutSeconds`）。手机在每条路径上都比这更早放弃握手（局域网 8 秒、中继 16 秒，都从 Mac 看到连接之前算起；USB 探测在手机接下连接后 4 秒），所以被关闭的只是已经没有手机在握手的连接。USB 隧道关闭后按未认证结束通知 `UsbmuxdDeviceConnector`，Mac 按原有退避重新连 USB。原因是隧道建立后手机一直不说话时（例如手机重建了 USB 监听器，把排队中的连接丢下却没有关闭），Mac 会一直把这台设备当作已连接而不再重试，手机就一直停在中继上。手机端现在也会关闭旧监听器交来的连接，并且 USB 会话结束后不再重建同端口、同密钥的监听器。
    - USB 发送遇到对端不收数据时最多等 5 秒，之后按断开处理。之前的实现在持有写锁的情况下无限轮询，后续所有发送都排在它后面，服务端永远发现不了手机已离开。
    - 手机心跳计时器放在 `.common` 运行循环模式，滚动设置面板时也不会停，避免被误判断开。
 5. **断线重连与局域网/USB 并行回退**（`KoalaSessionClient`）：

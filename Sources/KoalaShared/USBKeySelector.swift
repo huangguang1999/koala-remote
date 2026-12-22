@@ -15,14 +15,32 @@ public struct MacKeyHintCandidate: Equatable, Sendable {
     public var secretKey: Data { credentials.secretKey }
 }
 
+/// What the phone tells the user when it does not use the Mac on the USB cable. The iPhone app shows it in the
+/// phone's language (`ios/StreamCore/SharedErrorText.swift`); `chineseText` is the Simplified Chinese text.
+public enum USBSelectionNotice: Equatable, Sendable {
+    /// The Mac on the cable has not been paired with this phone.
+    case unpaired
+    /// The Mac on the cable is a different paired Mac from the one the phone is connected to.
+    case usbMacDiffers(displayName: String)
+
+    public var chineseText: String {
+        switch self {
+        case .unpaired:
+            return "插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码"
+        case .usbMacDiffers(let displayName):
+            return "USB 上连着「\(displayName)」，要切换请在设置里选它"
+        }
+    }
+}
+
 /// USB 入站握手看到认证挑战后，手机对「用哪把密钥回应 / 放弃」的决定。
 public enum USBKeySelection: Equatable, Sendable {
     /// 用该候选 Mac 的密钥继续握手。
     case use(candidateID: String)
     /// 当前已认证会话属于另一台 Mac：不打断它，放弃这次 USB 握手。`notice` 仅在需要提示时非空。
-    case ignoreActiveSession(activeID: String, usbMacID: String, notice: String?)
+    case ignoreActiveSession(activeID: String, usbMacID: String, notice: USBSelectionNotice?)
     /// 无法确定是哪台 Mac（未配对、轮换全部失败或无法在保护已有会话的前提下判断）：放弃握手。`notice` 仅在需要提示时非空。
-    case abandon(notice: String?)
+    case abandon(notice: USBSelectionNotice?)
 }
 
 /// USB 自动选 Mac 的状态：无 keyHint 时的轮换进度与提示去重。
@@ -50,9 +68,6 @@ public struct USBKeySelectorState: Equatable, Sendable {
 /// 不依赖网络和系统状态的纯逻辑选择器：根据认证挑战里的 `keyHint`（协议 8+）或轮换顺序（协议 7 旧 Mac）
 /// 决定 USB 握手用哪台已配对 Mac 的密钥。规则与 DESIGN.md 中「手机在 USB 上选择 Mac」一致。
 public struct USBKeySelector: Sendable {
-    public static let mismatchNoticeFormat = "USB 上连着「%@」，要切换请在设置里选它"
-    public static let unpairedNotice = "插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码"
-
     public init() {}
 
     /// 判断当前已认证会话是否会阻止这次 USB 握手：只用返回 `.use` 的候选继续，其他情况都放弃。
@@ -80,10 +95,10 @@ public struct USBKeySelector: Sendable {
                 return .abandon(notice: unpairedNoticeIfNeeded(state: &state))
             }
             if let activeID = activeAuthenticatedMacID, activeID != matched.id {
-                let notice: String?
+                let notice: USBSelectionNotice?
                 if state.notifiedMismatchForMacID != matched.id {
                     state.notifiedMismatchForMacID = matched.id
-                    notice = Self.mismatchNotice(displayName: matched.displayName)
+                    notice = .usbMacDiffers(displayName: matched.displayName)
                 } else {
                     notice = nil
                 }
@@ -119,13 +134,9 @@ public struct USBKeySelector: Sendable {
         candidates.contains { !state.rotatedCandidateIDs.contains($0.id) }
     }
 
-    public static func mismatchNotice(displayName: String) -> String {
-        String(format: mismatchNoticeFormat, displayName)
-    }
-
-    private func unpairedNoticeIfNeeded(state: inout USBKeySelectorState) -> String? {
+    private func unpairedNoticeIfNeeded(state: inout USBKeySelectorState) -> USBSelectionNotice? {
         guard !state.notifiedUnpaired else { return nil }
         state.notifiedUnpaired = true
-        return Self.unpairedNotice
+        return .unpaired
     }
 }

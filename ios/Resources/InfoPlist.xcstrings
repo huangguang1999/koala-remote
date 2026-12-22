@@ -1,0 +1,78 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "comment": "Shown when the app asks for camera access. The camera only scans the pairing QR code.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koala uses the camera to scan the pairing QR code shown on your Mac, so it can pair with the Mac over an encrypted connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于扫描 Mac 上显示的配对二维码以完成加密配对。"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "comment": "Shown when the app asks for local network access, which Bonjour discovery and LAN connections need.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koala uses the local network to find the Koala service running on your Mac and connect to it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于在局域网自动发现并连接你的 Mac 上的 Koala 服务。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "comment": "Shown when the app asks to add to the photo library, the first time Save Image is chosen in the share sheet for a file received from the Mac.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koala saves images you received from your Mac to your photo library when you choose Save Image."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于把你从 Mac 收到的图片存到相册。"
+          }
+        }
+      }
+    },
+    "任意文件": {
+      "comment": "CFBundleTypeName of the document type for any file (public.item). The key is the type name itself, as Info.plist localization requires.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any File"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任意文件"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

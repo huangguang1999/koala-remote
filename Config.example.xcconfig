@@ -55,3 +55,13 @@
 // 描述文件名称或 UUID。留空表示不指定。
 // 默认：留空
 // PROVISIONING_PROFILE_SPECIFIER =
+
+// ── Mac 发布（scripts/release-koala-mac-app.sh） ───────────────────────────
+
+// 发布脚本只读下面这一项和上面的 DEVELOPMENT_TEAM，Xcode 构建不使用它；环境变量
+// KOALA_DEVELOPER_ID_IDENTITY 优先。填钥匙串里「Developer ID Application」证书的完整名称
+// 或 SHA-1 指纹，只写字面值，不引用其他设置。发布时还需要 KOALA_MAC_BUNDLE_ID 与之前发给用户的
+// 版本相同。公证用的 App Store Connect API 密钥（.p8）、Key ID 和 Issuer ID 只从环境变量读取，
+// 不写进本文件；.p8 文件放在仓库之外。步骤见 docs/code-standards.md 的「Releasing the Mac app」。
+// 默认：留空（只能做 --unsigned 和 --dry-run）
+// KOALA_DEVELOPER_ID_IDENTITY =

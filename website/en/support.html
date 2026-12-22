@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support · Koala</title>
+<meta name="description" content="Koala frequently asked questions, what to check when it does not connect, and how to report a problem.">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="alternate" hreflang="zh-Hans" href="../support.html">
+<link rel="alternate" hreflang="en" href="support.html">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html"><img src="../assets/koala-icon-192.png" alt="" aria-hidden="true" width="36" height="36">Koala</a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="index.html#download">Download</a></li>
+        <li><a href="support.html" aria-current="page">Support</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="../support.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container reading">
+    <div class="page-header">
+      <h1>Support</h1>
+      <p>Frequently asked questions, what to check when Koala does not connect, and how to report a problem.</p>
+    </div>
+
+    <div class="prose">
+      <nav class="toc" aria-label="On this page">
+        <ol>
+          <li><a href="#faq">Frequently asked questions</a></li>
+          <li><a href="#troubleshooting">When Koala does not connect</a></li>
+          <li><a href="#report">Reporting a problem</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="faq">Frequently asked questions</h2>
+
+      <details>
+        <summary>What do I need to use Koala?</summary>
+        <p>An iPhone with iOS 18 or later, a Mac with macOS 26 or later, and Koala for Mac running on that Mac. Download Koala for Mac from <a href="https://github.com/<owner>/<repo>/releases">GitHub Releases</a>.</p>
+      </details>
+
+      <details>
+        <summary>Does it cost anything? Do I need an account?</summary>
+        <p>Koala is free, has no in-app purchases and has no accounts.</p>
+      </details>
+
+      <details>
+        <summary>Can I control a Windows or Linux computer, or use an iPad?</summary>
+        <p>No. Koala works with Macs only, and the app is designed for iPhone.</p>
+      </details>
+
+      <details>
+        <summary>Can several phones connect to the same Mac at once?</summary>
+        <p>No. The Mac serves one phone at a time, and a new connection ends the previous session. One phone can pair with several Macs and switch between them in Settings.</p>
+      </details>
+
+      <details>
+        <summary>Can I reach my Mac at home when I am out?</summary>
+        <p>Yes, but you provide the route: deploy your own koala-relay (see the <a href="https://github.com/<owner>/<repo>/blob/main/relay/README.md">relay guide</a>), or put the phone and the Mac on the same private virtual network that you set up yourself, and connect as on a local network. Koala has no public relay.</p>
+      </details>
+
+      <details>
+        <summary>Which display does the phone show?</summary>
+        <p>By default the Mac creates a virtual display with the phone's proportions, and the phone shows that display; you can pull Mac windows onto it. You can switch to one of the Mac's existing displays under “Display content” in Settings.</p>
+      </details>
+
+      <details>
+        <summary>Can I hear the Mac's audio?</summary>
+        <p>Yes. Turn on “Play Mac audio” in Settings and the Mac's system audio plays on the phone. Audio goes from the Mac to the phone only; Koala does not use the phone's microphone. Audio stops while Koala is in the background and resumes when you return.</p>
+      </details>
+
+      <details>
+        <summary>How do I move files between the phone and the Mac?</summary>
+        <p>While connected, tap “Send and receive files”. Files from the phone are saved in <code>~/Koala/收件箱</code> (“Inbox”) on the Mac. To get a file from the Mac, put it in <code>~/Koala/发到手机</code> (“Send to Phone”) on the Mac; the phone lists it and can download it into the Files app under On My iPhone › Koala. A file can be up to 2 GB, interrupted transfers do not resume, and leaving the app stops a transfer in progress.</p>
+      </details>
+
+      <details>
+        <summary>Can I use a locked Mac?</summary>
+        <p>Tap “Enter password on phone to unlock” and type the Mac's login password. It is encrypted before it is sent and is never stored. macOS secure input sometimes blocks this kind of typing; then unlock the Mac in person. Windows cannot be pulled or moved while the Mac is locked.</p>
+      </details>
+
+      <details>
+        <summary>Swiping with three fingers does not switch desktops.</summary>
+        <p>The Mac performs this gesture with the Mission Control keyboard shortcuts. In System Settings › Keyboard › Keyboard Shortcuts › Mission Control on the Mac, keep shortcuts such as “Move left a space” and “Move right a space” turned on (they are on by default).</p>
+      </details>
+
+      <details>
+        <summary>How do I unpair, or replace the pairing key?</summary>
+        <p>Deleting a saved Mac on the phone also deletes its pairing key. To unpair every phone, quit Koala on the Mac, delete <code>~/Library/Application Support/Koala/pairing.key</code>, open Koala again to create a new key, and scan the new QR code on each phone.</p>
+      </details>
+
+      <details>
+        <summary>Does Koala collect my data?</summary>
+        <p>No. Your screen, audio, input, clipboard and files travel only between your phone and your Mac, and the developer runs no servers. See the <a href="privacy.html">privacy policy</a>.</p>
+      </details>
+
+      <h2 id="troubleshooting">When Koala does not connect</h2>
+
+      <h3>Check these first</h3>
+      <ol>
+        <li>Koala is running on the Mac: its icon is in the menu bar.</li>
+        <li>Both permissions in the Mac's setup window are on: Screen Recording and Accessibility. If you turned them on and the window has not changed, click “Already turned it on but nothing changed here? Relaunch Koala”.</li>
+        <li>The phone has scanned this Mac's pairing QR code. To scan again, choose “Show Pairing QR Code…” from Koala's menu bar menu.</li>
+        <li>Both sides run the latest version.</li>
+      </ol>
+
+      <h3>USB cable</h3>
+      <ul>
+        <li>Connect the iPhone to the Mac with a cable that carries data. If the iPhone asks “Trust This Computer?”, tap Trust.</li>
+        <li>Open Koala and stay in the app. Check that “Auto-connect over USB” on the home screen is on (it is on by default).</li>
+        <li>If it still does not connect, unplug and reconnect the cable, or choose “Restart Service” from Koala's menu bar menu.</li>
+      </ul>
+
+      <h3>Local network</h3>
+      <ul>
+        <li>The menu bar app does not offer local network connections yet. They need the command-line server <code>koala-mac serve --lan</code> on the Mac; scan the QR code it prints in the terminal.</li>
+        <li>Allow Koala in Settings › Privacy &amp; Security › Local Network on the iPhone.</li>
+        <li>The phone and the Mac are on the same network. Guest networks and some public Wi-Fi networks keep devices apart; use another network or USB.</li>
+        <li>The Mac's firewall allows incoming connections to <code>koala-mac</code>.</li>
+        <li>When you type an address by hand, turn on “Enable TLS-PSK encryption”.</li>
+      </ul>
+
+      <h3>Relay</h3>
+      <ul>
+        <li>In the Mac's setup window, click “Settings…” under “Remote access (relay)”, enter the relay address and token, and click “Save &amp; Relaunch”. Then scan the QR code on the phone again so the phone can use the relay.</li>
+        <li>The relay address must start with <code>wss://</code>; <code>ws://</code> works only for a relay on the same machine, for testing.</li>
+        <li>The token must match the one configured on the relay server. If the phone says the Mac is offline, check that Koala is running on the Mac and can reach the relay.</li>
+        <li>For deploying and troubleshooting the relay, see the <a href="https://github.com/<owner>/<repo>/blob/main/relay/README.md">relay guide</a>.</li>
+      </ul>
+
+      <h3>Connected, but no picture or no response</h3>
+      <ul>
+        <li>No picture: check Screen Recording on the Mac, then relaunch Koala.</li>
+        <li>Taps and typing do nothing: check Accessibility on the Mac, and check whether view-only mode is on (the eye button in the top bar); tap it to leave view-only mode.</li>
+      </ul>
+
+      <h3>The QR code does not scan</h3>
+      <ul>
+        <li>Allow camera access in Settings › Koala on the iPhone.</li>
+        <li>Or copy the pairing string and tap “Paste” on the app's home screen.</li>
+      </ul>
+
+      <h2 id="report">Reporting a problem</h2>
+      <p>Please open an issue on <a href="https://github.com/<owner>/<repo>/issues">GitHub Issues</a> and include:</p>
+      <ul>
+        <li>your iPhone model and iOS version, and your Mac model and macOS version;</li>
+        <li>the Koala versions on the phone and on the Mac;</li>
+        <li>the connection you used (USB, local network or relay);</li>
+        <li>the steps you took, what you expected and what happened;</li>
+        <li>diagnostics: while connected, open Settings, tap “Copy Diagnostics” and paste the text into the issue. Keys and tokens are already left out, but please read it before posting.</li>
+      </ul>
+      <p>Never post a pairing string, a screenshot of a pairing QR code, a relay token or a password in an issue. The Mac's log at <code>~/Library/Logs/Koala/koala.log</code> can help; read it before you share it.</p>
+      <p>Do not report security issues in public. Report them privately through <a href="https://github.com/<owner>/<repo>/security/advisories/new">GitHub Security Advisories</a>.</p>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <ul>
+      <li><a href="privacy.html">Privacy</a></li>
+      <li><a href="support.html">Support</a></li>
+      <li><a href="https://github.com/<owner>/<repo>">Source code</a></li>
+      <li><a href="../support.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+    </ul>
+    <p>Koala is open source software released under the MIT License.</p>
+    <p>Apple, iPhone, iPad, Mac, macOS and App Store are trademarks of Apple Inc., registered in the U.S. and other countries and regions. Koala is not affiliated with Apple Inc.</p>
+    <!-- koala:icp:start
+    <p><a href="https://beian.miit.gov.cn/" rel="noopener noreferrer">{{KOALA_ICP_TEXT}}</a></p>
+    koala:icp:end -->
+  </div>
+</footer>
+</body>
+</html>

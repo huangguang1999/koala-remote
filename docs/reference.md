@@ -235,7 +235,7 @@ is only sent to a peer whose `hello` reports a high enough version.
 
 ### Versions
 
-The current protocol version is `ProtocolConstants.protocolVersion` (9). The
+The current protocol version is `ProtocolConstants.protocolVersion` (11). The
 Mac accepts a `hello` from version `minimumSupportedProtocolVersion` (1) up
 to the current version and rejects anything else.
 
@@ -248,9 +248,18 @@ to the current version and rejects anything else.
 | `displaySourceMinimumProtocolVersion` | 7 | all `displaySource*` messages and `authenticationResponseWithInitialDisplaySource` (`Sources/KoalaShared/DisplaySourceSupport.swift`) |
 | `keyHintMinimumProtocolVersion` | 8 | the 8-byte key hint at the end of `authenticationChallenge` |
 | `reasonCodeMinimumProtocolVersion` | 9 | the reason code at the end of `authenticationResult`, `moveWindowResponse`, `activateApplicationResponse`, `clipboardPasteResult`, `unlockMacResponse`, `displaySourceSelectionResult`, `fileTransferResult` and `fileTransferListResult` (see [Reason codes](#reason-codes)) |
+| `systemAuthorizationPromptMinimumProtocolVersion` | 10 | `systemAuthorizationPrompt` (`Sources/KoalaShared/SystemAuthorizationPrompt.swift`, see [System authorization prompt](#system-authorization-prompt)) |
+| `sessionTakeoverMinimumProtocolVersion` | 11 | `sessionTakenOver` and the 16-byte installation identifier at the end of `authenticationResponseWithInitialDisplaySource` (see [Session takeover](#session-takeover)) |
 
 `relayConfiguration` has no named constant; `handleIncomingMessage` sends it
 only when `hello.protocolVersion >= 2`.
+
+`ProtocolMessageType.minimumPeerProtocolVersion` lists the same minimum for
+every message type in code. `PeerVersionGatedChannel`
+(`Sources/KoalaMacKit/PeerVersionGatedChannel.swift`), which wraps every
+session channel on the Mac, does not send a message to a phone whose `hello`
+reports a lower version, or before a `hello` arrives, and reports
+`MessageNotSentToOlderPeer` to the sender instead.
 
 ### Handshake
 
@@ -263,7 +272,8 @@ The handshake is enforced by `ServerSessionSecurityGate` in
 3. The phone answers with `authenticationResponse` (version 6 and earlier)
    or `authenticationResponseWithInitialDisplaySource` (version 7 and later):
    its own nonce and an HMAC-SHA256 over both nonces with a key derived from
-   the pairing key.
+   the pairing key. From version 11 the response ends with the phone's
+   16-byte installation identifier (see [Session takeover](#session-takeover)).
 4. The Mac verifies the HMAC and sends `authenticationResult` with its own
    HMAC, which the phone verifies. On success the Mac then sends
    `relayConfiguration` (if a relay is configured), `macStatus`, and the
@@ -310,6 +320,7 @@ exists since version 1 and is not gated.
 | `0x61` | `unlockMacRequest` | iPhone → Mac | `UnlockMacRequestPayload` | base | The unlock password sealed with AES-GCM under a per-session key. |
 | `0x62` | `unlockMacResponse` | Mac → iPhone | `UnlockMacResponsePayload` | base | Result of the unlock attempt. |
 | `0x63` | `sessionEnding` | Mac → iPhone | `SessionEndingPayload` | 3 | Why the Mac is about to end the session: sleep, power off, service stopping, or Screen Recording missing. |
+| `0x64` | `sessionTakenOver` | Mac → iPhone | none | 11 | Another device took over the session; the Mac closes this phone's connection next, and the phone does not reconnect on its own. |
 | `0x70` | `relayConfiguration` | Mac → iPhone | `RelayConfigurationPayload` | 2 | Relay URL and token, sent after authentication so that a paired phone learns the relay. |
 | `0x80` | `audioStreamRequest` | iPhone → Mac | `AudioStreamRequestPayload` | 5 | Turns system audio on or off for this session. |
 | `0x81` | `audioConfiguration` | Mac → iPhone | `AudioConfigurationPayload` | 5 | Audio codec (AAC-ELD or AAC-LC) parameters, or why audio is unavailable. |
@@ -328,7 +339,97 @@ exists since version 1 and is not gated.
 | `0xA2` | `displaySourceSelectionRequest` | iPhone → Mac | `DisplaySourceSelectionRequestPayload` | 7 | Switches between the virtual display and a physical display. |
 | `0xA3` | `displaySourceSelectionResult` | Mac → iPhone | `DisplaySourceSelectionResultPayload` | 7 | Outcome of the switch and the source actually in use. |
 | `0xA4` | `displaySourceReady` | iPhone → Mac | `DisplaySourceReadyPayload` | 7 | The phone shows the new source; the Mac turns input back on and sends a keyframe. |
-| `0xA5` | `authenticationResponseWithInitialDisplaySource` | iPhone → Mac | `AuthenticationResponseWithInitialDisplaySourcePayload` | 7 | Replaces `authenticationResponse` from version 7; the HMAC also covers the display source to start with. |
+| `0xA5` | `authenticationResponseWithInitialDisplaySource` | iPhone → Mac | `AuthenticationResponseWithInitialDisplaySourcePayload` | 7 | Replaces `authenticationResponse` from version 7; the HMAC also covers the display source to start with. From version 11 it ends with the phone's installation identifier. |
+| `0xB0` | `systemAuthorizationPrompt` | Mac → iPhone | `SystemAuthorizationPromptPayload` | 10 | A macOS authorization prompt appeared, moved to another display, or closed: the display source that shows it and its frame on that display. |
+
+### Session takeover
+
+The Mac runs one phone session at a time. When a phone authenticates while
+another session is active, `MacStreamServer.activateAuthenticatedSession`
+makes the new session active and ends the old one with
+`MacStreamServer.endReplacedSession` (`Sources/KoalaMacKit/SessionTakeover.swift`).
+Before version 11 the old phone only saw its connection close, took that for
+a dropped connection and reconnected, which took the session back; with two
+phones paired to one Mac the two kept taking it from each other.
+
+- **Installation identifier.** From version 11 the phone ends
+  `authenticationResponseWithInitialDisplaySource` with 16 random bytes that
+  identify this installation of the app (`PhoneInstallationIdentifier` in
+  `ios/StreamCore/PhoneInstallationIdentifier.swift`). The same phone sends
+  the same bytes on USB, the LAN and the relay and on every reconnect. The
+  identifier is not in `hello`: a Mac rejects a payload with bytes it does
+  not expect, and a Mac below version 11 would then fail to decode the
+  `hello` instead of rejecting its version, so the phone could not fall back
+  to the older version. The response goes only to a Mac that answered a
+  version 11 `hello` with a challenge, which a Mac below version 11 never
+  does. The phone does not add the identifier to a response for version 10
+  or lower. The identifier is not covered by the HMAC; it only decides
+  whether the Mac sends `sessionTakenOver`, and the Mac logs at most its
+  first 8 hexadecimal digits.
+- **When the Mac sends `sessionTakenOver`.** `SessionTakeoverPolicy.action`
+  sends it only when the replaced phone is on version 11 or later and sent an
+  identifier, and the new session's identifier differs or is missing (a
+  phone below version 11). A phone that connects again or over another path
+  sends the same identifier and is closed without the message, as before.
+  A phone below version 11 is always closed without it; it would not
+  understand type `0x64`.
+- **Order and deadline.** `SessionTakeoverPolicy.notifyThenClose` sends the
+  message and closes the old connection when the send completes, or after
+  `noticeDeadlineSeconds` (1 second) if it does not, so a stalled link cannot
+  keep the old connection open. The wait runs on a background queue, never
+  on the main queue, a serial queue of the server or under `sessionLock`.
+  Until it closes, `handleAuthenticatedMessage` ignores everything the old
+  session sends, so the old phone cannot resize the new phone's display or
+  get answers.
+- **What the phone does.** `KoalaSessionClient.applySessionTakenOver`
+  (`ios/StreamCore/KoalaSessionClient+SessionTakeover.swift`) ends the
+  session as if the user had disconnected, which stops USB listening, and
+  sets `sessionTakeover`. While it is set the phone makes no connection on
+  its own: no reconnect after the drop, none from the network monitor or on
+  the return to the foreground, and a USB connection the Mac opens is closed
+  without a handshake. The home screen shows that another device took over,
+  with a Reconnect button. The state ends when the user reconnects, enters a
+  pairing string, chooses a Mac, starts USB listening, or disconnects; it is
+  not kept across launches. The notice and the close that follows each
+  queue work on the main actor; whichever runs first applies the takeover
+  (`ChannelAttemptState.sessionTakenOverReceived`).
+
+### System authorization prompt
+
+From version 10 (`systemAuthorizationPromptMinimumProtocolVersion`) the Mac
+tells the phone when a macOS authorization prompt, the password dialog that
+`SecurityAgent` shows, is on screen. Such a prompt is often on the main
+display while the phone shows the virtual display, so the user cannot see
+what the Mac is waiting for.
+
+- **Detection.** While a session runs, `SystemAuthorizationPromptMonitor`
+  (`Sources/KoalaMacKit/SystemAuthorizationPromptMonitor.swift`) reads the
+  on-screen window list about once a second. A window counts as a prompt when
+  its owner is in `SystemAuthorizationPromptDetector.promptOwnerNames`
+  (only `SecurityAgent`), it is visible, and both sides are at least 40 pt.
+  The monitor reads the owner, layer, alpha and bounds of each window, never
+  its title or content.
+- **When it is sent.** Once when a session starts with a prompt already on
+  screen, and then only when the prompt appears, closes, or moves to another
+  display. Moving within one display is not sent.
+- **Payload.** `SystemAuthorizationPromptPayload`: a `Bool` that says whether
+  a prompt is on screen; the display source that shows it as a
+  `DisplaySourceTarget` (a `UInt8` kind and a `UInt32` display identifier,
+  the same identifier as in `displaySourceListResult`, or the virtual display
+  when the prompt is on Koala's own virtual display); a `Bool` for the main
+  display; and the prompt's frame in that display's points as four `Double`
+  values (x, y, width, height). A closed prompt sends the virtual display and
+  zeros, and the receiver ignores them. The phone rejects a payload for an
+  open prompt whose frame is not finite, larger than 16384 pt, or empty.
+- **Older phones.** `PeerVersionGatedChannel` does not send the message to a
+  phone below version 10, which therefore never receives a type code it
+  cannot decode, and the Mac does not start the monitor for such a session.
+- **What the phone does.** It shows a banner. When the prompt is on another
+  display, the banner offers to switch to it with the normal
+  `displaySourceSelectionRequest`; once the phone shows that display, it zooms
+  onto the prompt with the local zoom (2× to 4×). After the prompt closed, a
+  phone that switched from the banner offers to switch back for 6 seconds and
+  never switches back by itself.
 
 ### Reason codes
 
@@ -353,6 +454,13 @@ in `Sources/KoalaShared/ProtocolReason.swift`.
   `hello` arrives. Such a phone receives the version 8 payload byte for byte.
 - **Older Macs.** A Mac before version 9 sends no reason; the phone shows the
   Mac's text as it did before.
+- **Version rejections.** When the Mac rejects the phone's `hello` with
+  code 1, the phone connects again with the Mac's version, the code's second
+  argument. It reads the version from the text only when there is no
+  reason, that is from a Mac before version 9. A second argument that is
+  not a version leaves the version unknown, and the phone does not connect
+  again (`ConnectionErrorFormatter.serverProtocolVersion(ofVersionRejection:)`
+  in `Sources/KoalaShared/ConnectionErrorFormatter.swift`).
 - **Unknown codes.** A code the phone does not know, or a code with the wrong
   number of arguments, is shown as a general message that names the code and
   asks the user to update the app (`ProtocolReason.localizedText` in
@@ -485,8 +593,9 @@ prefix is `koala`.
 | Service `<bundle id>.pairing-secrets.v1` (`SystemPairingSecretStore` in `ios/StreamCore/PairingSecretStore.swift`) | Saved Mac ID | The pairing key in hexadecimal. | No; the diagnostics report passes the key to the redactor as a value to hide. |
 | Service `<bundle id>.relay-configuration.v1` (`SystemRelayKeychainStore` in `ios/StreamCore/RelayKeychainStore.swift`) | Saved Mac ID | Relay URL and optional token. | No; diagnostics show only whether a relay is configured and whether it uses `wss://`. |
 
-`UserDefaults` keys (`SavedHostStore` in `ios/StreamCore/SavedHostStore.swift`
-and `KoalaSessionClient` in `ios/StreamCore/KoalaSessionClient.swift`):
+`UserDefaults` keys (`SavedHostStore` in `ios/StreamCore/SavedHostStore.swift`,
+`KoalaSessionClient` in `ios/StreamCore/KoalaSessionClient.swift` and
+`PhoneInstallationIdentifier` in `ios/StreamCore/PhoneInstallationIdentifier.swift`):
 
 | Key | Contents |
 | --- | --- |
@@ -499,6 +608,7 @@ and `KoalaSessionClient` in `ios/StreamCore/KoalaSessionClient.swift`):
 | `Koala.qualityPreset` | Video quality preset. |
 | `Koala.isMacAudioPlaybackEnabled` | Whether Mac audio plays on the phone. |
 | `Koala.isBackgroundPictureInPictureEnabled` | Whether the stream continues in Picture in Picture in the background. |
+| `Koala.InstallationIdentifier.v1` | A random UUID created on first use, not derived from the hardware or any Apple identifier. From protocol 11 the phone sends its 16 bytes to each Mac it authenticates with, so the Mac can tell another device from this phone connecting again (see [Session takeover](#session-takeover)). A stored value that cannot be read as a UUID is kept, and each launch then uses an identifier of its own. It is not in the diagnostics and is deleted with the app. |
 
 Other state on the phone:
 

@@ -11,17 +11,36 @@ public enum ConnectionErrorFormatter {
         hasReachedReady: Bool = false,
         wasAuthenticated: Bool = false
     ) -> String {
+        message(
+            for: error,
+            isTLS: isTLS,
+            duringAuthentication: duringAuthentication,
+            hasReachedReady: hasReachedReady,
+            wasAuthenticated: wasAuthenticated
+        ).chineseText
+    }
+
+    /// What `format` says about `error`, as a value. `describe` words another error that is inserted as a detail
+    /// (by default its own description); the iPhone app passes a function that words it in the phone's language.
+    public static func message(
+        for error: Error,
+        isTLS: Bool = false,
+        duringAuthentication: Bool = false,
+        hasReachedReady: Bool = false,
+        wasAuthenticated: Bool = false,
+        describe: (Error) -> String = rawErrorText
+    ) -> ConnectionFailureMessage {
         if let relayError = error as? RelayConnectionError {
-            return relayError.userFacingMessage
+            return .relay(relayError)
         }
         if let relayConfigError = error as? RelayConfigurationError {
-            return "中继配置无效：\(relayConfigError.errorDescription ?? "配置解析失败")"
+            return .invalidRelayConfiguration(relayConfigError)
         }
         if let securityError = error as? PairingSecurityError {
-            return formatSecurityError(securityError)
+            return securityErrorMessage(securityError, describe: describe)
         }
         if let transportError = error as? TransportError {
-            return formatTransportError(
+            return transportErrorMessage(
                 transportError,
                 isTLS: isTLS,
                 duringAuthentication: duringAuthentication,
@@ -30,21 +49,22 @@ public enum ConnectionErrorFormatter {
             )
         }
         if let nwError = error as? NWError {
-            return formatNWError(
+            return nwErrorMessage(
                 nwError,
                 isTLS: isTLS,
                 duringAuthentication: duringAuthentication,
                 hasReachedReady: hasReachedReady,
-                wasAuthenticated: wasAuthenticated
+                wasAuthenticated: wasAuthenticated,
+                describe: describe
             )
         }
 
         let nsError = error as NSError
         if nsError.domain == NSPOSIXErrorDomain,
            let posixCode = POSIXErrorCode(rawValue: Int32(nsError.code)) {
-            return formatPOSIXError(
+            return posixErrorMessage(
                 posixCode,
-                rawText: rawErrorText(error),
+                detail: describe(error),
                 isTLS: isTLS,
                 duringAuthentication: duringAuthentication,
                 hasReachedReady: hasReachedReady,
@@ -52,28 +72,34 @@ public enum ConnectionErrorFormatter {
             )
         }
         if nsError.domain == NSOSStatusErrorDomain && (-9899 ... -9800).contains(nsError.code) {
-            return "TLS 或认证失败：配对密钥不匹配，请重新扫码"
+            return .keyMismatch
         }
 
-        return "连接失败：发生未知网络错误（\(rawErrorText(error))）"
+        return .unknownNetworkError(detail: describe(error))
     }
 
     /// 格式化 USB 本地监听器错误：不带「连接失败：」前缀，始终以中文说明为主，英文原文最多附在末尾括号中。
     public static func formatUSBListenerError(_ error: Error, port: UInt16) -> String {
+        usbListenerMessage(for: error, port: port).chineseText
+    }
+
+    /// What `formatUSBListenerError` says about `error`, as a value; `describe` as in `message(for:)`.
+    public static func usbListenerMessage(
+        for error: Error,
+        port: UInt16,
+        describe: (Error) -> String = rawErrorText
+    ) -> ConnectionFailureMessage {
         if isAddressInUse(error) {
-            return "USB 端口 \(port) 被占用，请稍后重试或重启 App"
+            return .usbPortInUse(port: port)
         }
-        if let posix = extractPOSIXErrorCode(error) {
-            switch posix {
-            case .EACCES, .EPERM:
-                return "没有权限监听 USB 端口 \(port)，请检查网络权限或重启 App"
-            case .EADDRNOTAVAIL:
-                return "本机回环地址暂不可用，无法监听 USB 端口 \(port)，请稍后重试"
-            default:
-                return "USB 监听启动异常，请稍后重试或重启 App（\(rawErrorText(error))）"
-            }
+        switch extractPOSIXErrorCode(error) {
+        case .EACCES?, .EPERM?:
+            return .usbPortPermissionDenied(port: port)
+        case .EADDRNOTAVAIL?:
+            return .usbLoopbackUnavailable(port: port)
+        default:
+            return .usbListenerFailed(detail: describe(error))
         }
-        return "USB 监听启动异常，请稍后重试或重启 App（\(rawErrorText(error))）"
     }
 
     public static func isAddressInUse(_ error: Error) -> Bool {
@@ -84,6 +110,26 @@ public enum ConnectionErrorFormatter {
     /// protocol 9 sends only this text; from protocol 9 the reason code says it.
     public static func isProtocolVersionRejection(serverMessage: String) -> Bool {
         serverMessage.contains("协议版本")
+    }
+
+    /// The Mac's protocol version when `result` rejects the phone's `hello` because of the version, so the phone
+    /// can connect again with that version; nil when the rejection has another reason or the version cannot be
+    /// read.
+    ///
+    /// From protocol 9 the rejection carries `ProtocolReasonCode.protocolVersionMismatch`, whose second argument
+    /// is the Mac's version. When a reason is present only the reason counts: an argument that is not a version
+    /// gives nil, never a version read from the text. A Mac before protocol 9 sends only the Chinese text
+    /// "协议版本不匹配：客户端 vN，服务端 vM", which is read as before.
+    public static func serverProtocolVersion(ofVersionRejection result: AuthenticationResultPayload) -> UInt16? {
+        guard !result.isAuthenticated else { return nil }
+        if let reason = result.reason {
+            guard reason.code == .protocolVersionMismatch else { return nil }
+            return UInt16(reason.arguments[1])
+        }
+        let message = result.message
+        guard message.contains("协议版本不匹配"),
+              let markerRange = message.range(of: "服务端 v") else { return nil }
+        return UInt16(message[markerRange.upperBound...].prefix { $0.isNumber })
     }
 
     public static func formatAuthenticationRejection(serverMessage: String) -> String {
@@ -107,111 +153,116 @@ public enum ConnectionErrorFormatter {
         return nil
     }
 
-    private static func formatSecurityError(_ error: PairingSecurityError) -> String {
+    private static func securityErrorMessage(
+        _ error: PairingSecurityError,
+        describe: (Error) -> String
+    ) -> ConnectionFailureMessage {
         switch error {
-        case .invalidPairingString(let detail):
-            return "配对串格式错误：\(detail)"
+        case .invalidPairingString(let problem):
+            return .invalidPairingString(problem)
         case .keyTooShort(let count):
-            return "配对串格式错误：配对密钥长度不足（\(count) 字节，最少需要 16 字节）"
+            return .pairingKeyTooShort(byteCount: count)
         case .authenticationFailed, .serverAuthenticationFailed:
-            return "TLS 或认证失败：配对密钥不匹配，请重新扫码"
+            return .keyMismatch
         case .protocolVersionMismatch(let clientVersion, let serverVersion):
-            return "协议版本不匹配：手机 v\(clientVersion)，Mac v\(serverVersion)"
+            return .protocolVersionMismatch(phoneVersion: clientVersion, macVersion: serverVersion)
         default:
-            return "配对或认证发生异常（\(rawErrorText(error))）"
+            return .pairingFailure(detail: describe(error))
         }
     }
 
-    private static func formatTransportError(
+    private static func transportErrorMessage(
         _ error: TransportError,
         isTLS: Bool,
         duringAuthentication: Bool,
         hasReachedReady: Bool,
         wasAuthenticated: Bool
-    ) -> String {
+    ) -> ConnectionFailureMessage {
         switch error {
         case .connectionTimedOut:
-            return "连接超时：不在同一网络，或者防火墙拦住了"
+            return .timedOut
         case .connectionClosed:
             // 只有连接曾经 ready 且完成认证后，才可能显示「Mac 端结束了连接」。
             if hasReachedReady && wasAuthenticated {
-                return "连接已关闭：Mac 端结束了连接"
+                return .closedByMac
             }
             if !hasReachedReady {
-                return "连接超时：不在同一网络，或者防火墙拦住了"
+                return .timedOut
             }
             if isTLS && duringAuthentication {
-                return "TLS 或认证失败：配对密钥不匹配，请重新扫码"
+                return .keyMismatch
             }
-            return "认证未完成，连接已中断，请确认 Mac 服务正常或重新扫码"
+            return .closedBeforeAuthentication
         case .invalidPort(let port):
-            return "配对串格式错误：端口号无效（\(port)）"
+            return .invalidPort(port)
         case .missingSecretForTLS:
-            return "TLS 或认证失败：配对密钥不匹配，请重新扫码"
+            return .keyMismatch
         case .connectionFailed(let detail):
-            return "连接失败：底层网络建立异常（\(detail)）"
+            return .connectionSetupFailed(detail: detail)
         case .socketWriteFailed(let detail):
-            return "连接中断：数据发送失败（\(detail)）"
+            return .sendFailed(detail: detail)
         }
     }
 
-    private static func formatNWError(
+    private static func nwErrorMessage(
         _ error: NWError,
         isTLS: Bool,
         duringAuthentication: Bool,
         hasReachedReady: Bool,
-        wasAuthenticated: Bool
-    ) -> String {
+        wasAuthenticated: Bool,
+        describe: (Error) -> String
+    ) -> ConnectionFailureMessage {
         switch error {
         case .posix(let code):
-            return formatPOSIXError(
+            return posixErrorMessage(
                 code,
-                rawText: rawErrorText(error),
+                detail: describe(error),
                 isTLS: isTLS,
                 duringAuthentication: duringAuthentication,
                 hasReachedReady: hasReachedReady,
                 wasAuthenticated: wasAuthenticated
             )
         case .dns:
-            return "网络不可达：不在同一网络，或者防火墙拦住了（无法解析主机地址）"
+            return .hostNotResolved
         case .tls:
-            return "TLS 或认证失败：配对密钥不匹配，请重新扫码"
+            return .keyMismatch
         default:
-            return "连接失败：发生未知网络错误（\(rawErrorText(error))）"
+            return .unknownNetworkError(detail: describe(error))
         }
     }
 
-    private static func formatPOSIXError(
+    private static func posixErrorMessage(
         _ code: POSIXErrorCode,
-        rawText: String,
+        detail: String,
         isTLS: Bool,
         duringAuthentication: Bool,
         hasReachedReady: Bool,
         wasAuthenticated: Bool
-    ) -> String {
+    ) -> ConnectionFailureMessage {
         switch code {
         case .ECONNREFUSED:
-            return "连接被拒绝：Mac 服务没运行或端口不对"
+            return .connectionRefused
         case .ETIMEDOUT:
-            return "连接超时：不在同一网络，或者防火墙拦住了"
+            return .timedOut
         case .ENETUNREACH, .EHOSTUNREACH, .ENETDOWN, .EHOSTDOWN, .EADDRNOTAVAIL, .ENETRESET:
-            return "网络不可达：不在同一网络，或者防火墙拦住了"
+            return .networkUnreachable
         case .EADDRINUSE:
-            return "本地端口被占用，请稍后重试或重启 App（\(rawText)）"
+            return .localPortInUse(detail: detail)
         case .ECONNRESET:
             if isTLS && duringAuthentication {
-                return "TLS 或认证失败：配对密钥不匹配，请重新扫码"
+                return .keyMismatch
             }
             if hasReachedReady && wasAuthenticated {
-                return "连接已关闭：Mac 端结束了连接"
+                return .closedByMac
             }
-            return "连接被对端中断，请确认 Mac 服务状态后重试（\(rawText)）"
+            return .resetByPeer(detail: detail)
         default:
-            return "连接失败：网络通信异常（\(rawText)）"
+            return .networkFailure(detail: detail)
         }
     }
 
-    private static func rawErrorText(_ error: Error) -> String {
+    /// An error's own description, or its debug form when it has none.
+    public static func rawErrorText(_ error: Error) -> String {
         let localized = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         if !localized.isEmpty {
             return localized

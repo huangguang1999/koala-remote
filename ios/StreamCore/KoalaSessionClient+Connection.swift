@@ -16,6 +16,8 @@ extension KoalaSessionClient {
         isAutoReconnect: Bool,
         showConnectingState: Bool
     ) {
+        // After a takeover only a user action connects again, and it clears `sessionTakeover` first.
+        guard sessionTakeover == nil else { return }
         guard !forceRelayMode, credentials.relayConfiguration != nil else { return }
         isCurrentNetworkAttemptAutomatic = isAutoReconnect
         guard !isAutoReconnect || !isPhoneNetworkUnavailable else {
@@ -91,6 +93,8 @@ extension KoalaSessionClient {
         isSilentBackoff: Bool = false,
         lanEndpointOverride: NWEndpoint? = nil
     ) {
+        // After a takeover only a user action connects again, and it clears `sessionTakeover` first.
+        guard sessionTakeover == nil else { return }
         let resolvedCredentials = hydrateRelayConfigurationIfAvailable(for: credentials)
         lastKnownMacState = hostStore.lastKnownMacState(for: resolvedCredentials)
         guard !isAutoReconnect || !isPhoneNetworkUnavailable else {
@@ -582,25 +586,22 @@ extension KoalaSessionClient {
     }
 
     private func fallbackProtocolVersion(
-        serverMessage: String,
+        rejection: AuthenticationResultPayload,
         credentials: PairingCredentials
     ) -> UInt16? {
-        guard serverMessage.contains("协议版本不匹配"),
-              let markerRange = serverMessage.range(of: "服务端 v") else { return nil }
-        let versionText = serverMessage[markerRange.upperBound...].prefix { $0.isNumber }
-        guard let serverVersion = UInt16(versionText),
+        guard let serverVersion = ConnectionErrorFormatter.serverProtocolVersion(ofVersionRejection: rejection),
               serverVersion >= ProtocolConstants.minimumSupportedProtocolVersion,
               serverVersion < outboundProtocolVersion(for: credentials) else { return nil }
         return serverVersion
     }
 
     internal func retryWithLowerProtocolIfNeeded(
-        serverMessage: String,
+        rejection: AuthenticationResultPayload,
         credentials: PairingCredentials,
         isAutoReconnect: Bool
     ) -> Bool {
         guard let fallbackVersion = fallbackProtocolVersion(
-            serverMessage: serverMessage,
+            rejection: rejection,
             credentials: credentials
         ) else { return false }
         maximumProtocolVersionByMacIdentifier[protocolVersionMemoryIdentifier(for: credentials)] = fallbackVersion
@@ -613,11 +614,11 @@ extension KoalaSessionClient {
     }
 
     internal func prepareLowerProtocolFallbackForUSBIfNeeded(
-        serverMessage: String,
+        rejection: AuthenticationResultPayload,
         credentials: PairingCredentials
     ) -> Bool {
         guard let fallbackVersion = fallbackProtocolVersion(
-            serverMessage: serverMessage,
+            rejection: rejection,
             credentials: credentials
         ) else { return false }
         maximumProtocolVersionByMacIdentifier[protocolVersionMemoryIdentifier(for: credentials)] = fallbackVersion
@@ -701,7 +702,8 @@ extension KoalaSessionClient {
                         protocolVersion: protocolVersion,
                         serverNonce: sNonce,
                         clientNonce: cNonce,
-                        initialDisplaySource: initialDisplaySourceTarget
+                        initialDisplaySource: initialDisplaySourceTarget,
+                        installationIdentifier: self.installationIdentifier
                     )
                     Task { @MainActor [weak self, weak legContext] in
                         guard let self = self,
@@ -750,7 +752,7 @@ extension KoalaSessionClient {
 
                     guard result.isAuthenticated else {
                         if self.retryWithLowerProtocolIfNeeded(
-                            serverMessage: result.message,
+                            rejection: result,
                             credentials: credentials,
                             isAutoReconnect: isAutoReconnect
                         ) {
@@ -779,7 +781,7 @@ extension KoalaSessionClient {
                     )) ?? false
 
                     guard okServer else {
-                        let message = ConnectionErrorFormatter.format(
+                        let message = ConnectionErrorFormatter.localizedText(
                             PairingSecurityError.serverAuthenticationFailed,
                             isTLS: isTLS,
                             duringAuthentication: true,
@@ -911,12 +913,17 @@ extension KoalaSessionClient {
                     return
                 }
                 channelAttemptState.hasResolvedTerminalFailure = true
+                if channelAttemptState.sessionTakenOverReceived.withLock({ $0 }) {
+                    // The Mac said another device took over before it closed: no reconnect.
+                    self.applySessionTakenOver(on: channel)
+                    return
+                }
 
                 let relayTerminalError = self.activeRelayBridge?.terminalErrorSnapshot as? RelayConnectionError
                 if let relayTerminalError {
                     self.lastRelayConnectionError = relayTerminalError
                 }
-                let activeFailureReason = ConnectionErrorFormatter.format(
+                let activeFailureReason = ConnectionErrorFormatter.localizedText(
                     relayTerminalError ?? error ?? TransportError.connectionClosed,
                     isTLS: isTLS,
                     duringAuthentication: false,
@@ -925,7 +932,7 @@ extension KoalaSessionClient {
                 )
                 self.recordDiagnosticFailure(
                     path: leg.sessionConnectionPath,
-                    reason: relayTerminalError?.userFacingMessage ?? activeFailureReason
+                    reason: relayTerminalError?.localizedText ?? activeFailureReason
                 )
                 self.cancelAuthenticationTimeout()
                 self.recordDisplaySourceDisconnectBeforeConfirmationIfNeeded(reason: activeFailureReason)
@@ -940,7 +947,7 @@ extension KoalaSessionClient {
                     let policy = ConnectionFailureRetryPolicy.fromRelayError(relayTerminalError)
                     if policy != .standard {
                         self.handleDirectConnectionFailure(
-                            message: relayTerminalError.userFacingMessage,
+                            message: relayTerminalError.localizedText,
                             canRetry: self.lastRetryTarget != nil,
                             isAutoReconnect: true,
                             retryPolicy: policy
@@ -991,7 +998,7 @@ extension KoalaSessionClient {
             isAuthOrProtocolRejection = false
         }
 
-        let formattedMessage = ConnectionErrorFormatter.format(
+        let formattedMessage = ConnectionErrorFormatter.localizedText(
             resolvedError,
             isTLS: legContext.isTLS,
             duringAuthentication: true,
@@ -1044,6 +1051,7 @@ extension KoalaSessionClient {
 
     public func retryLastDirectConnection() {
         guard let target = lastRetryTarget else { return }
+        sessionTakeover = nil
         switch target {
         case .credentials(let credentials):
             connectDirect(credentials: credentials, isAutoReconnect: false)
@@ -1152,7 +1160,7 @@ extension KoalaSessionClient {
         } else {
             retryPolicy = .standard
         }
-        let message = ConnectionErrorFormatter.format(
+        let message = ConnectionErrorFormatter.localizedText(
             error,
             isTLS: isTLS,
             duringAuthentication: duringAuthentication,
@@ -1176,7 +1184,7 @@ extension KoalaSessionClient {
         guard lastKnownMacState != nil else { return false }
         switch path {
         case .relay:
-            return message == RelayConnectionError.macOffline.userFacingMessage
+            return message == RelayConnectionError.macOffline.localizedText
         case .lan:
             return retryPolicy != .manualOnly
         case .usb:
@@ -1429,12 +1437,17 @@ extension KoalaSessionClient {
                 guard !attemptState.hasResolvedTerminalFailure else { return }
                 guard self.activeChannel === channel else { return }
                 attemptState.hasResolvedTerminalFailure = true
+                if attemptState.isAuthenticated, attemptState.sessionTakenOverReceived.withLock({ $0 }) {
+                    // The Mac said another device took over before it closed: no reconnect.
+                    self.applySessionTakenOver(on: channel)
+                    return
+                }
 
                 let hasReachedReady = attemptState.hasReachedReady
                 let wasAuthenticated = attemptState.isAuthenticated
                 let wasUSB = self.activeConnectionWasUSB
                 if wasAuthenticated {
-                    let reason = ConnectionErrorFormatter.format(
+                    let reason = ConnectionErrorFormatter.localizedText(
                         error ?? TransportError.connectionClosed,
                         isTLS: isTLS,
                         duringAuthentication: false,
@@ -1502,7 +1515,7 @@ extension KoalaSessionClient {
                         )
                     }
                 } else {
-                    let reason = ConnectionErrorFormatter.format(
+                    let reason = ConnectionErrorFormatter.localizedText(
                         error ?? TransportError.connectionClosed,
                         isTLS: isTLS,
                         duringAuthentication: false,
@@ -1572,6 +1585,20 @@ extension KoalaSessionClient {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.handleDidEnterBackground()
+            }
+        }
+
+        // 回到前台时停止小窗的请求可能被系统忽略：iOS 弹出「允许粘贴」时 App 还没有变为活跃，
+        // 停止请求和 1 秒后的重试都会落空（2026-12-22 真机）。App 真正变为活跃时小窗仍在，就再停一次。
+        becomeActiveObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isAppInBackground, self.pictureInPictureSession.isActive else { return }
+                Self.sessionLogger.notice("pictureInPictureStillActiveWhenAppBecameActive")
+                self.pictureInPictureSession.stop(reason: .returnedToApp)
             }
         }
 

@@ -1,0 +1,15 @@
+# Addresses outside the site that a page in website/ may link to with <a href>.
+# Read by TestWebsiteLoadsNothingFromOtherSites (scripts/guards/website_test.go).
+#
+# Format: <address> | <reason>
+# An address that ends in "/" allows itself and everything below it; any
+# other address allows only itself. These are links a visitor follows; no
+# page may load anything (stylesheet, image, font, script) from another site.
+# <owner>/<repo> is the placeholder that website/build.sh replaces with
+# KOALA_GITHUB_REPO; the real repository address is never written here.
+
+https://github.com/<owner>/<repo> | the source code, linked from the footer and the home page
+https://github.com/<owner>/<repo>/ | Releases (the Mac download), Issues (support), the relay guide, the security policy and private security reports
+https://beian.miit.gov.cn/ | the ICP filing line in the footer, which mainland China hosting requires to link to the MIIT filing system
+https://www.apple.com/legal/privacy/ | Apple's privacy policy, for dictation and App Store data that Apple handles (English privacy page)
+https://www.apple.com.cn/legal/privacy/ | Apple's privacy policy for mainland China, for the same (Chinese privacy page)

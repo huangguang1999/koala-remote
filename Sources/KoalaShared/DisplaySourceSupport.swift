@@ -49,24 +49,51 @@ public struct AuthenticationResponseWithInitialDisplaySourcePayload: Equatable, 
     public var clientNonce: Data
     public var clientHMAC: Data
     public var initialTarget: DisplaySourceTarget
+    /// From protocol 11, the phone's installation identifier (`installationIdentifierByteCount` random bytes,
+    /// the same on every path and every reconnect of one installation). It is appended only after a `hello` of
+    /// version 11 or later, which a Mac answers with a challenge only when it runs protocol 11 or later, so an
+    /// older Mac never receives these bytes. It is not covered by the client HMAC: it only decides whether the
+    /// Mac tells a replaced session that another device took over (`sessionTakenOver`).
+    public var installationIdentifier: Data?
 
-    public init(clientNonce: Data, clientHMAC: Data, initialTarget: DisplaySourceTarget) {
+    public init(
+        clientNonce: Data,
+        clientHMAC: Data,
+        initialTarget: DisplaySourceTarget,
+        installationIdentifier: Data? = nil
+    ) {
         self.clientNonce = clientNonce
         self.clientHMAC = clientHMAC
         self.initialTarget = initialTarget
+        self.installationIdentifier = installationIdentifier
     }
 
     func encode(into encoder: inout BinaryEncoder) {
         encoder.writeData(clientNonce)
         encoder.writeData(clientHMAC)
         initialTarget.encode(into: &encoder)
+        if let installationIdentifier {
+            encoder.writeData(installationIdentifier)
+        }
     }
 
     static func decode(from decoder: inout BinaryDecoder) throws -> Self {
-        Self(
-            clientNonce: try decoder.readData(maximumBytes: 256),
-            clientHMAC: try decoder.readData(maximumBytes: 256),
-            initialTarget: try DisplaySourceTarget.decode(from: &decoder)
+        let clientNonce = try decoder.readData(maximumBytes: 256)
+        let clientHMAC = try decoder.readData(maximumBytes: 256)
+        let initialTarget = try DisplaySourceTarget.decode(from: &decoder)
+        var installationIdentifier: Data?
+        if decoder.remainingByteCount > 0 {
+            let identifier = try decoder.readData(maximumBytes: ProtocolConstants.installationIdentifierByteCount)
+            guard identifier.count == ProtocolConstants.installationIdentifierByteCount else {
+                throw BinaryCodecError.invalidValue(field: "installationIdentifier")
+            }
+            installationIdentifier = identifier
+        }
+        return Self(
+            clientNonce: clientNonce,
+            clientHMAC: clientHMAC,
+            initialTarget: initialTarget,
+            installationIdentifier: installationIdentifier
         )
     }
 }

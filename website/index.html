@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koala：用 iPhone 查看和控制你的 Mac</title>
+<meta name="description" content="Koala 把 Mac 的画面串流到 iPhone，让你在手机上操作 Mac。支持 USB 数据线、局域网和自部署中继，没有账号、广告和统计。">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" hreflang="zh-Hans" href="index.html">
+<link rel="alternate" hreflang="en" href="en/index.html">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html"><img src="assets/koala-icon-192.png" alt="" aria-hidden="true" width="36" height="36">Koala</a>
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        <li><a href="index.html" aria-current="page">首页</a></li>
+        <li><a href="index.html#download">下载</a></li>
+        <li><a href="support.html">支持</a></li>
+        <li><a href="privacy.html">隐私政策</a></li>
+        <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="container">
+      <img class="hero-icon" src="assets/koala-icon-192.png" alt="Koala 图标：抱着手机的考拉" width="88" height="88">
+      <h1>用 iPhone 查看和控制你的 Mac</h1>
+      <p class="lead">Koala 把 Mac 的画面串流到 iPhone，你可以在手机上点按、打字、滚动和收发文件。通过数据线、同一个局域网，或你自己部署的中继连接；画面和操作只在你的手机和 Mac 之间传输。</p>
+      <div class="actions">
+        <!-- koala:app-store:soon -->
+        <span class="button button-soon">App Store · 即将上架</span>
+        <!-- koala:app-store:link
+        <a class="button button-primary" href="{{KOALA_APP_STORE_URL}}">在 App Store 下载</a>
+        koala:app-store:end -->
+        <a class="button" href="https://github.com/<owner>/<repo>/releases">下载 Mac 版</a>
+      </div>
+      <p class="note">免费，没有 App 内购买，不需要账号。Koala 的全部源代码公开，以 MIT 许可证发布。</p>
+    </div>
+  </section>
+
+  <!-- koala:screenshots:start -->
+  <section class="section" aria-labelledby="screenshots-title">
+    <div class="container">
+      <h2 id="screenshots-title">看看它的样子</h2>
+      <div class="screenshots">
+        <figure>
+          <div class="screenshot-placeholder">截图位置：连接首页<br>1320 × 2868 PNG，竖屏</div>
+          <figcaption>连接首页：扫码配对、保存的 Mac 和局域网列表</figcaption>
+        </figure>
+        <figure>
+          <div class="screenshot-placeholder">截图位置：在手机上操作 Mac<br>1320 × 2868 PNG，竖屏</div>
+          <figcaption>在手机上操作 Mac：触控板方式和快捷键栏</figcaption>
+        </figure>
+        <figure>
+          <div class="screenshot-placeholder">截图位置：收发文件<br>1320 × 2868 PNG，竖屏</div>
+          <figcaption>收发文件：手机和 Mac 之间互传，传完校验</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+  <!-- koala:screenshots:end -->
+
+  <section class="section" aria-labelledby="fit-title">
+    <div class="container">
+      <h2 id="fit-title">Koala 适合你吗？</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>适合你，如果</h3>
+          <ul class="fit-list fit-yes">
+            <li>你有一台 Mac（macOS 26 或更高版本）和一部 iPhone（iOS 18 或更高版本）。</li>
+            <li>想在沙发上、会议室里或离开桌边时看一眼、操作一下 Mac。</li>
+            <li>想把 iPhone 当作 Mac 的一块小副屏，或者在手机和 Mac 之间传文件。</li>
+            <li>不想注册账号，也不想让画面经过别人的服务器。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>不适合你，如果</h3>
+          <ul class="fit-list fit-no">
+            <li>要控制 Windows 或 Linux 电脑：Koala 只支持 Mac。</li>
+            <li>想用 iPad 或 Android 手机：App 为 iPhone 设计。</li>
+            <li>想不做任何设置就从外面连回家里的 Mac：Koala 没有公共中继，跨网络连接需要你自己部署中继，或自己组建虚拟局域网。</li>
+            <li>需要几个人同时看同一台 Mac：Mac 同一时间只服务一部手机，新的连接会结束之前的会话。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="features-title">
+    <div class="container">
+      <h2 id="features-title">能做什么</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>低延迟画面</h3>
+          <p>Mac 用硬件编码画面（默认 HEVC，必要时用 H.264），最高每秒 120 帧，并按网络状况自动调整帧率和码率。</p>
+        </div>
+        <div class="card">
+          <h3>虚拟屏或现有屏幕</h3>
+          <p>默认在 Mac 上新建一块与手机同比例的虚拟显示器，手机显示的就是这块屏；也可以改为显示 Mac 已有的某块屏幕。</p>
+        </div>
+        <div class="card">
+          <h3>触控和键盘</h3>
+          <p>触控板和直接触控两种方式，惯性滚动，带 Mac 快捷键栏的悬浮键盘，也支持外接键盘和系统听写。</p>
+        </div>
+        <div class="card">
+          <h3>窗口和应用</h3>
+          <p>把 Mac 上的窗口拉到手机画面里，会话结束时放回原处；在应用列表里切换正在运行的应用。</p>
+        </div>
+        <div class="card">
+          <h3>声音和文件</h3>
+          <p>在手机上播放 Mac 的系统声音；在手机和 Mac 之间收发文件，传完用 SHA-256 校验。</p>
+        </div>
+        <div class="card">
+          <h3>远程解锁和多台 Mac</h3>
+          <p>Mac 锁屏时在手机上输入密码解锁，密码加密后发送且不保存。一部手机可以配对并切换多台 Mac。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="start-title">
+    <div class="container">
+      <h2 id="start-title">三步上手</h2>
+      <div class="cards">
+        <div class="card">
+          <span class="step-number" aria-hidden="true">1</span>
+          <h3>在 Mac 上安装 Koala</h3>
+          <p>从 <a href="https://github.com/<owner>/<repo>/releases">GitHub Releases</a> 下载 Mac 版，放进「应用程序」文件夹后打开。按设置窗口的引导，打开「屏幕录制」和「辅助功能」两项权限。</p>
+        </div>
+        <div class="card">
+          <span class="step-number" aria-hidden="true">2</span>
+          <h3>在 iPhone 上扫码配对</h3>
+          <p>打开 iPhone 上的 Koala，点「扫码配对」，扫描 Mac 设置窗口里的二维码。手机会保存这台 Mac 的配对密钥。</p>
+        </div>
+        <div class="card">
+          <span class="step-number" aria-hidden="true">3</span>
+          <h3>插上数据线</h3>
+          <p>用数据线把 iPhone 连到 Mac，Koala 会自动连接。想无线或跨网络连接，见下面的三种连接方式。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="paths-title">
+    <div class="container">
+      <h2 id="paths-title">三种连接方式</h2>
+      <p class="section-lead">每条连接都先用配对密钥做双向认证，没有配对密钥的设备无法连接或读取会话。</p>
+      <div class="cards">
+        <div class="card">
+          <span class="tag">USB 数据线</span>
+          <h3>插上就用</h3>
+          <p>Mac 版默认开启。数据只经过你的数据线，延迟最低。认证之后的内容在数据线上不加密；远程解锁的密码另外加密。</p>
+        </div>
+        <div class="card">
+          <span class="tag">局域网</span>
+          <h3>同一个网络</h3>
+          <p>iPhone 和 Mac 在同一个网络里，或在你自己组建的虚拟局域网里。全程 TLS 1.2 加密。目前需要在 Mac 上运行命令行服务 <code>koala-mac serve --lan</code>，菜单栏 App 还不开放局域网连接。</p>
+        </div>
+        <div class="card">
+          <span class="tag tag-relay">自部署中继</span>
+          <h3>跨网络</h3>
+          <p>不在同一网络时，经过你自己部署的 koala-relay 连接。中继只转发端到端加密的字节，看不到画面和操作。Koala 不提供公共中继，见<a href="https://github.com/<owner>/<repo>/blob/main/relay/README.zh-CN.md">中继部署指南</a>。</p>
+        </div>
+      </div>
+      <figure class="diagram">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-zh-dark.svg">
+          <img src="assets/architecture-zh.svg" width="960" height="440" alt="Koala 的连接路径：iPhone 可以通过 USB 数据线（明文 TCP 加 HMAC 认证）、局域网（TLS 1.2 PSK）或你自己部署的 koala-relay 连接 Mac；中继只转发 TLS 1.2 PSK 密文。">
+        </picture>
+        <figcaption>三种连接路径。HMAC 是用配对密钥做的双向认证，TLS 1.2 PSK 是用配对密钥派生的预共享密钥加密。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="privacy-title">
+    <div class="container">
+      <h2 id="privacy-title">隐私要点</h2>
+      <div class="reading">
+        <ul>
+          <li>没有账号，没有广告，没有统计、追踪或崩溃上报代码，App 里没有任何第三方 SDK。</li>
+          <li>画面、声音、输入、剪贴板和文件只在你的 iPhone 和 Mac 之间传输。开发者没有为 App 运营任何服务器，也不运营公共中继，收不到这些数据。</li>
+          <li>局域网和中继连接全程 TLS 加密；USB 连接只经过你的数据线，不加密。</li>
+          <li>配对密钥保存在 iPhone 的钥匙串里，不会随备份迁移到其他设备。</li>
+          <li>诊断信息只在你点「复制诊断信息」时生成，只放进剪贴板，不会发送到任何地方。</li>
+        </ul>
+        <p><a href="privacy.html">阅读完整的隐私政策</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="download" aria-labelledby="download-title">
+    <div class="container">
+      <h2 id="download-title">下载</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>iPhone</h3>
+          <p>App Store 名称「Koala 远程」，需要 iOS 18 或更高版本。免费，没有 App 内购买。</p>
+          <div class="actions">
+            <!-- koala:app-store:soon -->
+            <span class="button button-soon">App Store · 即将上架</span>
+            <!-- koala:app-store:link
+            <a class="button button-primary" href="{{KOALA_APP_STORE_URL}}">在 App Store 下载</a>
+            koala:app-store:end -->
+          </div>
+        </div>
+        <div class="card">
+          <h3>Mac</h3>
+          <p>菜单栏 App，需要 macOS 26 或更高版本。也可以按仓库里的 README 从源代码构建，命令行服务 <code>koala-mac</code> 同样需要从源代码构建。</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/<owner>/<repo>/releases">GitHub Releases</a>
+          </div>
+        </div>
+        <div class="card">
+          <h3>中继（可选）</h3>
+          <p>需要跨网络连接时，在你自己的 Linux 或 macOS 服务器上部署 koala-relay。</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/<owner>/<repo>/blob/main/relay/README.zh-CN.md">中继部署指南</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <ul>
+      <li><a href="privacy.html">隐私政策</a></li>
+      <li><a href="support.html">支持</a></li>
+      <li><a href="https://github.com/<owner>/<repo>">源代码</a></li>
+      <li><a href="en/index.html" hreflang="en" lang="en">English</a></li>
+    </ul>
+    <p>Koala 是开源软件，以 MIT 许可证发布。</p>
+    <p>Apple、iPhone、iPad、Mac、macOS 和 App Store 是 Apple Inc. 在美国及其他国家和地区注册的商标。Koala 与 Apple Inc. 没有关联。</p>
+    <!-- koala:icp:start
+    <p><a href="https://beian.miit.gov.cn/" rel="noopener noreferrer">{{KOALA_ICP_TEXT}}</a></p>
+    koala:icp:end -->
+  </div>
+</footer>
+</body>
+</html>

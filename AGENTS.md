@@ -33,6 +33,8 @@ the iOS `createAndStartUSBListener` passes `enableTLS: false`).
 | `ios/App` | iOS app entry point and app-level settings. |
 | `mac/App` | Koala menu bar app for macOS. |
 | `relay/` | Go WebSocket relay server (`koala-relay`), its tests and deployment notes. |
+| `website/` | The static website (home page, privacy policy, support) in Chinese and English, its build script and a Caddy example. See `website/README.md`. |
+| `appstore/` | App Store text in the fastlane layout, App Review notes and the compliance answers. See `appstore/README.md`. |
 | `Tests/` | SwiftPM tests for `KoalaShared` and `KoalaMacKit`. |
 | `ios/Tests/` | Tests for the iOS session layer and views. |
 
@@ -48,8 +50,8 @@ Run commands from the repository root. The `Makefile` wraps the common ones:
 | `make build-ios` | Generate the project and build the iOS app unsigned. |
 | `make test-ios` | Generate the project and run iOS tests on a simulator (`IOS_SIMULATOR=<name>`, or the first available iPhone simulator). |
 | `make test-relay` | Run `gofmt -l`, `go vet` for Linux and macOS, and `go test -race` for the relay. |
-| `make test-scripts` | Run the tests of the leak scanner. |
-| `make guards` | Run the source guard tests in `scripts/guards/`: document paths, test names and links, the protocol and CLI references, test addresses, String Catalogs, and the design-system and `DispatchQueue.main.sync` ratchets. |
+| `make test-scripts` | Run the tests of the leak scanner, of `website/build.sh`, and the dry-run tests of the Mac release script (macOS only). |
+| `make guards` | Run the source guard tests in `scripts/guards/`: document paths, test names and links, the protocol and CLI references, test addresses, String Catalogs, the iPhone privacy manifest, the website and the App Store text, and the design-system, `DispatchQueue.main.sync` and result-reason ratchets. |
 | `make leak-scan` | Export `HEAD` as the public snapshot and scan it for leaks. |
 | `make check` | Build Mac, test Mac, build iOS, test relay, test scripts, run the source guards. |
 | `make check-all` | `make check`, then the iOS simulator tests. |

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>支持 · Koala</title>
+<meta name="description" content="Koala 的常见问题、连不上时的排查步骤，以及怎么报告问题。">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" hreflang="zh-Hans" href="support.html">
+<link rel="alternate" hreflang="en" href="en/support.html">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html"><img src="assets/koala-icon-192.png" alt="" aria-hidden="true" width="36" height="36">Koala</a>
+    <nav class="site-nav" aria-label="主导航">
+      <ul>
+        <li><a href="index.html">首页</a></li>
+        <li><a href="index.html#download">下载</a></li>
+        <li><a href="support.html" aria-current="page">支持</a></li>
+        <li><a href="privacy.html">隐私政策</a></li>
+        <li><a href="en/support.html" hreflang="en" lang="en">English</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container reading">
+    <div class="page-header">
+      <h1>支持</h1>
+      <p>常见问题、连不上时的排查步骤，以及怎么报告问题。</p>
+    </div>
+
+    <div class="prose">
+      <nav class="toc" aria-label="本页目录">
+        <ol>
+          <li><a href="#faq">常见问题</a></li>
+          <li><a href="#troubleshooting">连不上怎么办</a></li>
+          <li><a href="#report">报告问题</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="faq">常见问题</h2>
+
+      <details>
+        <summary>使用 Koala 需要什么？</summary>
+        <p>一部 iOS 18 或更高版本的 iPhone，一台 macOS 26 或更高版本的 Mac，并在 Mac 上运行 Koala Mac 版。Mac 版从 <a href="https://github.com/<owner>/<repo>/releases">GitHub Releases</a> 下载。</p>
+      </details>
+
+      <details>
+        <summary>收费吗？需要注册账号吗？</summary>
+        <p>Koala 免费，没有 App 内购买，也没有账号。</p>
+      </details>
+
+      <details>
+        <summary>能控制 Windows 或 Linux 电脑吗？能用 iPad 吗？</summary>
+        <p>不能。Koala 只支持 Mac，App 为 iPhone 设计。</p>
+      </details>
+
+      <details>
+        <summary>能几部手机同时连同一台 Mac 吗？</summary>
+        <p>不能。Mac 同一时间只服务一部手机，新的连接会结束之前的会话。一部手机可以配对多台 Mac，在设置里切换。</p>
+      </details>
+
+      <details>
+        <summary>在外面能连回家里的 Mac 吗？</summary>
+        <p>可以，但需要你自己准备通路：部署自己的中继 koala-relay（见<a href="https://github.com/<owner>/<repo>/blob/main/relay/README.zh-CN.md">中继部署指南</a>），或者让手机和 Mac 加入你自己组建的同一个虚拟局域网，再按局域网方式连接。Koala 不提供公共中继。</p>
+      </details>
+
+      <details>
+        <summary>手机上显示的是哪块屏幕？</summary>
+        <p>默认情况下，Mac 会新建一块与手机同比例的虚拟显示器，手机显示的就是这块屏，可以把 Mac 上的窗口拉过来。你也可以在设置的「显示内容」里改为显示 Mac 现有的某块屏幕。</p>
+      </details>
+
+      <details>
+        <summary>能听到 Mac 的声音吗？</summary>
+        <p>可以。在设置里打开「播放 Mac 声音」，Mac 的系统声音会在手机上播放。只支持从 Mac 到手机，Koala 不使用手机的麦克风。切到后台时声音会停止，回到 App 后恢复。</p>
+      </details>
+
+      <details>
+        <summary>怎么在手机和 Mac 之间传文件？</summary>
+        <p>连接后点「收发文件」。手机发出的文件保存在 Mac 的 <code>~/Koala/收件箱</code>；想从 Mac 取文件，先把文件放进 Mac 的 <code>~/Koala/发到手机</code>，手机就能在列表里看到并下载，下载的文件在「文件」App 的「我的 iPhone › Koala」里。单个文件最大 2 GB，不支持断点续传，切到后台会中断正在进行的传输。</p>
+      </details>
+
+      <details>
+        <summary>Mac 锁屏了还能用吗？</summary>
+        <p>在手机上点「在手机上输入密码解锁」，输入 Mac 的登录密码。密码加密后发送，不会被保存。macOS 的安全输入机制有时会拦截这类输入，这时需要在 Mac 前解锁。锁屏期间不能拉取或移动窗口。</p>
+      </details>
+
+      <details>
+        <summary>三指左右滑动切换桌面没反应？</summary>
+        <p>这个手势在 Mac 上是通过「调度中心」的键盘快捷键实现的。请在 Mac 的「系统设置 › 键盘 › 键盘快捷键 › 调度中心」里，保持「向左/向右移动一个空间」等快捷键为开启状态（系统默认开启）。</p>
+      </details>
+
+      <details>
+        <summary>怎么取消配对，或者更换配对密钥？</summary>
+        <p>在手机上删除保存的 Mac，会同时删除它的配对密钥。要让所有手机都失效，在 Mac 上退出 Koala，删除 <code>~/Library/Application Support/Koala/pairing.key</code>，重新打开 Koala 生成新密钥，然后在每部手机上重新扫码配对。</p>
+      </details>
+
+      <details>
+        <summary>Koala 会收集我的数据吗？</summary>
+        <p>不会。画面、声音、输入、剪贴板和文件只在你的手机和 Mac 之间传输，开发者不运营任何服务器。详见<a href="privacy.html">隐私政策</a>。</p>
+      </details>
+
+      <h2 id="troubleshooting">连不上怎么办</h2>
+
+      <h3>先检查这几项</h3>
+      <ol>
+        <li>Mac 上的 Koala 正在运行：菜单栏里能看到 Koala 的图标。</li>
+        <li>Mac 设置窗口里的两项权限都已开启：「屏幕录制」和「辅助功能」。如果已经打开但窗口里没有变化，点「已经打开但这里还没变？重新打开 Koala」。</li>
+        <li>手机已经扫过这台 Mac 的配对二维码。可以在 Mac 的菜单栏菜单里点「显示配对二维码…」再扫一次。</li>
+        <li>两边都更新到最新版本。</li>
+      </ol>
+
+      <h3>USB 数据线</h3>
+      <ul>
+        <li>用能传数据的数据线把 iPhone 连到 Mac。如果 iPhone 询问「要信任此电脑吗？」，选择「信任」。</li>
+        <li>打开 Koala 并停留在 App 里，确认首页的「USB 有线自动连接」是打开的（默认打开）。</li>
+        <li>还是连不上时，拔掉数据线重新插上，或者在 Mac 的菜单栏菜单里点「重新启动服务」。</li>
+      </ul>
+
+      <h3>局域网</h3>
+      <ul>
+        <li>菜单栏 App 目前不开放局域网连接。局域网连接需要在 Mac 上运行命令行服务 <code>koala-mac serve --lan</code>，并扫描它在终端里打印的二维码。</li>
+        <li>在 iPhone 的「设置 › 隐私与安全性 › 本地网络」里允许 Koala。</li>
+        <li>手机和 Mac 连的是同一个网络。访客网络和部分公共 Wi-Fi 会隔离设备，换一个网络或改用 USB。</li>
+        <li>Mac 的防火墙允许 <code>koala-mac</code> 接受传入连接。</li>
+        <li>手动填写地址连接时，打开「启用 TLS-PSK 加密」开关。</li>
+      </ul>
+
+      <h3>中继</h3>
+      <ul>
+        <li>在 Mac 设置窗口的「外网连接（中继）」里点「设置…」，填写中继地址和令牌，然后点「保存并重新打开」。保存后需要在手机上重新扫码，手机才能使用这个中继。</li>
+        <li>中继地址必须以 <code>wss://</code> 开头；只有连本机测试时才能用 <code>ws://</code>。</li>
+        <li>令牌要和中继服务器上配置的一致。手机提示 Mac 不在线时，检查 Mac 上的 Koala 是否在运行、能否连上中继。</li>
+        <li>部署和排查中继，见<a href="https://github.com/<owner>/<repo>/blob/main/relay/README.zh-CN.md">中继部署指南</a>。</li>
+      </ul>
+
+      <h3>连上了但没有画面，或者点了没反应</h3>
+      <ul>
+        <li>没有画面：检查 Mac 上的「屏幕录制」权限，打开后重新打开 Koala。</li>
+        <li>点按和键盘没反应：检查 Mac 上的「辅助功能」权限；再看手机顶栏是否开着「只看不操作」（眼睛按钮），点它可以退出。</li>
+      </ul>
+
+      <h3>扫不了二维码</h3>
+      <ul>
+        <li>在 iPhone 的「设置 › Koala」里允许使用相机。</li>
+        <li>也可以复制配对串，在 App 首页点「粘贴」完成配对。</li>
+      </ul>
+
+      <h2 id="report">报告问题</h2>
+      <p>请在 <a href="https://github.com/<owner>/<repo>/issues">GitHub Issues</a> 提交问题，写清楚：</p>
+      <ul>
+        <li>iPhone 型号和 iOS 版本，Mac 型号和 macOS 版本；</li>
+        <li>手机和 Mac 上 Koala 的版本；</li>
+        <li>用的是哪种连接方式（USB、局域网、中继）；</li>
+        <li>操作步骤、你期望的结果和实际看到的结果；</li>
+        <li>诊断信息：连接后打开设置，点「复制诊断信息」，粘贴到 Issue 里。诊断信息已经隐去密钥和令牌，贴出前请再检查一遍。</li>
+      </ul>
+      <p>请不要在 Issue 里贴配对串、配对二维码的截图、中继令牌或密码。Mac 上的日志 <code>~/Library/Logs/Koala/koala.log</code> 可能有帮助，分享前请先检查内容。</p>
+      <p>安全问题请不要公开提交，通过 <a href="https://github.com/<owner>/<repo>/security/advisories/new">GitHub Security Advisories</a> 私下报告。</p>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <ul>
+      <li><a href="privacy.html">隐私政策</a></li>
+      <li><a href="support.html">支持</a></li>
+      <li><a href="https://github.com/<owner>/<repo>">源代码</a></li>
+      <li><a href="en/support.html" hreflang="en" lang="en">English</a></li>
+    </ul>
+    <p>Koala 是开源软件，以 MIT 许可证发布。</p>
+    <p>Apple、iPhone、iPad、Mac、macOS 和 App Store 是 Apple Inc. 在美国及其他国家和地区注册的商标。Koala 与 Apple Inc. 没有关联。</p>
+    <!-- koala:icp:start
+    <p><a href="https://beian.miit.gov.cn/" rel="noopener noreferrer">{{KOALA_ICP_TEXT}}</a></p>
+    koala:icp:end -->
+  </div>
+</footer>
+</body>
+</html>

@@ -10,9 +10,11 @@ shared Swift package, and a small Go WebSocket relay.
 
 Koala is for you if you have a Mac and an iPhone and want to see and control
 the Mac from the phone: over a cable at your desk, on the same network, or
-from another network through a relay you run yourself. This repository has
-no prebuilt apps. You build the Mac side and the iPhone app from source, and
-installing the iPhone app on a device needs your own Apple signing identity.
+from another network through a relay you run yourself. The Mac menu bar app
+is released as a signed and notarized download (see
+[Mac menu bar app](#mac-menu-bar-app)); everything else you build from
+source, and installing your own build of the iPhone app on a device needs
+your own Apple signing identity.
 
 It is not for you if:
 
@@ -38,7 +40,8 @@ swift build
 Grant Screen Recording and Accessibility when it asks; when you start it
 from a terminal, the permissions go to the terminal app. See
 [First run and macOS permissions](#first-run-and-macos-permissions). To use
-the menu bar app instead, build it with `scripts/build-koala-mac-app.sh`.
+the menu bar app instead, install a release or build it yourself; see
+[Mac menu bar app](#mac-menu-bar-app).
 
 **2 · Install the iPhone app.** Copy `Config.example.xcconfig` to
 `Config.xcconfig` and set `DEVELOPMENT_TEAM` and `KOALA_BUNDLE_ID_PREFIX` to
@@ -115,6 +118,8 @@ platforms. XcodeGen can be installed with Homebrew (`brew install xcodegen`).
 | `ios/StreamCore`, `ios/Interaction`, `ios/App` | iOS session layer, SwiftUI views, app entry point |
 | `mac/App` | Koala menu bar app for macOS |
 | `relay/` | `koala-relay`, the Go WebSocket relay |
+| `website/` | The project website: home page, privacy policy and support page |
+| `appstore/` | App Store text, App Review notes and compliance answers |
 | `Tests/`, `ios/Tests/` | SwiftPM and iOS unit tests |
 | `docs/` | Reference, subsystem notes, code standards, design system notes |
 
@@ -130,7 +135,7 @@ make test-mac     # swift test
 make build-ios    # xcodegen generate, then an unsigned generic iOS build
 make test-relay   # go vet and go test -race in relay/
 make build-relay  # cross-compile koala-relay into relay/dist/
-make test-scripts # tests of the leak scanner
+make test-scripts # tests of the leak scanner, the website build and the Mac release script
 make leak-scan    # export HEAD as the public snapshot and scan it
 make check        # build-mac, test-mac, build-ios, test-relay, test-scripts
 make check-all    # check, then the iOS simulator tests
@@ -173,9 +178,33 @@ Fill in your own values, then run `make generate`. See
 
 ### Mac menu bar app
 
-`scripts/build-koala-mac-app.sh <output-dir> [--unsigned]` generates the
-project, builds the `KoalaMac` scheme in Release, and copies `Koala.app`
-into `<output-dir>`. With `--unsigned` the build skips code signing.
+Releases of Koala.app are tagged `mac-v<version>` on this repository's
+releases page, with a DMG, a ZIP holding the same app, and `SHA256SUMS`. They
+are signed with a Developer ID and notarized by Apple, and run on Macs with
+Apple silicon and macOS 26 or later. To install one:
+
+1. Open the DMG and drag Koala to the Applications folder. "Open at Login"
+   only works for a copy in Applications.
+2. Open Koala from Applications and grant Screen Recording and Accessibility
+   in its setup window (see
+   [First run and macOS permissions](#first-run-and-macos-permissions)).
+3. Scan the QR code it shows with the iPhone app.
+
+If you used a Koala.app you built yourself before, grant the two permissions
+again after installing a release, and again if you go back: macOS ties them
+to the app's signature, so they stop applying when the signature changes,
+even while System Settings still lists Koala as allowed. In System Settings >
+Privacy & Security, select Koala under Screen Recording and under
+Accessibility, remove it with the minus button, then open Koala and grant
+both. Later releases keep the permissions. Pairing is not affected, because
+the key stays in `~/Library/Application Support/Koala/`.
+
+To build the app yourself, `scripts/build-koala-mac-app.sh <output-dir>
+[--unsigned]` generates the project, builds the `KoalaMac` scheme in
+Release, and copies `Koala.app` into `<output-dir>`. With `--unsigned` the
+build skips code signing. Releases are made with
+`scripts/release-koala-mac-app.sh`; see
+[Releasing the Mac app](docs/code-standards.md#releasing-the-mac-app).
 
 ## First run and macOS permissions
 
@@ -190,6 +219,11 @@ The menu bar app guides you through both in its setup window and checks
 them again about every two seconds, so the server starts as soon as both
 are granted. The command-line server checks the same two permissions at
 startup, prints their status, and warns when one is missing.
+
+macOS records both permissions for the app's code signature. When Koala.app
+is replaced by a copy signed differently, such as a release after a build of
+your own, remove Koala from both lists in System Settings and grant them
+again; see [Mac menu bar app](#mac-menu-bar-app).
 
 Open the app from your Applications folder if you want "open at login" to
 work. The menu bar menu shows the pairing QR code, restarts the server,

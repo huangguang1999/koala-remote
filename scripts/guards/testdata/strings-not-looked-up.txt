@@ -1,0 +1,13 @@
+# Ratchet baseline for TestCatalogKeysAreLookedUp (strings_lookup_test.go).
+#
+# Format: <swift file> <rule> <count>
+#
+# catalog-key-not-looked-up: string literals in an app target whose text is a
+# key of the target's String Catalog but that are passed as a plain String,
+# so they are shown in Chinese on every device.
+# chinese-only-shared-text: calls in an app target of a KoalaShared text that
+# is Chinese on every device (ConnectionErrorFormatter.format,
+# userFacingMessage, macLogReason, chineseText).
+#
+# A count may only go down: when a change removes one, lower the count in the
+# same change (delete the line at zero). A new one fails the test.

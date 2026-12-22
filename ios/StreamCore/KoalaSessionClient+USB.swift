@@ -10,6 +10,8 @@ extension KoalaSessionClient {
         preserveConnectionError: Bool = false,
         forceRestart: Bool = false
     ) {
+        // After a takeover the listener stays off until the user acts (`clearSessionTakeover()`).
+        guard sessionTakeover == nil else { return }
         let resolvedSecret = secretKey ?? activeCredentials?.secretKey ?? hostStore.mostRecentCredentials?.secretKey
         guard let masterSecret = resolvedSecret else {
             let message = String(localized: "开启 USB 模式前请先粘贴或扫描一次 Mac 配对串保存密钥")
@@ -42,17 +44,15 @@ extension KoalaSessionClient {
         let request = USBListenerStartRequest(
             port: port,
             secretKey: masterSecret,
-            explicitSecretKey: secretKey,
             preserveConnectionError: preserveConnectionError
         )
 
-        // 幂等性保证：同端口、同密钥（显式密钥或自动选 Mac 标记）的监听器已处于 setup 或 ready 状态时，即使 forceRestart == true 也不重建；
-        // 仅当旧监听器已 failed 或 cancelled，或端口/密钥发生变化时才重建。
-        let explicitSecret = secretKey
+        // 幂等性保证：同端口、同密钥的监听器已处于 setup 或 ready 状态时，即使 forceRestart == true 也不重建；
+        // 仅当旧监听器已 failed 或 cancelled，或端口/密钥发生变化时才重建。比较的是解析后的密钥：调用方显式给出
+        // 还是沿用当前 Mac 的密钥不影响监听器的行为（它只决定自动选 Mac 时先试哪台），重建却会丢掉已经排队的 Mac 隧道。
         if usbListener != nil,
            usbListenerPort == port,
            usbListenerSecretKey == masterSecret,
-           usbListenerExplicitSecretKey == explicitSecret,
            (usbListenerState == .setup || usbListenerState == .ready) {
             if !connectionState.isConnected && !connectionState.isConnecting {
                 connectionState = .listeningUSB(port)
@@ -64,8 +64,7 @@ extension KoalaSessionClient {
         if (cancellingUSBListener != nil || usbListenerRetryTask != nil),
            let pending = pendingUSBListenerRequest,
            pending.port == port,
-           pending.secretKey == masterSecret,
-           pending.explicitSecretKey == explicitSecret {
+           pending.secretKey == masterSecret {
             if !connectionState.isConnected && !connectionState.isConnecting {
                 connectionState = .listeningUSB(port)
             }
@@ -99,7 +98,6 @@ extension KoalaSessionClient {
         usbListener = nil
         usbListenerPort = nil
         usbListenerSecretKey = nil
-        usbListenerExplicitSecretKey = nil
         pendingUSBListenerRequest = nil
         createAndStartUSBListener(request: request, retryContext: nil)
     }
@@ -108,7 +106,6 @@ extension KoalaSessionClient {
         usbListener = nil
         usbListenerPort = nil
         usbListenerSecretKey = nil
-        usbListenerExplicitSecretKey = nil
         cancellingUSBListener = existing
         usbListenerState = .cancelling
         existing.cancel()
@@ -128,14 +125,13 @@ extension KoalaSessionClient {
             usbListenerCreationCount += 1
             listener.newConnectionHandler = { [weak self, weak listener] incomingConnection in
                 Task { @MainActor [weak self, weak listener] in
-                    guard let self = self,
-                          let listener = listener,
-                          self.usbListener === listener else { return }
-                    let channel = FairMessageTransportChannel(wrapping: NWConnectionTransportChannel(connection: incomingConnection))
-                    // 真实 USB 入站一律走自动选 Mac：keyHint 精确匹配，旧 Mac 无 hint 时按已保存顺序轮换；
-                    // 监听启动时显式给的密钥只作为首选排序，不再锁死成唯一密钥。
-                    self.startUSBAutoHandshake(
-                        on: channel,
+                    guard let self else {
+                        incomingConnection.cancel()
+                        return
+                    }
+                    self.acceptUSBListenerConnection(
+                        incomingConnection,
+                        from: listener,
                         preferredSecretKey: request.secretKey
                     )
                 }
@@ -180,7 +176,6 @@ extension KoalaSessionClient {
                             self.usbListener = nil
                             self.usbListenerPort = nil
                             self.usbListenerSecretKey = nil
-                            self.usbListenerExplicitSecretKey = nil
                             self.usbListenerState = .failed
                             listener.cancel()
                             self.handleUSBListenerFailure(error, request: request, retryContext: retryContext)
@@ -189,7 +184,6 @@ extension KoalaSessionClient {
                         self.usbListener = nil
                         self.usbListenerPort = nil
                         self.usbListenerSecretKey = nil
-                        self.usbListenerExplicitSecretKey = nil
                         self.usbListenerState = .failed
                         listener.cancel()
                         self.handleUSBListenerFailure(error, request: request, retryContext: retryContext)
@@ -197,7 +191,6 @@ extension KoalaSessionClient {
                         self.usbListener = nil
                         self.usbListenerPort = nil
                         self.usbListenerSecretKey = nil
-                        self.usbListenerExplicitSecretKey = nil
                         self.usbListenerState = .cancelled
                     default:
                         break
@@ -207,7 +200,6 @@ extension KoalaSessionClient {
             self.usbListener = listener
             self.usbListenerPort = request.port
             self.usbListenerSecretKey = request.secretKey
-            self.usbListenerExplicitSecretKey = request.explicitSecretKey
             self.usbListenerState = .setup
             listener.start(queue: .main)
             if !connectionState.isConnected && !connectionState.isConnecting {
@@ -217,10 +209,28 @@ extension KoalaSessionClient {
             self.usbListener = nil
             self.usbListenerPort = nil
             self.usbListenerSecretKey = nil
-            self.usbListenerExplicitSecretKey = nil
             self.usbListenerState = .failed
             handleUSBListenerFailure(error, request: request, retryContext: retryContext)
         }
+    }
+
+    /// A connection the USB listener `listener` received. Only the current listener's connections reach the
+    /// handshake. Any other one, from a listener that was cancelled or replaced while the connection waited for
+    /// the main actor, is cancelled: a connection that is neither started nor cancelled stays open until the app
+    /// exits, and the Mac, which sees its tunnel open, waits on it instead of tunneling again.
+    internal func acceptUSBListenerConnection(
+        _ connection: NWConnection,
+        from listener: NWListener?,
+        preferredSecretKey: Data
+    ) {
+        guard let listener, usbListener === listener else {
+            connection.cancel()
+            return
+        }
+        let channel = FairMessageTransportChannel(wrapping: NWConnectionTransportChannel(connection: connection))
+        // 真实 USB 入站一律走自动选 Mac：keyHint 精确匹配，旧 Mac 无 hint 时按已保存顺序轮换；
+        // 监听启动时显式给的密钥只作为首选排序，不再锁死成唯一密钥。
+        startUSBAutoHandshake(on: channel, preferredSecretKey: preferredSecretKey)
     }
 
     /// Mac 侧经 USB 连入时的入口。
@@ -346,8 +356,8 @@ extension KoalaSessionClient {
         return "active"
     }
 
-    internal func publishUSBSelectionNotice(_ text: String?) {
-        guard let text, !text.isEmpty else { return }
+    internal func publishUSBSelectionNotice(_ notice: USBSelectionNotice?) {
+        guard let text = notice?.localizedText, !text.isEmpty else { return }
         // 沿用现有不打扰的 toast 通道（顶部 3 秒浮层），不打断当前会话、不阻塞输入。
         usbAutoSelectionNoticeText = text
         windowActionNotice = WindowActionNotice(text: text)
@@ -358,8 +368,9 @@ extension KoalaSessionClient {
         preferredSecretKey: Data? = nil
     ) {
         usbAutoPreferredSecretKey = preferredSecretKey
-        if usbKeySelection.isAbandoned {
-            // 本插线周期已判定放弃（未配对或认证被拒）：静默关闭，避免每秒重试和重复提示。
+        if usbKeySelection.isAbandoned || sessionTakeover != nil {
+            // 本插线周期已判定放弃（未配对或认证被拒），或会话已被另一台设备接管：静默关闭，
+            // 避免每秒重试和重复提示，也不用握手把会话抢回来。
             channel.close()
             return
         }
@@ -515,7 +526,7 @@ extension KoalaSessionClient {
     ) {
         guard !result.isAuthenticated else { return }
         // 旧版 Mac 拒绝更高版本的 hello：记录其版本上限，下一条连接用旧版本重新握手（仍走自动选 Mac）。
-        if let serverVersion = parsedServerProtocolVersion(from: result.message),
+        if let serverVersion = ConnectionErrorFormatter.serverProtocolVersion(ofVersionRejection: result),
            serverVersion >= ProtocolConstants.minimumSupportedProtocolVersion,
            serverVersion < probe.helloProtocolVersion {
             usbAutoHelloProtocolVersionCeiling = serverVersion
@@ -526,13 +537,6 @@ extension KoalaSessionClient {
         }
         finishUSBAutoProbe(probe, closeChannel: true)
         restoreUSBListeningStateIfIdle()
-    }
-
-    private func parsedServerProtocolVersion(from serverMessage: String) -> UInt16? {
-        guard serverMessage.contains("协议版本不匹配"),
-              let markerRange = serverMessage.range(of: "服务端 v") else { return nil }
-        let versionText = serverMessage[markerRange.upperBound...].prefix { $0.isNumber }
-        return UInt16(versionText)
     }
 
     /// 自动选 Mac 的 USB 握手完成认证后，把当前 Mac 切到被选中的那台：
@@ -551,14 +555,14 @@ extension KoalaSessionClient {
     internal func handleUSBAutoCandidateRejected(
         attemptState: ChannelAttemptState,
         candidate: MacKeyHintCandidate,
-        serverMessage: String
+        rejection: AuthenticationResultPayload
     ) {
-        if parsedServerProtocolVersion(from: serverMessage) != nil {
+        if ConnectionErrorFormatter.serverProtocolVersion(ofVersionRejection: rejection) != nil {
             return
         }
         if attemptState.usbAutoUsedKeyHint {
             usbKeySelection.markAbandonedUntilReplug()
-            publishUSBSelectionNotice(USBKeySelector.unpairedNotice)
+            publishUSBSelectionNotice(.unpaired)
             return
         }
         let candidates = attemptState.usbAutoCandidatesSnapshot
@@ -566,7 +570,7 @@ extension KoalaSessionClient {
             return
         }
         usbKeySelection.markAbandonedUntilReplug()
-        publishUSBSelectionNotice(usbKeySelection.exhaustRotation() ?? USBKeySelector.unpairedNotice)
+        publishUSBSelectionNotice(usbKeySelection.exhaustRotation() ?? .unpaired)
     }
 
     /// 单测通过同一 USB 抢加入口注入内存通道，避免操作真实 usbmuxd 或 iPhone。
@@ -637,7 +641,7 @@ extension KoalaSessionClient {
         usbListenerRetryTask?.cancel()
         usbListenerRetryTask = nil
         if !connectionState.isConnected && !connectionState.isConnecting {
-            let message = ConnectionErrorFormatter.formatUSBListenerError(error, port: request.port)
+            let message = ConnectionErrorFormatter.localizedUSBListenerText(error, port: request.port)
             presentDiagnosticFailure(path: .usb, reason: message)
             lastConnectionError = DirectConnectionFailure(message: message, canRetry: false)
             connectionState = .failed(message)
@@ -659,14 +663,12 @@ extension KoalaSessionClient {
                 usbListener = nil
                 usbListenerPort = nil
                 usbListenerSecretKey = nil
-                usbListenerExplicitSecretKey = nil
                 usbListenerState = .idle
                 existing.cancel()
             }
         } else if cancellingUSBListener == nil {
             usbListenerPort = nil
             usbListenerSecretKey = nil
-            usbListenerExplicitSecretKey = nil
             usbListenerState = .idle
         }
 

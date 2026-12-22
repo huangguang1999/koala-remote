@@ -1,0 +1,15 @@
+# Ratchet baseline for TestResultMessagesCarryAReason (result_reason_test.go).
+#
+# Format: <swift file> result-text-without-reason <count>
+#
+# Each line is how many constructions of a result payload in a Swift file
+# under Sources/ pass a text (message, failureReason, unavailableReason) and
+# no ProtocolReason. Such a result reaches every phone in Chinese. A count may
+# only go down: when a change removes one, lower the count in the same change
+# (delete the line at zero). A new one fails the test.
+
+# The authentication rejection for an error that has no ProtocolReason. What
+# the security gate throws about the phone's messages has one; this branch
+# covers the Mac's own failures during the handshake (random numbers, HMAC),
+# whose localizedDescription is the only text there is.
+Sources/KoalaMacKit/MacStreamServer.swift result-text-without-reason 1

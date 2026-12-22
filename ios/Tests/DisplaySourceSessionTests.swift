@@ -53,6 +53,34 @@ private final class DisplaySourceFakePasteboard: SessionPasteboard {
     }
 }
 
+/// 手动推进的开机时钟（纳秒），注入 `videoParameterSetWaitClock`。会话的 1 Hz 统计节拍也读它，所以真实节拍
+/// 在测试里触发时得到的时间与测试设的一致，不依赖墙钟。
+private final class ManualUptimeClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedNanoseconds: UInt64
+
+    init(nanoseconds: UInt64) {
+        storedNanoseconds = nanoseconds
+    }
+
+    var nanoseconds: UInt64 {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedNanoseconds
+        }
+        set {
+            lock.lock()
+            storedNanoseconds = newValue
+            lock.unlock()
+        }
+    }
+
+    var now: @Sendable () -> UInt64 {
+        { [self] in nanoseconds }
+    }
+}
+
 private final class DisplaySourceChannelBox {
     private(set) var channels: [DisplaySourceFakeChannel] = []
 
@@ -105,7 +133,11 @@ final class DisplaySourceSessionTests: XCTestCase {
         .authenticationResponseWithInitialDisplaySource
     ]
 
-    private func makeHarness(secretByte: UInt8 = 0x63) throws -> DisplaySourceHarness {
+    private func makeHarness(
+        secretByte: UInt8 = 0x63,
+        videoDecoderFactory: KoalaSessionClient.VideoDecoderFactory? = nil,
+        videoParameterSetWaitClock: (@Sendable () -> UInt64)? = nil
+    ) throws -> DisplaySourceHarness {
         let suiteName = "KoalaTestSuite.DisplaySource.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let store = SavedHostStore(defaults: defaults)
@@ -126,6 +158,8 @@ final class DisplaySourceSessionTests: XCTestCase {
             fastReconnectDelaySeconds: 3_600,
             backoffReconnectIntervalsSeconds: [3_600],
             directChannelFactory: { _ in channelBox.makeChannel() },
+            videoDecoderFactory: videoDecoderFactory,
+            videoParameterSetWaitClock: videoParameterSetWaitClock,
             pasteboard: DisplaySourceFakePasteboard(),
             batteryStateProvider: { .unknown },
             enableNetworkPathMonitor: false,
@@ -1213,6 +1247,244 @@ final class DisplaySourceSessionTests: XCTestCase {
             harness.client.pointerPositionInDisplay,
             CGPoint(x: 1280, y: 720)
         )
+    }
+
+    private func makeVideoParameterSets() -> VideoParameterSetsPayload {
+        VideoParameterSetsPayload(
+            codec: .hevc,
+            parameterSets: [Data([0x40, 0x01]), Data([0x42, 0x01]), Data([0x44, 0x01])]
+        )
+    }
+
+    private func makeVideoFrame(_ sequenceNumber: UInt64, isKeyframe: Bool = false) -> VideoFramePayload {
+        VideoFramePayload(
+            codec: .hevc,
+            frameSequenceNumber: sequenceNumber,
+            captureTimestampNanoseconds: 0,
+            presentationTimestampMicroseconds: sequenceNumber * 16_667,
+            isKeyframe: isKeyframe,
+            avccOrHvccData: Data([0x00, 0x00, 0x00, 0x01, isKeyframe ? 0x26 : 0x02])
+        )
+    }
+
+    private func keyframeRequestCount(_ channel: DisplaySourceFakeChannel) -> Int {
+        channel.sentMessages.filter { $0.messageType == .requestKeyframe }.count
+    }
+
+    /// 连上 Mac，送一组参数集和一个关键帧，确认当前解码器能解码。返回会话的通道。
+    private func connectAndDecodeFirstFrame(
+        _ harness: DisplaySourceHarness,
+        factory: InvalidationRecordingDecoderFactory
+    ) async throws -> DisplaySourceFakeChannel {
+        _ = try await connectDirect(harness)
+        let channel = try XCTUnwrap(harness.channelBox.channels.last)
+        try await emitInitialVirtualConfiguration(harness, channel: channel)
+        channel.onMessage?(.videoParameterSets(makeVideoParameterSets()))
+        channel.onMessage?(.videoFrame(makeVideoFrame(1, isKeyframe: true)))
+        XCTAssertEqual(try XCTUnwrap(factory.decoders.last).decodedFrameSequenceNumbers, [1])
+        XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0)
+        XCTAssertEqual(keyframeRequestCount(channel), 0)
+        return channel
+    }
+
+    /// 像 Mac 那样完成一次显示内容切换：先发切换结果，再发新配置；手机换解码器并回 ready。返回换上的新解码器。
+    private func switchDisplaySource(
+        _ harness: DisplaySourceHarness,
+        channel: DisplaySourceFakeChannel,
+        factory: InvalidationRecordingDecoderFactory,
+        to target: DisplaySourceTarget,
+        changeID: UInt64
+    ) async throws -> InvalidationRecordingVideoDecoder {
+        let previousDecoder = try XCTUnwrap(factory.decoders.last)
+        try await completeSuccessfulChange(
+            harness,
+            channel: channel,
+            target: target,
+            changeID: changeID,
+            resultFirst: true
+        )
+        let newDecoder = try XCTUnwrap(factory.decoders.last)
+        XCTAssertFalse(newDecoder === previousDecoder, "显示内容切换后必须换上新解码器")
+        return newDecoder
+    }
+
+    /// 2026-12-22 真机：在手机设置里切换显示内容（虚拟屏 → 主屏 → 虚拟屏）后，系统日志两次出现
+    /// `decodeFailed ... status=-1`（`VideoCodecError.missingFormatDescription`），每次多请求一个关键帧。
+    /// Mac 在等手机 ready 期间丢弃了新画面的参数集，ready 之后、补发参数集的关键帧之前编出的 P 帧先到了手机的新解码器。
+    /// 这样的帧要静默丢弃：不计入解码失败，也不请求关键帧；随后到达的参数集和关键帧照常解码。
+    func testDisplaySourceSwitchSilentlyDropsFramesThatReachTheNewDecoderBeforeItsParameterSets() async throws {
+        let factory = InvalidationRecordingDecoderFactory(decodersRequireParameterSets: true)
+        let harness = try makeHarness(videoDecoderFactory: factory.makeDecoder)
+        defer { harness.cleanup() }
+        let channel = try await connectAndDecodeFirstFrame(harness, factory: factory)
+
+        let switches: [(target: DisplaySourceTarget, changeID: UInt64, strayFrame: UInt64)] = [
+            (.physicalDisplay(displayIdentifier: 95), 8, 10),
+            (.virtualDisplay, 9, 20)
+        ]
+        for step in switches {
+            let newDecoder = try await switchDisplaySource(
+                harness,
+                channel: channel,
+                factory: factory,
+                to: step.target,
+                changeID: step.changeID
+            )
+
+            channel.onMessage?(.videoFrame(makeVideoFrame(step.strayFrame)))
+
+            XCTAssertEqual(
+                newDecoder.rejectedFrameSequenceNumbers,
+                [step.strayFrame],
+                "切换 \(step.changeID)：参数集之前的帧应已交给新解码器并被拒绝"
+            )
+            XCTAssertEqual(
+                harness.client.decodeFailureCountForTesting,
+                0,
+                "切换 \(step.changeID)：新解码器收到参数集之前的帧不得计入解码失败"
+            )
+            XCTAssertEqual(
+                keyframeRequestCount(channel),
+                0,
+                "切换 \(step.changeID)：新解码器收到参数集之前的帧不得立即请求关键帧"
+            )
+
+            channel.onMessage?(.videoParameterSets(makeVideoParameterSets()))
+            channel.onMessage?(.videoFrame(makeVideoFrame(step.strayFrame + 1, isKeyframe: true)))
+
+            XCTAssertEqual(newDecoder.decodedFrameSequenceNumbers, [step.strayFrame + 1])
+            XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0)
+            XCTAssertEqual(keyframeRequestCount(channel), 0)
+        }
+    }
+
+    /// 换解码器的另一个入口是通道关闭（`closeActiveChannelOnly`）：重连后的新会话在第一组参数集之前收到的帧同样静默丢弃。
+    func testReconnectedSessionSilentlyDropsFramesBeforeItsFirstParameterSets() async throws {
+        let factory = InvalidationRecordingDecoderFactory(decodersRequireParameterSets: true)
+        let harness = try makeHarness(videoDecoderFactory: factory.makeDecoder)
+        defer { harness.cleanup() }
+        let firstChannel = try await connectAndDecodeFirstFrame(harness, factory: factory)
+        let firstSessionDecoder = try XCTUnwrap(factory.decoders.last)
+
+        _ = try await reconnectDirect(harness)
+        let channel = try XCTUnwrap(harness.channelBox.channels.last)
+        XCTAssertFalse(channel === firstChannel)
+        try await emitInitialVirtualConfiguration(harness, channel: channel)
+        let newDecoder = try XCTUnwrap(factory.decoders.last)
+        XCTAssertFalse(newDecoder === firstSessionDecoder, "重连后必须换上新解码器")
+
+        channel.onMessage?(.videoFrame(makeVideoFrame(2)))
+
+        XCTAssertEqual(newDecoder.rejectedFrameSequenceNumbers, [2])
+        XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0, "重连后参数集之前的帧不得计入解码失败")
+        XCTAssertEqual(keyframeRequestCount(channel), 0, "重连后参数集之前的帧不得立即请求关键帧")
+
+        channel.onMessage?(.videoParameterSets(makeVideoParameterSets()))
+        channel.onMessage?(.videoFrame(makeVideoFrame(3, isKeyframe: true)))
+
+        XCTAssertEqual(newDecoder.decodedFrameSequenceNumbers, [3])
+        XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0)
+        XCTAssertEqual(keyframeRequestCount(channel), 0)
+    }
+
+    /// 参数集迟迟不到、帧还在到：每丢满 30 帧请求一次关键帧，不会一直等下去，也不会每帧都请求。
+    /// 时钟不动，只有帧数上限起作用。
+    func testFramesBeforeParameterSetsRequestOneKeyframeForEveryThirtyDroppedFrames() async throws {
+        let clock = ManualUptimeClock(nanoseconds: 5_000_000_000)
+        let factory = InvalidationRecordingDecoderFactory(decodersRequireParameterSets: true)
+        let harness = try makeHarness(videoDecoderFactory: factory.makeDecoder, videoParameterSetWaitClock: clock.now)
+        defer { harness.cleanup() }
+        let channel = try await connectAndDecodeFirstFrame(harness, factory: factory)
+        let newDecoder = try await switchDisplaySource(
+            harness,
+            channel: channel,
+            factory: factory,
+            to: .physicalDisplay(displayIdentifier: 95),
+            changeID: 8
+        )
+        let limit = UInt64(VideoParameterSetWait.maximumDroppedFrames)
+        XCTAssertEqual(limit, 30)
+
+        for sequence in 1..<limit {
+            channel.onMessage?(.videoFrame(makeVideoFrame(100 + sequence)))
+        }
+        XCTAssertEqual(keyframeRequestCount(channel), 0, "前 29 帧只丢弃，不请求关键帧")
+        channel.onMessage?(.videoFrame(makeVideoFrame(100 + limit)))
+        XCTAssertEqual(keyframeRequestCount(channel), 1, "丢满 30 帧请求一次关键帧")
+
+        for sequence in (limit + 1)..<(2 * limit) {
+            channel.onMessage?(.videoFrame(makeVideoFrame(100 + sequence)))
+        }
+        XCTAssertEqual(keyframeRequestCount(channel), 1, "请求之后重新计数，第 31 到 59 帧不再请求")
+        channel.onMessage?(.videoFrame(makeVideoFrame(100 + 2 * limit)))
+        XCTAssertEqual(keyframeRequestCount(channel), 2, "再丢满 30 帧再请求一次")
+
+        harness.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(keyframeRequestCount(channel), 2, "刚请求过、时间没到，统计节拍不再请求")
+        XCTAssertEqual(newDecoder.rejectedFrameSequenceNumbers.count, Int(2 * limit))
+        XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0, "参数集之前丢弃的帧不计入解码失败")
+
+        channel.onMessage?(.videoParameterSets(makeVideoParameterSets()))
+        channel.onMessage?(.videoFrame(makeVideoFrame(1_000, isKeyframe: true)))
+        XCTAssertEqual(newDecoder.decodedFrameSequenceNumbers, [1_000])
+        XCTAssertEqual(keyframeRequestCount(channel), 2)
+        XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0)
+    }
+
+    /// 参数集迟迟不到、帧也不再来（画面静止时 Mac 不发帧）：第一帧被丢弃 1 秒后，每秒的统计节拍请求一次关键帧；
+    /// 之后没有新的帧被丢弃就不再请求。帧还在到时，窗口满 1 秒由那一帧请求。时钟由测试推进。
+    func testFramesBeforeParameterSetsRequestOneKeyframeAfterOneSecond() async throws {
+        let start: UInt64 = 10_000_000_000
+        let second = VideoParameterSetWait.maximumWaitNanoseconds
+        XCTAssertEqual(second, 1_000_000_000)
+        let clock = ManualUptimeClock(nanoseconds: start)
+        let factory = InvalidationRecordingDecoderFactory(decodersRequireParameterSets: true)
+        let harness = try makeHarness(videoDecoderFactory: factory.makeDecoder, videoParameterSetWaitClock: clock.now)
+        defer { harness.cleanup() }
+        let channel = try await connectAndDecodeFirstFrame(harness, factory: factory)
+        let newDecoder = try await switchDisplaySource(
+            harness,
+            channel: channel,
+            factory: factory,
+            to: .physicalDisplay(displayIdentifier: 95),
+            changeID: 8
+        )
+        XCTAssertTrue(harness.client.connectionState.isConnected)
+
+        harness.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(keyframeRequestCount(channel), 0, "还没有帧被丢弃时，统计节拍不请求")
+
+        channel.onMessage?(.videoFrame(makeVideoFrame(201)))
+        clock.nanoseconds = start + second - 1_000_000
+        harness.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(keyframeRequestCount(channel), 0, "不到 1 秒不请求")
+
+        clock.nanoseconds = start + second
+        harness.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(keyframeRequestCount(channel), 1, "第一帧被丢弃满 1 秒，统计节拍请求一次关键帧")
+
+        clock.nanoseconds = start + 3 * second
+        harness.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(keyframeRequestCount(channel), 1, "之后没有新的帧被丢弃，不再请求")
+
+        channel.onMessage?(.videoFrame(makeVideoFrame(202)))
+        clock.nanoseconds = start + 3 * second + second / 2
+        channel.onMessage?(.videoFrame(makeVideoFrame(203)))
+        XCTAssertEqual(keyframeRequestCount(channel), 1, "新窗口不到 1 秒不请求")
+        clock.nanoseconds = start + 4 * second
+        channel.onMessage?(.videoFrame(makeVideoFrame(204)))
+        XCTAssertEqual(keyframeRequestCount(channel), 2, "帧还在到时，新窗口满 1 秒由那一帧请求一次")
+
+        XCTAssertEqual(newDecoder.rejectedFrameSequenceNumbers, [201, 202, 203, 204])
+        XCTAssertEqual(harness.client.decodeFailureCountForTesting, 0, "参数集之前丢弃的帧不计入解码失败")
+
+        channel.onMessage?(.videoFrame(makeVideoFrame(205)))
+        channel.onMessage?(.videoParameterSets(makeVideoParameterSets()))
+        clock.nanoseconds = start + 10 * second
+        harness.client.handleOneSecondTelemetryTick()
+        XCTAssertEqual(keyframeRequestCount(channel), 2, "参数集到了之后，统计节拍不再请求")
+        channel.onMessage?(.videoFrame(makeVideoFrame(206, isKeyframe: true)))
+        XCTAssertEqual(newDecoder.decodedFrameSequenceNumbers, [206])
     }
 
     func testIOS07DuplicateResultsAndOrdinaryInputBlockedWhileIndependentChannelsWork() async throws {

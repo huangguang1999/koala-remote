@@ -66,8 +66,8 @@ the command-line tool and tests.
 | iOS | `make test-ios` | Runs `ios/Tests` on an iOS simulator. Without `IOS_SIMULATOR` it picks the first available simulator named `iPhone…` on the newest iOS runtime; pass `IOS_SIMULATOR="iPhone 17"` to choose one by name. The result bundle is written to `build/ios-tests.xcresult`. |
 | Relay | `make test-relay` | Runs `gofmt -l`, `go vet ./...` for Linux and for macOS, and `go test -race ./...` in `relay/`. The relay tests can only dial loopback addresses (`relay/offline_test.go`). |
 | Relay build | `make build-relay` | Cross-compiles every target listed in `relay/build.sh` into `relay/dist/` and writes `SHA256SUMS`. |
-| Repository scripts | `make test-scripts` | Runs `scripts/tests/test-leak-scan.sh`, the tests of the leak scanner. |
-| Source guards | `make guards` | Runs `gofmt -l`, `go vet` and `go test` in `scripts/guards/`: documents name files and tests that exist, `docs/reference.md` and the relay READMEs match the protocol and flags in the source, tests use reserved addresses only, the String Catalogs are complete, and design system bypasses and `DispatchQueue.main.sync` calls only go down. Each guard and how to add an exception is in [scripts/guards/README.md](scripts/guards/README.md). |
+| Repository scripts | `make test-scripts` | Runs `scripts/tests/test-leak-scan.sh`, the tests of the leak scanner, and `scripts/tests/test-website-build.sh`, the tests of `website/build.sh`. |
+| Source guards | `make guards` | Runs `gofmt -l`, `go vet` and `go test` in `scripts/guards/`: documents name files and tests that exist, `docs/reference.md` and the relay READMEs match the protocol and flags in the source, tests use reserved addresses only, the String Catalogs are complete, the website loads nothing from other sites and keeps its links, languages and contrast, the App Store text fits its fields and names no Apple product, and design system bypasses and `DispatchQueue.main.sync` calls only go down. Each guard and how to add an exception is in [scripts/guards/README.md](scripts/guards/README.md). |
 | Leak scan | `make leak-scan` | Exports the committed `HEAD` with `scripts/export-public.sh` into `build/` and scans it. Uses the private denylist described in `scripts/leak-scan.sh` when it exists, otherwise the generic rules only. |
 | Repeated runs | `make stress-mac FILTER=<test class> N=30`, `make stress-relay RUN=<test regex> N=30` | Repeats one test before it is called flaky or after a fix. `stress-mac` stops at the first failure and prints the run number. |
 
@@ -126,8 +126,9 @@ with a real pairing, relay token or unlock password until a maintainer has
 read that part.
 
 - It changes `.github/`, `Makefile`, `project.yml`, `relay/build.sh`,
-  `scripts/export-public.sh`, `scripts/leak-scan.sh`,
-  `scripts/leak-scan.allow` or `scripts/public-export.exclude`.
+  `scripts/release-koala-mac-app.sh`, `scripts/export-public.sh`,
+  `scripts/leak-scan.sh`, `scripts/leak-scan.allow` or
+  `scripts/public-export.exclude`.
 - It changes key derivation, authentication or encryption: the HKDF
   strings, the HMAC handshake or the TLS-PSK settings in
   `Sources/KoalaShared/PairingSecurity.swift` and
@@ -137,8 +138,11 @@ read that part.
 - It changes input injection (`InputInjector` in
   `Sources/KoalaMacKit/InputInjector.swift`) or remote unlock
   (`MacUnlockManager` in `Sources/KoalaMacKit/MacStatusAndUnlockManager.swift`).
-- It changes entitlements or a privacy usage description in `project.yml`,
-  `ios/Info.plist` or `mac/Info.plist`, or anything in
+- It changes entitlements (`mac/Koala.entitlements`, or
+  `CODE_SIGN_ENTITLEMENTS` in `project.yml`), the privacy manifest
+  `ios/App/PrivacyInfo.xcprivacy`, or a privacy usage description in
+  `project.yml`, `ios/Info.plist`, `mac/Info.plist` or its translations in
+  `ios/Resources/InfoPlist.xcstrings`, or anything in
   `Sources/CVirtualDisplay`.
 - It adds a network address, telemetry or an upload; sends the pairing key,
   the unlock password, a relay token, clipboard text or file contents

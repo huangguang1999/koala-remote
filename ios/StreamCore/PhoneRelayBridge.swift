@@ -175,7 +175,7 @@ internal final class PhoneRelayBridge: PhoneRelayBridging, @unchecked Sendable {
                 return
             }
             guard !self.isRunning else {
-                completion(.failure(TransportError.connectionFailed("中继桥接已在运行")))
+                completion(.failure(TransportError.connectionFailed(String(localized: "中继桥接已在运行"))))
                 return
             }
 

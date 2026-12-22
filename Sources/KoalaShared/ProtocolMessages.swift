@@ -2,7 +2,13 @@ import Foundation
 
 public enum ProtocolConstants {
     public static let minimumSupportedProtocolVersion: UInt16 = 1
-    public static let protocolVersion: UInt16 = 9
+    public static let protocolVersion: UInt16 = 11
+    /// From protocol 11 the phone appends its installation identifier to its authentication response, and the
+    /// Mac sends `sessionTakenOver` to a phone whose session another device took over. The identifier lets the
+    /// Mac tell another phone from the same phone connecting again or over another path.
+    public static let sessionTakeoverMinimumProtocolVersion: UInt16 = 11
+    /// The length of the installation identifier in the authentication response (a random UUID's bytes).
+    public static let installationIdentifierByteCount: Int = 16
     /// 协议 9 起，Mac 在八种结果消息末尾附带原因代码（`ProtocolReason`），手机按代码显示本机语言的文字。
     public static let reasonCodeMinimumProtocolVersion: UInt16 = 9
     /// 协议 8 起，服务端在认证挑战末尾附带 8 字节 keyHint，供手机在 USB 上识别是哪台 Mac。
@@ -61,6 +67,7 @@ public enum ProtocolMessageType: UInt8, Sendable {
     case unlockMacRequest = 0x61
     case unlockMacResponse = 0x62
     case sessionEnding = 0x63
+    case sessionTakenOver = 0x64
 
     case relayConfiguration = 0x70
 
@@ -84,6 +91,54 @@ public enum ProtocolMessageType: UInt8, Sendable {
     case displaySourceSelectionResult = 0xA3
     case displaySourceReady = 0xA4
     case authenticationResponseWithInitialDisplaySource = 0xA5
+
+    case systemAuthorizationPrompt = 0xB0
+
+    /// The lowest protocol version whose peers can decode this message type, or nil for a type every
+    /// version knows. A peer that receives a type code it does not know cannot decode the frame and closes
+    /// the connection, so the Mac never sends a type to a peer below this version
+    /// (`PeerVersionGatedChannel` in `Sources/KoalaMacKit`).
+    public var minimumPeerProtocolVersion: UInt16? {
+        switch self {
+        case .relayConfiguration:
+            // No named constant: the Mac checks `hello.protocolVersion >= 2` where it sends it.
+            return 2
+        case .sessionEnding:
+            return ProtocolConstants.sessionEndingMinimumProtocolVersion
+        case .sessionTakenOver:
+            return ProtocolConstants.sessionTakeoverMinimumProtocolVersion
+        case .clipboardPasteRequest, .clipboardPasteResult:
+            return ProtocolConstants.atomicClipboardPasteMinimumProtocolVersion
+        case .audioStreamRequest, .audioConfiguration, .audioFrame:
+            return ProtocolConstants.audioMinimumProtocolVersion
+        case .fileTransferListRequest, .fileTransferListResult, .fileTransferDownloadRequest,
+             .fileTransferStart, .fileTransferData, .fileTransferAcknowledgment, .fileTransferEnd,
+             .fileTransferResult, .fileTransferCancel:
+            return ProtocolConstants.fileTransferMinimumProtocolVersion
+        case .displaySourceListRequest, .displaySourceListResult, .displaySourceSelectionRequest,
+             .displaySourceSelectionResult, .displaySourceReady, .authenticationResponseWithInitialDisplaySource:
+            return ProtocolConstants.displaySourceMinimumProtocolVersion
+        case .systemAuthorizationPrompt:
+            return ProtocolConstants.systemAuthorizationPromptMinimumProtocolVersion
+        case .hello, .authenticationChallenge, .authenticationResponse, .authenticationResult,
+             .displayConfiguration, .updateViewport, .updateQualityPreset,
+             .videoParameterSets, .videoFrame, .requestKeyframe, .receiverStatistics,
+             .inputEvent, .cursorShape, .cursorPosition,
+             .windowListRequest, .windowListResponse, .moveWindowRequest, .moveWindowResponse,
+             .applicationListRequest, .applicationListResponse,
+             .activateApplicationRequest, .activateApplicationResponse,
+             .ping, .pong, .clipboardText, .macStatus, .unlockMacRequest, .unlockMacResponse:
+            return nil
+        }
+    }
+
+    /// Whether a peer that announced `peerProtocolVersion` in its `hello` can decode this type. Before a
+    /// `hello` the version is unknown, and only types every version knows are allowed.
+    public func isDecodable(byPeerProtocolVersion peerProtocolVersion: UInt16?) -> Bool {
+        guard let minimum = minimumPeerProtocolVersion else { return true }
+        guard let peerProtocolVersion else { return false }
+        return peerProtocolVersion >= minimum
+    }
 
     public var isDisplaySourceProtocolMessage: Bool {
         switch self {
@@ -1642,6 +1697,9 @@ public enum ProtocolMessage: Equatable, Sendable {
     case unlockMacRequest(UnlockMacRequestPayload)
     case unlockMacResponse(UnlockMacResponsePayload)
     case sessionEnding(SessionEndingPayload)
+    /// From protocol 11: another device authenticated and took over this phone's session; the Mac closes the
+    /// connection right after it. No payload.
+    case sessionTakenOver
 
     case relayConfiguration(RelayConfigurationPayload)
 
@@ -1664,6 +1722,8 @@ public enum ProtocolMessage: Equatable, Sendable {
     case displaySourceSelectionRequest(DisplaySourceSelectionRequestPayload)
     case displaySourceSelectionResult(DisplaySourceSelectionResultPayload)
     case displaySourceReady(DisplaySourceReadyPayload)
+
+    case systemAuthorizationPrompt(SystemAuthorizationPromptPayload)
 
     public var messageType: ProtocolMessageType {
         switch self {
@@ -1699,6 +1759,7 @@ public enum ProtocolMessage: Equatable, Sendable {
         case .unlockMacRequest: return .unlockMacRequest
         case .unlockMacResponse: return .unlockMacResponse
         case .sessionEnding: return .sessionEnding
+        case .sessionTakenOver: return .sessionTakenOver
         case .relayConfiguration: return .relayConfiguration
         case .audioStreamRequest: return .audioStreamRequest
         case .audioConfiguration: return .audioConfiguration
@@ -1717,6 +1778,7 @@ public enum ProtocolMessage: Equatable, Sendable {
         case .displaySourceSelectionRequest: return .displaySourceSelectionRequest
         case .displaySourceSelectionResult: return .displaySourceSelectionResult
         case .displaySourceReady: return .displaySourceReady
+        case .systemAuthorizationPrompt: return .systemAuthorizationPrompt
         }
     }
 
@@ -1791,6 +1853,8 @@ public enum ProtocolMessage: Equatable, Sendable {
             payload.encode(into: &encoder)
         case .sessionEnding(let payload):
             payload.encode(into: &encoder)
+        case .sessionTakenOver:
+            break
         case .relayConfiguration(let payload):
             payload.encode(into: &encoder)
         case .audioStreamRequest(let payload):
@@ -1826,6 +1890,8 @@ public enum ProtocolMessage: Equatable, Sendable {
         case .displaySourceSelectionResult(let payload):
             payload.encode(into: &encoder)
         case .displaySourceReady(let payload):
+            payload.encode(into: &encoder)
+        case .systemAuthorizationPrompt(let payload):
             payload.encode(into: &encoder)
         }
         return encoder.data
@@ -1923,6 +1989,8 @@ public enum ProtocolMessage: Equatable, Sendable {
             message = .unlockMacResponse(try UnlockMacResponsePayload.decode(from: &decoder))
         case .sessionEnding:
             message = .sessionEnding(try SessionEndingPayload.decode(from: &decoder))
+        case .sessionTakenOver:
+            message = .sessionTakenOver
         case .relayConfiguration:
             message = .relayConfiguration(try RelayConfigurationPayload.decode(from: &decoder))
         case .audioStreamRequest:
@@ -1959,6 +2027,8 @@ public enum ProtocolMessage: Equatable, Sendable {
             message = .displaySourceSelectionResult(try DisplaySourceSelectionResultPayload.decode(from: &decoder))
         case .displaySourceReady:
             message = .displaySourceReady(try DisplaySourceReadyPayload.decode(from: &decoder))
+        case .systemAuthorizationPrompt:
+            message = .systemAuthorizationPrompt(try SystemAuthorizationPromptPayload.decode(from: &decoder))
         }
         try decoder.ensureFullyConsumed()
         return message

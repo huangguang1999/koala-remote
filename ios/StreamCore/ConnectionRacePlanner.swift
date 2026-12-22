@@ -150,7 +150,7 @@ internal struct ConnectionRacePlanner: Sendable {
                         .failAttempt(
                             attemptIdentifier: attemptID,
                             leg: .relay,
-                            message: RelayConnectionError.notConfigured.userFacingMessage,
+                            message: RelayConnectionError.notConfigured.localizedText,
                             retryPolicy: .manualOnly
                         )
                     ]

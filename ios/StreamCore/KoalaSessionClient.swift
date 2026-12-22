@@ -153,11 +153,11 @@ public final class KoalaSessionClient: ObservableObject {
         }
 
         /// 无 keyHint 轮换全部失败时调用：标记耗尽并返回一次「还没配对」提示。
-        func exhaustRotation() -> String? {
+        func exhaustRotation() -> USBSelectionNotice? {
             state.rotationExhausted = true
             guard !state.notifiedUnpaired else { return nil }
             state.notifiedUnpaired = true
-            return USBKeySelector.unpairedNotice
+            return .unpaired
         }
     }
 
@@ -313,7 +313,13 @@ public final class KoalaSessionClient: ObservableObject {
     @Published public internal(set) var activeSessionSupportsDisplaySources = false
     @Published public internal(set) var availablePhysicalDisplays: [PhysicalDisplayInfo] = []
     @Published public internal(set) var currentDisplaySourceTarget: DisplaySourceTarget = .virtualDisplay
-    @Published public internal(set) var isDisplaySourceSwitching = false
+    @Published public internal(set) var isDisplaySourceSwitching = false {
+        didSet {
+            if oldValue, !isDisplaySourceSwitching {
+                systemAuthorizationPromptDisplaySourceSwitchDidEnd()
+            }
+        }
+    }
     @Published public internal(set) var displaySourceNotice: DisplaySourceNotice?
     @Published public internal(set) var pointerPositionInDisplay: CGPoint = CGPoint(x: 260, y: 500)
     @Published public internal(set) var cursorShape: CursorShapePayload?
@@ -348,6 +354,7 @@ public final class KoalaSessionClient: ObservableObject {
             if isViewOnlyModeEnabled {
                 displayLink?.invalidate()
                 displayLink = nil
+                discardPendingClipboardReadForUserAction()
             } else {
                 startPointerDisplayLinkIfNeeded()
             }
@@ -418,8 +425,23 @@ public final class KoalaSessionClient: ObservableObject {
     @Published public private(set) var switchingMacHostID: String?
     /// Live Mac lock-screen & permission status pushed by the server right after auth and on every change.
     @Published public internal(set) var macStatus: MacStatusPayload?
+    /// From protocol 10: the banner about a macOS authorization prompt on the Mac
+    /// (`KoalaSessionClient+SystemAuthorizationPrompt.swift`).
+    @Published public internal(set) var systemAuthorizationPromptBanner: SystemAuthorizationPromptBanner?
+    internal var systemAuthorizationPromptTracking = SystemAuthorizationPromptTracking()
+    internal var systemAuthorizationPromptReturnOfferCancellation: (() -> Void)?
+    internal var systemAuthorizationPromptTimerSchedulerForTesting:
+        ((TimeInterval, @escaping @MainActor () -> Void) -> () -> Void)?
     /// 当前 Mac 最近一次明确告知的睡眠、关机、服务停止或采集权限状态，跨 App 重启保留。
     @Published public internal(set) var lastKnownMacState: LastKnownMacState?
+    /// From protocol 11: set when the Mac reports that another device took over this phone's session. While it
+    /// is set the phone makes no connection on its own (`KoalaSessionClient+SessionTakeover.swift`).
+    @Published public internal(set) var sessionTakeover: SessionTakeoverNotice?
+    /// Tests set this to hold back the main-actor task of a `sessionTakenOver` notice, so that the disconnect
+    /// that follows it runs first.
+    internal var sessionTakenOverNoticeDelayNanosecondsForTesting: UInt64 = 0
+    /// Sent to a Mac on protocol 11 or later with the authentication response (`PhoneInstallationIdentifier`).
+    internal nonisolated let installationIdentifier: Data
     @Published public internal(set) var isAccessibilityBannerDismissed: Bool = false
     @Published public internal(set) var isUnlockingMac: Bool = false
     @Published public internal(set) var latestUnlockFeedback: UnlockMacFeedback?
@@ -457,8 +479,6 @@ public final class KoalaSessionClient: ObservableObject {
     internal var usbListenerState: USBListenerLifecycleState = .idle
     internal var usbListenerPort: UInt16?
     internal var usbListenerSecretKey: Data?
-    /// 调用方显式指定的 USB 监听密钥；nil 表示使用自动选 Mac（先看 keyHint，无 hint 时轮换）。
-    internal var usbListenerExplicitSecretKey: Data?
     internal var pendingUSBListenerRequest: USBListenerStartRequest?
     internal var pendingUSBListenerRetryContext: USBListenerRetryContext?
     internal var usbListenerRetryTask: Task<Void, Never>?
@@ -476,6 +496,7 @@ public final class KoalaSessionClient: ObservableObject {
     internal var lastObservedPathSnapshot: NetworkPathSnapshot?
     internal var foregroundObserver: NSObjectProtocol?
     internal var backgroundObserver: NSObjectProtocol?
+    internal var becomeActiveObserver: NSObjectProtocol?
     internal var screenLockObserver: NSObjectProtocol?
 
     internal var activeCredentials: PairingCredentials?
@@ -785,7 +806,7 @@ public final class KoalaSessionClient: ObservableObject {
     internal let fastReconnectDelaySeconds: TimeInterval
     internal let backoffReconnectIntervalsSeconds: [TimeInterval]
     internal let usbRelayGracePeriodSeconds: TimeInterval
-    private let clipboardPasteTimeoutSeconds: TimeInterval
+    internal let clipboardPasteTimeoutSeconds: TimeInterval
     internal let directChannelFactory: DirectChannelFactory?
     internal let legChannelFactory: LegChannelFactory?
     internal let bonjourChannelFactory: BonjourChannelFactory?
@@ -826,12 +847,23 @@ public final class KoalaSessionClient: ObservableObject {
         label: KoalaIdentifiers.queueLabel("session.held-messages"),
         qos: .userInteractive
     )
+    /// 换下来的解码器在这条串行队列上作废。`VTDecompressionSessionInvalidate` 要等在途帧结束，放在主线程会卡住界面。
+    /// utility 优先级不高于 VideoToolbox 不带 QoS 的工作线程（基础优先级 31），在这里等它不构成优先级反转；
+    /// 作废只是清理，新解码器在这之前已经接管画面。
+    internal nonisolated let decoderInvalidationQueue = DispatchQueue(
+        label: KoalaIdentifiers.queueLabel("session.decoder-invalidation"),
+        qos: .utility
+    )
     private var intervalReceivedFrames: UInt32 = 0
     private var intervalDecodeTimesUs: [UInt32] = []
     internal var receivedVideoBitrateMeter = ReceivedVideoBitrateMeter()
     /// 帧序号到诊断尝试的映射只用于阻止旧解码回调推进新尝试，最多保留 128 条。
     internal var diagnosticFrameAttempts: [UInt64: UInt64] = [:]
     private var decodeFailureCount: UInt64 = 0
+    /// 当前解码器收到第一组参数集之前，缺参数集的帧静默丢弃；由 `statsLock` 保护，`replaceDecoder` 换代时重置。
+    private var videoParameterSetWait = VideoParameterSetWait(generation: 0)
+    /// `videoParameterSetWait` 的时钟（开机后的纳秒数）。单测注入手动时钟，不用墙钟等待。
+    internal nonisolated let videoParameterSetWaitClock: @Sendable () -> UInt64
     private var lastDecodeFailureLogUptimeNs: UInt64 = 0
     private var lastLoggedDecodeFailureCount: UInt64 = 0
     private var hasLoggedFirstDecodedFrameForSession = false
@@ -848,9 +880,18 @@ public final class KoalaSessionClient: ObservableObject {
     internal let pasteboard: SessionPasteboard
     internal var lastLocalPasteboardCount: Int = 0
     internal var lastAppliedRemoteClipboardText: String?
-    private var outboundClipboardSeq: UInt64 = 0
+    internal var outboundClipboardSeq: UInt64 = 0
     internal var pendingClipboardPasteSequence: UInt64?
     internal var clipboardPasteTimeoutTask: Task<Void, Never>?
+    /// 剪贴板文字在这条串行队列上读取，不在主线程：读取可能一直阻塞到用户回答 iOS 的「允许粘贴」
+    /// （见 `ios/StreamCore/KoalaSessionClient+Clipboard.swift`）。
+    internal nonisolated let clipboardReadQueue = DispatchQueue(
+        label: KoalaIdentifiers.queueLabel("session.clipboard-read"),
+        qos: .userInitiated
+    )
+    /// 正在进行的那一次剪贴板读取；同一时间只有一次。
+    internal var pendingClipboardRead: PendingClipboardRead?
+    internal var clipboardReadSequence: UInt64 = 0
 
     private let userDefaults: UserDefaults
 
@@ -923,6 +964,7 @@ public final class KoalaSessionClient: ObservableObject {
         legChannelFactory: LegChannelFactory? = nil,
         bonjourChannelFactory: BonjourChannelFactory? = nil,
         videoDecoderFactory: VideoDecoderFactory? = nil,
+        videoParameterSetWaitClock: (@Sendable () -> UInt64)? = nil,
         relayWebSocketConnector: RelayWebSocketConnector = .shared,
         relayBridgeFactory: PhoneRelayBridgeFactory? = nil,
         pasteboard: SessionPasteboard = UIPasteboard.general,
@@ -934,6 +976,7 @@ public final class KoalaSessionClient: ObservableObject {
         pictureInPictureWillStartTimeoutSeconds: TimeInterval = 3.0
     ) {
         self.userDefaults = userDefaults
+        self.installationIdentifier = PhoneInstallationIdentifier.loadOrCreate(in: userDefaults)
         self.pasteboard = pasteboard
         if let batteryStateProvider {
             self.batteryStateProvider = batteryStateProvider
@@ -986,6 +1029,7 @@ public final class KoalaSessionClient: ObservableObject {
         let makeVideoDecoder = videoDecoderFactory ?? { HardwareVideoDecoder() }
         self.makeVideoDecoder = makeVideoDecoder
         self.decoder = makeVideoDecoder()
+        self.videoParameterSetWaitClock = videoParameterSetWaitClock ?? { DispatchTime.now().uptimeNanoseconds }
         self.relayWebSocketConnector = relayWebSocketConnector
         self.relayBridgeFactory = relayBridgeFactory
         self.isNetworkPathMonitorEnabled = enableNetworkPathMonitor
@@ -1017,6 +1061,9 @@ public final class KoalaSessionClient: ObservableObject {
             NotificationCenter.default.removeObserver(observer)
         }
         if let observer = backgroundObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        if let observer = becomeActiveObserver {
             NotificationCenter.default.removeObserver(observer)
         }
         if let observer = screenLockObserver {
@@ -1079,7 +1126,7 @@ public final class KoalaSessionClient: ObservableObject {
             applyPairingCredentials(creds)
             return true
         } catch {
-            let message = ConnectionErrorFormatter.format(error)
+            let message = ConnectionErrorFormatter.localizedText(error)
             presentPairingFormatError(message)
             return false
         }
@@ -1103,6 +1150,7 @@ public final class KoalaSessionClient: ObservableObject {
     ) {
         let resolvedCredentials = hydrateRelayConfigurationIfAvailable(for: credentials)
         lastKnownMacState = hostStore.lastKnownMacState(for: resolvedCredentials)
+        sessionTakeover = nil
         isUserInitiatedDisconnect = false
         isLANBackoffReconnectActive = false
         isFallbackToUSBFromDirectConnect = false
@@ -1197,6 +1245,7 @@ public final class KoalaSessionClient: ObservableObject {
         useTLS: Bool = true,
         initialViewport: ViewportConfigurationPayload? = nil
     ) {
+        sessionTakeover = nil
         let secretHex = secretKey.map { String(format: "%02x", $0) }.joined()
         let savedCredentials = hostStore.savedHosts.first(where: {
             $0.secretKeyHex.caseInsensitiveCompare(secretHex) == .orderedSame
@@ -1204,7 +1253,7 @@ public final class KoalaSessionClient: ObservableObject {
 
         if forceRelayMode {
             guard let credentials = savedCredentials else {
-                presentPairingFormatError(RelayConnectionError.notConfigured.userFacingMessage)
+                presentPairingFormatError(RelayConnectionError.notConfigured.localizedText)
                 return
             }
             connectDirect(
@@ -1282,6 +1331,8 @@ public final class KoalaSessionClient: ObservableObject {
 
     public func disconnect() {
         isUserInitiatedDisconnect = true
+        sessionTakeover = nil
+        discardPendingClipboardReadForUserAction()
         switchingMacHostID = nil
         usbKeySelection.reset()
         usbAutoHelloProtocolVersionCeiling = nil
@@ -1291,6 +1342,7 @@ public final class KoalaSessionClient: ObservableObject {
         setPictureInPictureDisplayableContent(false, stopReason: .userDisconnect)
         localDisplaySourceDisconnectReason = nil
         displaySourceNotice = nil
+        resetSystemAuthorizationPrompt()
         isLANBackoffReconnectActive = false
         isFallbackToUSBFromDirectConnect = false
         isSilentBackoffAttemptInFlight = false
@@ -1355,6 +1407,55 @@ public final class KoalaSessionClient: ObservableObject {
         )
     }
 
+    /// 视频参数集到了 `generation` 这一代解码器（在接收队列上调用）。此后缺参数集的失败照常计数。
+    internal func recordVideoParameterSetsArrived(generation: UInt64) {
+        statsLock.lock()
+        let droppedBeforeParameterSets = videoParameterSetWait.generation == generation
+            ? videoParameterSetWait.recordParameterSets()
+            : nil
+        statsLock.unlock()
+        guard let droppedBeforeParameterSets, droppedBeforeParameterSets > 0 else { return }
+        Self.sessionLogger.notice(
+            "parameterSetsArrivedAfterDroppedFrames generation=\(generation, privacy: .public) dropped=\(droppedBeforeParameterSets, privacy: .public)"
+        )
+    }
+
+    /// `generation` 这一代解码器因缺参数集（`missingFormatDescription`）解不了一帧（在接收队列上调用）。
+    /// 解码器已换代时这次失败与当前画面无关，静默丢弃，与 `recordDecodeFailure` 忽略过期代次一致。
+    internal func decideForFrameMissingParameterSets(generation: UInt64) -> VideoParameterSetWait.FrameDecision {
+        let nowNs = videoParameterSetWaitClock()
+        statsLock.lock()
+        guard videoParameterSetWait.generation == generation else {
+            statsLock.unlock()
+            return .dropSilently
+        }
+        let decision = videoParameterSetWait.decideForFrameMissingParameterSets(nowUptimeNs: nowNs)
+        let droppedFrameCount = videoParameterSetWait.droppedFrameCount
+        statsLock.unlock()
+        if decision == .dropAndRequestKeyframe {
+            Self.sessionLogger.notice(
+                "parameterSetsOverdue generation=\(generation, privacy: .public) dropped=\(droppedFrameCount, privacy: .public) trigger=frame"
+            )
+        }
+        return decision
+    }
+
+    /// 每秒的统计节拍：当前解码器丢弃第一帧后等满时间上限、参数集仍没到时请求一次关键帧。
+    /// 帧不再到达（画面静止）时，靠这里而不是靠下一帧来补请求。
+    private func requestKeyframeIfParameterSetsOverdue() {
+        let nowNs = videoParameterSetWaitClock()
+        statsLock.lock()
+        let generation = videoParameterSetWait.generation
+        let isOverdue = videoParameterSetWait.shouldRequestKeyframeOnTelemetryTick(nowUptimeNs: nowNs)
+        let droppedFrameCount = videoParameterSetWait.droppedFrameCount
+        statsLock.unlock()
+        guard isOverdue else { return }
+        Self.sessionLogger.notice(
+            "parameterSetsOverdue generation=\(generation, privacy: .public) dropped=\(droppedFrameCount, privacy: .public) trigger=tick"
+        )
+        authenticatedActiveChannel?.send(.requestKeyframe)
+    }
+
     // MARK: - Display Source Selection & Confirmation
 
     public var isDisplaySourceInputBlocked: Bool {
@@ -1373,6 +1474,7 @@ public final class KoalaSessionClient: ObservableObject {
         initialTarget: DisplaySourceTarget,
         on channel: MessageTransportChannel
     ) {
+        resetSystemAuthorizationPrompt()
         activeSessionSupportsDisplaySources = protocolVersion >= ProtocolConstants.displaySourceMinimumProtocolVersion
         availablePhysicalDisplays = []
         currentDisplaySourceTarget = .virtualDisplay
@@ -1474,6 +1576,7 @@ public final class KoalaSessionClient: ObservableObject {
             )
         }
         surfaceView?.updatePointerPosition(pointerPositionInDisplay)
+        zoomToSystemAuthorizationPromptIfShown()
     }
 
     internal func discardPendingPointerInputForDisplaySourceChange(recordStage: Bool) {
@@ -1803,76 +1906,6 @@ public final class KoalaSessionClient: ObservableObject {
         }
     }
 
-    /// 协议 4 由 Mac 原子完成写入、核对和 ⌘V；旧 Mac 保留原顺序，但空剪贴板绝不发送按键。
-    public func pasteClipboardToMac() {
-        guard !isViewOnlyModeEnabled else {
-            windowActionNotice = WindowActionNotice(text: Self.viewOnlyModeBlockedNoticeText)
-            return
-        }
-        lastLocalPasteboardCount = pasteboard.changeCount
-        guard pasteboard.hasStrings, let text = pasteboard.string, !text.isEmpty else {
-            windowActionNotice = WindowActionNotice(text: String(localized: "手机剪贴板里没有文字"))
-            return
-        }
-        guard text.utf8.count <= ProtocolConstants.maximumClipboardTextByteCount else {
-            InputDebugLog.log("clipboard paste rejected: text exceeds 2 MB")
-            windowActionNotice = WindowActionNotice(text: String(localized: "剪贴板文字超过 2 MB，未粘贴"))
-            return
-        }
-        guard !isRemoteInputSuspended else {
-            windowActionNotice = WindowActionNotice(text: String(localized: "正在切换显示内容"))
-            return
-        }
-        guard let channel = authenticatedActiveChannel else {
-            windowActionNotice = WindowActionNotice(text: String(localized: "尚未连接 Mac，未粘贴"))
-            return
-        }
-
-        outboundClipboardSeq += 1
-        let sequenceNumber = outboundClipboardSeq
-        if activeSessionSupportsAtomicClipboardPaste {
-            pendingClipboardPasteSequence = sequenceNumber
-            clipboardPasteTimeoutTask?.cancel()
-            channel.send(.clipboardPasteRequest(ClipboardPasteRequestPayload(
-                text: text,
-                sequenceNumber: sequenceNumber
-            )))
-            let timeoutNs = UInt64(clipboardPasteTimeoutSeconds * 1_000_000_000)
-            clipboardPasteTimeoutTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: timeoutNs)
-                guard !Task.isCancelled,
-                      let self,
-                      self.pendingClipboardPasteSequence == sequenceNumber else { return }
-                self.pendingClipboardPasteSequence = nil
-                self.clipboardPasteTimeoutTask = nil
-                self.windowActionNotice = WindowActionNotice(text: String(localized: "Mac 没有及时回应，未确认是否已粘贴"))
-            }
-        } else {
-            channel.send(.clipboardText(ClipboardTextPayload(text: text, changeCount: sequenceNumber)))
-            channel.send(.inputEvent(.modifiedCharacter(character: "v", modifierFlags: [.command])))
-            windowActionNotice = WindowActionNotice(text: String(localized: "已同步剪贴板并发送 ⌘V"))
-        }
-    }
-
-    public func syncLocalClipboardToMacIfNeeded(force: Bool = false) {
-        guard !isViewOnlyModeEnabled else { return }
-        if !force && pasteboard.changeCount == lastLocalPasteboardCount {
-            return
-        }
-        lastLocalPasteboardCount = pasteboard.changeCount
-        guard pasteboard.hasStrings else { return }
-        guard let text = pasteboard.string, !text.isEmpty else { return }
-        if !force && text == lastAppliedRemoteClipboardText {
-            return
-        }
-        guard text.utf8.count <= ProtocolConstants.maximumClipboardTextByteCount else {
-            InputDebugLog.log("clipboard sync rejected: text exceeds 2 MB")
-            return
-        }
-        outboundClipboardSeq += 1
-        authenticatedActiveChannel?.send(.clipboardText(ClipboardTextPayload(text: text, changeCount: outboundClipboardSeq)))
-    }
-
     // MARK: - Internal Helpers (Decoding, Frame-Coalesced DisplayLink, Auto-Reconnect)
 
     internal func replaceDecoderForTesting() {
@@ -1883,8 +1916,20 @@ public final class KoalaSessionClient: ObservableObject {
         recordDecodeFailure(error, generation: generation)
     }
 
+    /// 单测用：等作废队列上已排入的作废都执行完。主线程只是挂起等待，不阻塞在 utility 队列上，不构成优先级反转。
+    internal func waitForDecoderInvalidationsForTesting() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            decoderInvalidationQueue.async {
+                continuation.resume()
+            }
+        }
+    }
+
     /// 先让新解码器、新代次和接收快照生效，最后才作废旧解码器。旧解码器上的在途帧一旦因作废而报错，
     /// 接收线程读到的快照已是新代次，`videoFrame` 的错误分支据此忽略这次失败：不计数，也不请求关键帧。
+    /// 作废交给 `decoderInvalidationQueue` 异步执行，主线程不等在途帧。作废前后旧解码器交出的帧仍带旧代次，
+    /// `setupDecoderCallback` 回到主线程时按代次丢弃，不会更新界面。
+    /// 新解码器从「还没收到参数集」开始（`VideoParameterSetWait`）：参数集之前缺参数集的帧静默丢弃。
     internal func replaceDecoder() {
         let previousDecoder = decoder
         decoderGeneration &+= 1
@@ -1894,10 +1939,14 @@ public final class KoalaSessionClient: ObservableObject {
         decodeFailureCount = 0
         lastDecodeFailureLogUptimeNs = 0
         lastLoggedDecodeFailureCount = 0
+        videoParameterSetWait = VideoParameterSetWait(generation: decoderGeneration)
         statsLock.unlock()
         setupDecoderCallback()
         updateReceiveGateSnapshot()
-        previousDecoder.invalidate()
+        let retired = RetiredSessionVideoDecoder(decoder: previousDecoder)
+        decoderInvalidationQueue.async {
+            retired.decoder.invalidate()
+        }
     }
 
     private func setupDecoderCallback() {
@@ -2034,6 +2083,8 @@ public final class KoalaSessionClient: ObservableObject {
 
         // 1. Send ping (kept active across USB / LAN / Relay for live RTT display & Mac AdaptiveBitrateController)
         sendImmediatePingSample()
+
+        requestKeyframeIfParameterSetsOverdue()
 
         // 2. Send 1Hz ReceiverStatisticsPayload
         statsLock.lock()

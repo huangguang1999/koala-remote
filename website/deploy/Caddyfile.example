@@ -1,0 +1,72 @@
+# Koala website: a Caddy 2 site block (example).
+#
+# Replace koala.example.com with the real host name and /srv/koala-website
+# with the directory that website/build.sh produced. Caddy obtains and renews
+# the TLS certificate for the host name by itself, so nothing about TLS is
+# configured here. The block can sit next to the site blocks of other
+# projects in the same Caddyfile; it only answers requests for its own host.
+#
+# Access logs: Caddy writes none unless a `log` directive is added. If you
+# add one, the privacy policy's "This website" section must still be true.
+
+koala.example.com {
+	root * /srv/koala-website
+
+	encode zstd gzip
+
+	# The Chinese site is the root (/ serves index.html); the English site
+	# is under /en/. There is no automatic language redirect: every page
+	# links to its other language. Clean URLs such as /privacy and
+	# /en/support serve the .html files; /en without the slash is
+	# redirected to /en/ by file_server.
+	try_files {path} {path}.html
+
+	header {
+		# The pages load only their own stylesheet and images and run no
+		# script, so everything else is refused.
+		Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), browsing-topics=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Only this host: other sites on the same domain are not affected.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Pages change with every deployment: let browsers revalidate them.
+	@pages path / /en/ *.html
+	header @pages Cache-Control "no-cache"
+
+	# Stylesheet, icons and diagrams keep their names between deployments,
+	# so they are cached for a day and then revalidated with the ETag that
+	# file_server sends.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=86400"
+
+	file_server
+
+	# Not found: the English 404 page under /en/, the Chinese one elsewhere.
+	# The response keeps the 404 status.
+	handle_errors {
+		@notFoundEnglish {
+			path /en /en/*
+			expression {err.status_code} == 404
+		}
+		handle @notFoundEnglish {
+			rewrite * /en/404.html
+			file_server
+		}
+
+		@notFound expression {err.status_code} == 404
+		handle @notFound {
+			rewrite * /404.html
+			file_server
+		}
+
+		handle {
+			respond "{err.status_code} {err.status_text}"
+		}
+	}
+}

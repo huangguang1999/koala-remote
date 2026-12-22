@@ -10,24 +10,32 @@ public final class MacStreamServer {
         let identifier = UUID()
         let channel: MessageTransportChannel
         let securityGate: ServerSessionSecurityGate
-        let usbDeviceID: Int?
+        /// The usbmuxd tunnel this session runs on; nil on the LAN and relay paths.
+        let usbTunnel: UsbmuxdTunnelTicket?
         let connectionPath: SessionConnectionPath
         var isAudioRequested = false
         var inFlightVideoFrames: Int = 0
         var displaySourceCatalogSnapshotsByIdentifier: [CGDirectDisplayID: DisplaySourceSnapshot] = [:]
         let inFlightLock = NSLock()
+        private let uptimeNanoseconds: () -> UInt64
+        private let registeredUptimeNanoseconds: UInt64
 
         init(
             channel: MessageTransportChannel,
             masterSecret: Data,
-            usbDeviceID: Int? = nil,
-            connectionPath: SessionConnectionPath = .lan
+            usbTunnel: UsbmuxdTunnelTicket? = nil,
+            connectionPath: SessionConnectionPath = .lan,
+            uptimeNanoseconds: @escaping () -> UInt64
         ) {
             let securityGate = ServerSessionSecurityGate(masterSecret: masterSecret)
             self.securityGate = securityGate
             self.channel = PeerVersionGatedChannel(channel) { securityGate.peerProtocolVersion }
-            self.usbDeviceID = usbDeviceID
+            self.usbTunnel = usbTunnel
             self.connectionPath = connectionPath
+            self.uptimeNanoseconds = uptimeNanoseconds
+            let now = uptimeNanoseconds()
+            self.registeredUptimeNanoseconds = now
+            self.lastInboundUptimeNanoseconds = now
         }
 
         func incrementInFlight() {
@@ -49,11 +57,13 @@ public final class MacStreamServer {
         }
 
         private let activityLock = NSLock()
-        private var lastInboundUptimeNanoseconds = DispatchTime.now().uptimeNanoseconds
+        private var lastInboundUptimeNanoseconds: UInt64
+        private var recordedAuthenticationState = false
 
         func recordInboundActivity() {
+            let now = uptimeNanoseconds()
             activityLock.lock()
-            lastInboundUptimeNanoseconds = DispatchTime.now().uptimeNanoseconds
+            lastInboundUptimeNanoseconds = now
             activityLock.unlock()
         }
 
@@ -61,7 +71,26 @@ public final class MacStreamServer {
             activityLock.lock()
             let last = lastInboundUptimeNanoseconds
             activityLock.unlock()
-            return Double(DispatchTime.now().uptimeNanoseconds &- last) / 1_000_000_000
+            return Double(uptimeNanoseconds() &- last) / 1_000_000_000
+        }
+
+        func secondsSinceRegistration() -> Double {
+            Double(uptimeNanoseconds() &- registeredUptimeNanoseconds) / 1_000_000_000
+        }
+
+        /// Called on the channel's queue after each message, where the security gate is read safely, so the
+        /// watchdog and the disconnect handler can read it from other queues. A session that broke the protocol
+        /// after authenticating reads as not authenticated again, as the gate does.
+        func recordAuthenticationState(_ isAuthenticated: Bool) {
+            activityLock.lock()
+            recordedAuthenticationState = isAuthenticated
+            activityLock.unlock()
+        }
+
+        var isAuthenticated: Bool {
+            activityLock.lock()
+            defer { activityLock.unlock() }
+            return recordedAuthenticationState
         }
 
         private let qualityPresetLock = NSLock()
@@ -80,14 +109,14 @@ public final class MacStreamServer {
             }
         }
 
-        private var hasClosedForSilence = false
+        private var hasClosedForWatchdog = false
 
-        /// True only the first time, so the watchdog closes and logs a silent session once.
-        func claimSilenceClose() -> Bool {
+        /// True only the first time, so the watchdog closes and logs a session once.
+        func claimWatchdogClose() -> Bool {
             activityLock.lock()
             defer { activityLock.unlock() }
-            if hasClosedForSilence { return false }
-            hasClosedForSilence = true
+            if hasClosedForWatchdog { return false }
+            hasClosedForWatchdog = true
             return true
         }
     }
@@ -96,6 +125,16 @@ public final class MacStreamServer {
     /// is locked, in the background or gone, and a closed USB tunnel does not always reach us as an EOF, so the
     /// session is ended here; otherwise the virtual display and the windows on it stay stranded.
     static let clientSilenceTimeoutSeconds: Double = 10
+
+    /// A connection on any path that has not authenticated this long after it arrived is closed. Nothing else
+    /// would end it when the phone never speaks and no EOF arrives, and on USB the open tunnel keeps
+    /// `UsbmuxdDeviceConnector` from opening another one to that phone. The phone stops waiting sooner: a LAN
+    /// leg 8 seconds and a relay leg 16 seconds after it starts, which is before the Mac sees the connection
+    /// (`KoalaSessionClient.directConnectAuthenticationTimeoutSeconds`,
+    /// `relayConnectMinimumAuthenticationTimeoutSeconds`), and its USB probe 4 seconds after it takes the
+    /// connection. A USB tunnel the phone has not taken by then belongs to a phone that is busy, in the
+    /// background or gone, and the connector's next tunnel reaches it once it listens again.
+    static let unauthenticatedSessionTimeoutSeconds: Double = 16
 
     public let options: MacServerOptions
     public private(set) var pairingURI: String?
@@ -124,6 +163,8 @@ public final class MacStreamServer {
     private var usbConnector: UsbmuxdDeviceConnector?
     private var allSessions: [UUID: ClientSessionContext] = [:]
     var activeSession: ClientSessionContext?
+    /// Monotonic time for the session watchdog. Tests set a manual clock before they attach a channel.
+    internal var uptimeNanoseconds: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }
 
     let virtualDisplayManager = VirtualDisplayManager()
     let captureAndEncoder: DisplayCaptureControlling
@@ -137,6 +178,11 @@ public final class MacStreamServer {
     let audioSessionController: MacAudioSessionController
     let fileTransferController: MacFileTransferController
     let physicalDisplayCatalog: PhysicalDisplayCataloging
+    /// Reports macOS authorization prompts to a phone on protocol 10 or later while its session runs.
+    let systemAuthorizationPromptMonitor: SystemAuthorizationPromptMonitor
+    /// Unit tests that install `displayStreamRebuildHookForTesting` run the monitor only when they supplied
+    /// one, so no test reads the real window list.
+    private let runsSystemAuthorizationPromptMonitorUnderTestHooks: Bool
     var testWindowController: TestPatternWindowController?
     private var rateAdaptationLogger: TestPatternEventLogger?
     var inputEventLogger: TestPatternEventLogger?
@@ -238,9 +284,12 @@ public final class MacStreamServer {
         captureController: DisplayCaptureControlling? = nil,
         physicalDisplayCatalog: PhysicalDisplayCataloging? = nil,
         inputInjector: InputInjector? = nil,
+        systemAuthorizationPromptMonitor: SystemAuthorizationPromptMonitor? = nil,
         stopCleanupTimeoutSeconds: TimeInterval = 3
     ) {
         self.options = options
+        self.systemAuthorizationPromptMonitor = systemAuthorizationPromptMonitor ?? SystemAuthorizationPromptMonitor()
+        self.runsSystemAuthorizationPromptMonitorUnderTestHooks = systemAuthorizationPromptMonitor != nil
         self.captureAndEncoder = captureController ?? ScreenCaptureAndEncoder()
         self.physicalDisplayCatalog = physicalDisplayCatalog ?? PhysicalDisplayCatalog()
         self.inputInjector = inputInjector ?? InputInjector()
@@ -291,6 +340,10 @@ public final class MacStreamServer {
         }
         self.fileTransferController.onMessage = { [weak self] identifier, message, completion in
             self?.sendFileTransferMessage(message, to: identifier, completion: completion)
+        }
+        // The session channel drops the message for a phone below protocol 10 as well.
+        self.systemAuthorizationPromptMonitor.onChange = { [weak self] payload in
+            self?.sendToAuthenticatedSession(.systemAuthorizationPrompt(payload))
         }
 
         // Enforce test-mode resource boundary guards
@@ -423,24 +476,55 @@ public final class MacStreamServer {
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in
-            guard let self = self else { return }
-            self.sessionLock.lock()
-            let session = self.activeSession
-            self.sessionLock.unlock()
-            guard let session = session else { return }
-            let silentSeconds = session.secondsSinceLastInbound()
-            guard silentSeconds >= Self.clientSilenceTimeoutSeconds, session.claimSilenceClose() else { return }
-            print(String(
-                format: "[Session][%@] 已 %.0f 秒没有收到手机消息（锁屏、切到后台或连接已断），结束本次会话",
-                session.connectionPath.displayTitle,
-                silentSeconds
-            ))
-            fflush(stdout)
-            // Closing reports the disconnect through onDisconnect, which tears the session down once.
-            session.channel.close()
+            self?.closeSilentAndUnauthenticatedSessions()
         }
         livenessTimer = timer
         timer.resume()
+    }
+
+    /// One pass of the watchdog, run every second: ends the active session after `clientSilenceTimeoutSeconds`
+    /// without a message, and closes any connection that has not authenticated within
+    /// `unauthenticatedSessionTimeoutSeconds`. Closing reports the disconnect through `onDisconnect`, which
+    /// tears the session down once and, for a USB tunnel, lets the connector open a new one. Returns how many
+    /// sessions this pass closed.
+    @discardableResult
+    internal func closeSilentAndUnauthenticatedSessions() -> Int {
+        var closedCount = 0
+        sessionLock.lock()
+        let active = activeSession
+        let sessions = Array(allSessions.values)
+        sessionLock.unlock()
+
+        if let session = active {
+            let silentSeconds = session.secondsSinceLastInbound()
+            if silentSeconds >= Self.clientSilenceTimeoutSeconds, session.claimWatchdogClose() {
+                print(String(
+                    format: "[Session][%@] 已 %.0f 秒没有收到手机消息（锁屏、切到后台或连接已断），结束本次会话",
+                    session.connectionPath.displayTitle,
+                    silentSeconds
+                ))
+                fflush(stdout)
+                session.channel.close()
+                closedCount += 1
+            }
+        }
+
+        for session in sessions where session !== active && !session.isAuthenticated {
+            let waitedSeconds = session.secondsSinceRegistration()
+            guard waitedSeconds >= Self.unauthenticatedSessionTimeoutSeconds, session.claimWatchdogClose() else {
+                continue
+            }
+            print(String(
+                format: "[Session][%@] 连接后 %.0f 秒仍未完成认证，关闭：%@",
+                session.connectionPath.displayTitle,
+                waitedSeconds,
+                session.channel.remoteDescription
+            ))
+            fflush(stdout)
+            session.channel.close()
+            closedCount += 1
+        }
+        return closedCount
     }
 
     /// 先尽力通知已认证手机服务即将停止，再停止监听与清理资源，完成后回调而不调用 exit。
@@ -482,6 +566,7 @@ public final class MacStreamServer {
         stopCleanupCompletion = completion ?? {}
 
         print("\n[Koala] 正在停止服务并销毁虚拟显示器...")
+        systemAuthorizationPromptMonitor.stop()
         systemLifecycleMonitor.stop()
         terminationSignalSource.stop()
         livenessTimer?.cancel()
@@ -660,7 +745,7 @@ public final class MacStreamServer {
             let channel = FairMessageTransportChannel(
                 wrapping: NWConnectionTransportChannel(connection: connection)
             )
-            self.registerIncomingChannel(channel, usbDeviceID: nil, connectionPath: .lan)
+            self.registerIncomingChannel(channel, usbTunnel: nil, connectionPath: .lan)
         }
 
         listener.stateUpdateHandler = { [weak self] state in
@@ -735,7 +820,7 @@ public final class MacStreamServer {
             let channel = FairMessageTransportChannel(
                 wrapping: NWConnectionTransportChannel(connection: connection)
             )
-            self.registerIncomingChannel(channel, usbDeviceID: nil, connectionPath: .relay)
+            self.registerIncomingChannel(channel, usbTunnel: nil, connectionPath: .relay)
         }
 
         listener.stateUpdateHandler = { [weak self, weak listener] state in
@@ -763,15 +848,30 @@ public final class MacStreamServer {
             print(message)
             fflush(stdout)
         }
-        connector.onTunnelEstablished = { [weak self] channel, device in
-            self?.registerIncomingChannel(
+        installUSBConnector(connector)
+    }
+
+    private func installUSBConnector(_ connector: UsbmuxdDeviceConnector) {
+        connector.onTunnelEstablished = { [weak self, weak connector] channel, _, ticket in
+            guard let self else {
+                channel.close()
+                connector?.notifyDeviceSessionEnded(ticket, wasAuthenticated: false)
+                return
+            }
+            self.registerIncomingChannel(
                 FairMessageTransportChannel(wrapping: channel),
-                usbDeviceID: device.deviceIdentifier,
+                usbTunnel: ticket,
                 connectionPath: .usb
             )
         }
         self.usbConnector = connector
         connector.start()
+    }
+
+    /// Runs the USB path with a connector that talks to a fake usbmuxd, so a test drives real tunnels.
+    internal func attachUSBConnectorForTesting(_ connector: UsbmuxdDeviceConnector, masterSecret: Data) {
+        self.masterSecret = masterSecret
+        installUSBConnector(connector)
     }
 
     internal func attachTestChannel(
@@ -780,7 +880,13 @@ public final class MacStreamServer {
         connectionPath: SessionConnectionPath = .lan
     ) {
         self.masterSecret = masterSecret
-        registerIncomingChannel(channel, usbDeviceID: nil, connectionPath: connectionPath)
+        registerIncomingChannel(channel, usbTunnel: nil, connectionPath: connectionPath)
+    }
+
+    internal func registeredSessionCountForTesting() -> Int {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        return allSessions.count
     }
 
     internal func startLifecycleSourcesForTesting() {
@@ -829,14 +935,15 @@ public final class MacStreamServer {
 
     private func registerIncomingChannel(
         _ channel: MessageTransportChannel,
-        usbDeviceID: Int?,
+        usbTunnel: UsbmuxdTunnelTicket?,
         connectionPath: SessionConnectionPath
     ) {
         let context = ClientSessionContext(
             channel: channel,
             masterSecret: masterSecret,
-            usbDeviceID: usbDeviceID,
-            connectionPath: connectionPath
+            usbTunnel: usbTunnel,
+            connectionPath: connectionPath,
+            uptimeNanoseconds: uptimeNanoseconds
         )
         sessionLock.lock()
         allSessions[context.identifier] = context
@@ -846,6 +953,7 @@ public final class MacStreamServer {
             guard let self = self, let context = context else { return }
             context.recordInboundActivity()
             self.handleIncomingMessage(message, from: context)
+            context.recordAuthenticationState(context.securityGate.isAuthenticated)
         }
 
         channel.onDisconnect = { [weak self, weak context] _ in
@@ -853,10 +961,10 @@ public final class MacStreamServer {
             context.isAudioRequested = false
             self.audioSessionController.removeSession(context.identifier)
             self.fileTransferController.removeSession(context.identifier)
-            if let usbID = context.usbDeviceID {
+            if let usbTunnel = context.usbTunnel {
                 self.usbConnector?.notifyDeviceSessionEnded(
-                    deviceIdentifier: usbID,
-                    wasAuthenticated: context.securityGate.authenticatedHello != nil
+                    usbTunnel,
+                    wasAuthenticated: context.isAuthenticated
                 )
             }
             self.sessionLock.lock()
@@ -939,7 +1047,7 @@ public final class MacStreamServer {
         }
         sessionLock.unlock()
         if let prev = previous, prev.identifier != context.identifier {
-            prev.channel.close()
+            endReplacedSession(prev, replacement: context)
         }
 
         print("[Session][\(context.connectionPath.displayTitle)] 客户端已通过 HMAC 双向认证：\(hello.deviceModel) (\(Int(hello.screenWidthPoints))x\(Int(hello.screenHeightPoints)) pt @\(Int(hello.screenScale))x)")
@@ -951,6 +1059,12 @@ public final class MacStreamServer {
             let initialMacStatus = macStatusMonitor.refreshNow()
             context.channel.send(.macStatus(initialMacStatus))
             macStatusMonitor.startMonitoring()
+        }
+        if hello.protocolVersion >= ProtocolConstants.systemAuthorizationPromptMinimumProtocolVersion,
+           !isTestingRebuildHook || runsSystemAuthorizationPromptMonitorUnderTestHooks {
+            systemAuthorizationPromptMonitor.start(for: context.identifier)
+        } else {
+            systemAuthorizationPromptMonitor.stop()
         }
         let desiredCodec: VideoCodecKind = (hello.supportsHEVC && options.preferredCodec == .hevc) ? .hevc : .h264
         sessionLock.lock()
@@ -1536,6 +1650,9 @@ public final class MacStreamServer {
     }
 
     private func performTeardownActiveSession(_ old: ClientSessionContext?) {
+        if let old {
+            systemAuthorizationPromptMonitor.stop(for: old.identifier)
+        }
         stopAndResetOverflowingPanelMonitor()
         cancelReadyTimeout()
         displayCatalogRefreshCancellation?()

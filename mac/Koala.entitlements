@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements of Koala.app, the macOS menu bar app. Release builds are signed
+  with Developer ID and the hardened runtime by scripts/release-koala-mac-app.sh;
+  local builds get the same file through CODE_SIGN_ENTITLEMENTS in project.yml.
+
+  The dictionary is empty on purpose. Each capability Koala.app uses was
+  checked against the hardened runtime on macOS 26, and none needs an
+  entitlement outside the App Sandbox (ENABLE_APP_SANDBOX is NO):
+
+  - Screen Recording (ScreenCaptureKit, CGPreflightScreenCaptureAccess): a
+    privacy permission the user grants in System Settings. There is no
+    entitlement for it.
+  - Accessibility (AXIsProcessTrusted, posting CGEvent input, typing the unlock
+    password): a privacy permission, no entitlement. The Apple Events
+    entitlement (com.apple.security.automation.apple-events) is not needed
+    because Koala sends no Apple Events.
+  - System audio: captured by ScreenCaptureKit (SCStreamConfiguration
+    capturesAudio) under the Screen Recording permission. The audio input
+    entitlement (com.apple.security.device.audio-input) is for the microphone,
+    which Koala does not use.
+  - Network, listeners, the usbmuxd socket and Bonjour: the network client and
+    server entitlements belong to the App Sandbox, which Koala.app does not
+    use. Local network access on macOS 15 and later is a privacy prompt, not
+    an entitlement.
+  - CGVirtualDisplay: a private CoreGraphics class reached through the
+    Objective-C runtime (Sources/CVirtualDisplay). No entitlement exists for
+    it and the hardened runtime does not block it. It is why Koala.app is
+    distributed outside the Mac App Store.
+  - Login item (SMAppService), power assertions, pasteboard, files under the
+    home folder: no entitlement outside the App Sandbox.
+  - Hardened runtime exceptions (allow-jit, allow-unsigned-executable-memory,
+    allow-dyld-environment-variables, disable-library-validation,
+    disable-executable-page-protection, debugger): none. Koala.app generates
+    no code at run time and loads only system frameworks.
+  - com.apple.security.get-task-allow must never be added: notarization
+    rejects a build that carries it.
+
+  Add an entitlement only together with a comment like the ones above. The
+  release script signs with this file after converting it to plain XML
+  (comments removed) and checks that the signed app carries exactly it.
+-->
+<plist version="1.0">
+<dict/>
+</plist>

@@ -61,7 +61,7 @@ extension KoalaSessionClient {
     public var relayStatusDisplayText: String {
         guard effectiveRelayConfiguration != nil else {
             if let relayError = lastRelayConnectionError {
-                return relayError.userFacingMessage
+                return relayError.localizedText
             }
             return String(localized: "未配置")
         }
@@ -77,7 +77,7 @@ extension KoalaSessionClient {
             return String(localized: "正在连接中继…")
         }
         if let relayError = lastRelayConnectionError {
-            return relayError.userFacingMessage
+            return relayError.localizedText
         }
         return String(localized: "已配置（待命）")
     }

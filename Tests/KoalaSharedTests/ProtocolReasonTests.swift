@@ -328,6 +328,48 @@ final class ProtocolReasonTests: XCTestCase {
         XCTAssertEqual(futureGate.peerProtocolVersion, future, "a rejected version is still recorded for the reply")
     }
 
+    /// The phone connects again with the Mac's version after a version rejection. From protocol 9 it reads that
+    /// version from the reason code only; the text is read only for a Mac that sends no code.
+    func testVersionRejectionReadsTheMacVersionFromTheCodeAndFromTheTextOnlyWithoutACode() {
+        func rejection(_ reason: ProtocolReason?, message: String) -> AuthenticationResultPayload {
+            var payload = AuthenticationResultPayload(isAuthenticated: false, message: message)
+            payload.reason = reason
+            return payload
+        }
+        func version(_ payload: AuthenticationResultPayload) -> UInt16? {
+            ConnectionErrorFormatter.serverProtocolVersion(ofVersionRejection: payload)
+        }
+        let oldMacText = "协议版本不匹配：客户端 v10，服务端 v8"
+
+        // A Mac on protocol 9 or later: the code and its second argument.
+        let mismatch = ProtocolReason(.protocolVersionMismatch, "10", "9")
+        XCTAssertEqual(version(AuthenticationResultPayload(isAuthenticated: false, reason: mismatch)), 9)
+        XCTAssertEqual(version(rejection(mismatch, message: "")), 9, "the code alone names the version")
+        XCTAssertEqual(version(rejection(mismatch, message: oldMacText)), 9, "the code wins over the text")
+
+        // A Mac before protocol 9: only the Chinese text.
+        XCTAssertEqual(version(rejection(nil, message: oldMacText)), 8)
+        XCTAssertEqual(version(rejection(nil, message: "协议版本不匹配：客户端 v9，服务端 v2")), 2)
+        XCTAssertNil(version(rejection(nil, message: "HMAC 校验失败")))
+        XCTAssertNil(version(rejection(nil, message: "协议版本不匹配")))
+        XCTAssertNil(version(rejection(nil, message: "")))
+
+        // A code whose version argument is not a version is unknown: never a version read from the text.
+        for badVersion in ["", "v8", "8a", "-1", "65536", " 8", "８"] {
+            let bad = ProtocolReason(rawCode: ProtocolReasonCode.protocolVersionMismatch.rawValue, arguments: ["10", badVersion])
+            XCTAssertNil(version(rejection(bad, message: oldMacText)), "argument \(badVersion.debugDescription)")
+        }
+        let wrongCount = ProtocolReason(rawCode: ProtocolReasonCode.protocolVersionMismatch.rawValue, arguments: ["8"])
+        XCTAssertNil(version(rejection(wrongCount, message: oldMacText)), "a code with the wrong argument count is unknown")
+        XCTAssertNil(version(rejection(ProtocolReason(rawCode: 999, arguments: ["10", "8"]), message: oldMacText)))
+        XCTAssertNil(version(rejection(ProtocolReason(.authenticationFailed), message: oldMacText)))
+
+        var accepted = AuthenticationResultPayload(isAuthenticated: true, message: oldMacText)
+        XCTAssertNil(version(accepted))
+        accepted.reason = mismatch
+        XCTAssertNil(version(accepted))
+    }
+
     private static func makeHello(version: UInt16) -> HelloPayload {
         HelloPayload(
             protocolVersion: version,

@@ -338,8 +338,7 @@ public struct FloatingKeyboardResponderRepresentable: UIViewControllerRepresenta
                 if Self.shouldUseAtomicClipboardPaste(input: input, modifiers: mappedMods) {
                     session.pasteClipboardToMac()
                 } else if input.lowercased() == "v" && mappedMods.contains(.command) {
-                    session.syncLocalClipboardToMacIfNeeded(force: true)
-                    session.sendModifiedCharacter(input.lowercased(), modifiers: mappedMods)
+                    session.syncLocalClipboardToMacThenSendModifiedCharacter(input.lowercased(), modifiers: mappedMods)
                 } else {
                     session.sendModifiedCharacter(input.lowercased(), modifiers: mappedMods)
                 }

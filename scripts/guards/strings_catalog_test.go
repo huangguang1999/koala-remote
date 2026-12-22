@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -22,7 +23,10 @@ import (
 //
 //  1. Every entry whose shouldTranslate is not false has an "en" localization
 //     whose state is "translated" (every variation, for plural entries).
-//  2. No English value contains Chinese, Japanese or Korean characters.
+//  2. No English value contains Chinese, Japanese or Korean characters, and
+//     an English value without plural variations has the same format
+//     specifiers as its key (%@, %lld, …, in any order and with or without
+//     positions such as %1$@), so it takes the same arguments.
 //  3. A Chinese string literal written as Text("…"), Button("…", Label("…",
 //     String(localized: "…"), LocalizedStringKey("…") (the whole first
 //     argument, or a branch of a ternary that is: Text(c ? "…" : "…")), or
@@ -36,6 +40,9 @@ import (
 //     SwiftUI look it up in the app's main bundle.
 //  6. A value in a catalog's source language is the key itself, so a device
 //     set to that language shows the text written in the code.
+//  7. Every Info.plist value with Chinese text (info.properties in
+//     project.yml) is localized in the target's InfoPlist.xcstrings, whose
+//     source-language value is exactly that text.
 
 type xcTarget struct {
 	name     string
@@ -214,9 +221,21 @@ func hasHan(s string) bool {
 
 type catalogTarget struct {
 	name     string
-	catalogs []*stringCatalog
-	swift    []string
-	products []string // package products the target depends on, such as KoalaShared
+	catalogs []*stringCatalog // Localizable catalogs, whose keys are the texts in the code
+	// InfoPlist catalogs (infoPlistCatalogName), whose keys are Info.plist keys
+	// or document type names; see TestInfoPlistTextIsInInfoPlistCatalog.
+	infoPlist []*stringCatalog
+	swift     []string
+	products  []string // package products the target depends on, such as KoalaShared
+}
+
+// infoPlistCatalogName is the String Catalog Xcode compiles into
+// InfoPlist.strings, which localizes the values of the app's Info.plist.
+const infoPlistCatalogName = "InfoPlist.xcstrings"
+
+// allCatalogs returns the Localizable and the InfoPlist catalogs.
+func (ct catalogTarget) allCatalogs() []*stringCatalog {
+	return append(append([]*stringCatalog{}, ct.catalogs...), ct.infoPlist...)
 }
 
 func catalogTargets(t *testing.T, root string) []catalogTarget {
@@ -231,13 +250,17 @@ func catalogTargets(t *testing.T, root string) []catalogTarget {
 			for _, rel := range walkRepoFiles(t, root, src, nil) {
 				switch {
 				case strings.HasSuffix(rel, ".xcstrings"):
-					ct.catalogs = append(ct.catalogs, loadCatalog(t, root, rel))
+					if c := loadCatalog(t, root, rel); path.Base(rel) == infoPlistCatalogName {
+						ct.infoPlist = append(ct.infoPlist, c)
+					} else {
+						ct.catalogs = append(ct.catalogs, c)
+					}
 				case strings.HasSuffix(rel, ".swift"):
 					ct.swift = append(ct.swift, rel)
 				}
 			}
 		}
-		if len(ct.catalogs) > 0 {
+		if len(ct.catalogs) > 0 || len(ct.infoPlist) > 0 {
 			out = append(out, ct)
 		}
 	}
@@ -253,7 +276,7 @@ func TestStringCatalogsHaveEnglish(t *testing.T) {
 	checked := 0
 	seen := map[string]bool{}
 	for _, ct := range catalogTargets(t, root) {
-		for _, c := range ct.catalogs {
+		for _, c := range ct.allCatalogs() {
 			if seen[c.rel] {
 				continue
 			}
@@ -292,12 +315,58 @@ func TestStringCatalogsHaveEnglish(t *testing.T) {
 						t.Errorf("%s:%d: key %q: the English value %q contains Chinese, Japanese or Korean characters.\n    fix: translate it; if the characters are meant to stay (a name, a symbol), add \"%s | %s | reason\" to scripts/guards/testdata/strings-english-cjk.txt.",
 							c.rel, line, key, u.Value, c.rel, key)
 					}
+					if len(en.Variations) == 0 && formatSpecifiers(u.Value) != formatSpecifiers(key) {
+						t.Errorf("%s:%d: key %q: the English value %q has the format specifiers [%s], the key has [%s].\n    fix: give the English value one specifier of the same kind for each one in the key (%%1$@, %%2$@ … to change their order).",
+							c.rel, line, key, u.Value, formatSpecifiers(u.Value), formatSpecifiers(key))
+					}
 				}
 			}
 		}
 	}
 	allow.reportUnused(t)
 	t.Logf("checked %d catalog entries", checked)
+}
+
+var formatSpecifierRe = regexp.MustCompile(`%(?:[0-9]+\$)?(?:\.[0-9]+)?(?:lld|ld|lu|llu|d|u|f|@|x|X|%)`)
+
+// formatSpecifiers lists the format specifiers of a catalog string without
+// their positions, sorted, so a translation that reorders its arguments with
+// %1$@, %2$@ … has the same list as its key.
+func formatSpecifiers(s string) string {
+	var specs []string
+	for _, m := range formatSpecifierRe.FindAllString(s, -1) {
+		if i := strings.Index(m, "$"); i >= 0 {
+			m = "%" + m[i+1:]
+		}
+		specs = append(specs, m)
+	}
+	sort.Strings(specs)
+	return strings.Join(specs, " ")
+}
+
+func TestFormatSpecifierSamples(t *testing.T) {
+	samples := []struct{ a, b string }{
+		{"窗口 %@ pt，上限 %@ pt", "Window %1$@ pt, limit %2$@ pt"},
+		{"枚举 %@ 遇到未知原始值 %@", "Unknown raw value %2$@ for enum %1$@"},
+		{"%lld 个文件", "%lld files"},
+		{"100%% 完成", "100%% done"},
+		{"%.1f 秒", "%.1f s"},
+	}
+	for _, s := range samples {
+		if formatSpecifiers(s.a) != formatSpecifiers(s.b) {
+			t.Errorf("formatSpecifiers(%q) = [%s], formatSpecifiers(%q) = [%s]; want the same", s.a, formatSpecifiers(s.a), s.b, formatSpecifiers(s.b))
+		}
+	}
+	mismatches := []struct{ a, b string }{
+		{"端口 %@", "Port"},
+		{"%@ 与 %@", "%@ and"},
+		{"%lld 个", "%@ items"},
+	}
+	for _, s := range mismatches {
+		if formatSpecifiers(s.a) == formatSpecifiers(s.b) {
+			t.Errorf("formatSpecifiers(%q) and formatSpecifiers(%q) are both [%s]; want them to differ", s.a, s.b, formatSpecifiers(s.a))
+		}
+	}
 }
 
 var (
@@ -700,5 +769,198 @@ func TestSourceValueSamples(t *testing.T) {
 		if got := sourceValueMismatch(c.key, c.value) == ""; got != c.same {
 			t.Errorf("sourceValueMismatch(%q, %q) same = %v, want %v", c.key, c.value, got, c.same)
 		}
+	}
+}
+
+// infoProperty is a string value under info.properties of a target in
+// project.yml, at any depth (CFBundleDocumentTypes items included).
+type infoProperty struct {
+	key, value string
+	line       int
+}
+
+// infoPlistValueKeyed are the Info.plist keys whose InfoPlist.strings entry
+// is keyed by the value itself rather than by the Info.plist key.
+var infoPlistValueKeyed = map[string]bool{"CFBundleTypeName": true, "UTTypeDescription": true}
+
+var infoPropertyRe = regexp.MustCompile(`^(?:-\s+)?([A-Za-z_][A-Za-z0-9_]*):\s*(\S.*)$`)
+
+// parseInfoProperties reads the string values under "info:" → "properties:"
+// of each target in project.yml. Values that are a list or a map (nothing
+// after the colon) are descended into; YAML flow syntax and multi-line
+// scalars are not used in this file and are not understood.
+func parseInfoProperties(lines []string) map[string][]infoProperty {
+	indentOf := func(s string) int { return len(s) - len(strings.TrimLeft(s, " ")) }
+	out := map[string][]infoProperty{}
+	inTargets := false
+	targetIndent, infoIndent, propertiesIndent := -1, -1, -1
+	target := ""
+	for i, line := range lines {
+		text := strings.TrimSpace(line)
+		if text == "" || strings.HasPrefix(text, "#") {
+			continue
+		}
+		ind := indentOf(line)
+		if ind == 0 {
+			inTargets = text == "targets:"
+			targetIndent, infoIndent, propertiesIndent, target = -1, -1, -1, ""
+			continue
+		}
+		if !inTargets {
+			continue
+		}
+		if targetIndent < 0 || ind <= targetIndent {
+			if strings.HasSuffix(text, ":") && !strings.HasPrefix(text, "-") {
+				targetIndent, infoIndent, propertiesIndent = ind, -1, -1
+				target = strings.TrimSuffix(text, ":")
+			}
+			continue
+		}
+		if propertiesIndent >= 0 && ind <= propertiesIndent {
+			propertiesIndent = -1
+		}
+		if infoIndent >= 0 && ind <= infoIndent {
+			infoIndent = -1
+		}
+		switch {
+		case propertiesIndent >= 0:
+			m := infoPropertyRe.FindStringSubmatch(text)
+			if m == nil {
+				continue
+			}
+			value := m[2]
+			if q := value[0]; q == '"' || q == '\'' {
+				if end := strings.LastIndexByte(value, q); end > 0 {
+					value = value[1:end]
+				}
+			} else if c := strings.Index(value, " #"); c >= 0 {
+				value = strings.TrimSpace(value[:c])
+			}
+			out[target] = append(out[target], infoProperty{key: m[1], value: value, line: i + 1})
+		case infoIndent >= 0 && text == "properties:":
+			propertiesIndent = ind
+		case text == "info:":
+			infoIndent = ind
+		}
+	}
+	return out
+}
+
+// TestInfoPlistTextIsInInfoPlistCatalog checks the texts the system shows
+// from an app's Info.plist (permission prompts, document type names). Their
+// Simplified Chinese text is written in project.yml, which XcodeGen copies
+// into the Info.plist; InfoPlist.xcstrings next to the target's Localizable
+// catalog gives every other language. Each such value has an entry there,
+// under the Info.plist key (under the value itself for a document type name),
+// whose source-language value is exactly the text in project.yml; the
+// catalog has no other entries.
+func TestInfoPlistTextIsInInfoPlistCatalog(t *testing.T) {
+	root := repoRoot(t)
+	props := parseInfoProperties(readLines(readRepoFile(t, root, "project.yml")))
+	if len(props) == 0 {
+		t.Fatalf("project.yml: no info.properties found; update parseInfoProperties in strings_catalog_test.go")
+	}
+	byTarget := map[string]catalogTarget{}
+	for _, ct := range catalogTargets(t, root) {
+		byTarget[ct.name] = ct
+	}
+	var targets []string
+	for name := range props {
+		targets = append(targets, name)
+	}
+	sort.Strings(targets)
+	checked := 0
+	for _, name := range targets {
+		expected := map[string]infoProperty{}
+		var order []string
+		for _, p := range props[name] {
+			if !hasHan(p.value) {
+				continue
+			}
+			key := p.key
+			if infoPlistValueKeyed[p.key] {
+				key = p.value
+			}
+			expected[key] = p
+			order = append(order, key)
+		}
+		catalogs := byTarget[name].infoPlist
+		found := map[string]bool{}
+		for _, c := range catalogs {
+			var keys []string
+			for k := range c.Strings {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				p, ok := expected[key]
+				if !ok {
+					t.Errorf("%s:%d: key %q is not a text of the %s Info.plist in project.yml.\n    fix: delete the entry, or add the Info.plist value to info.properties of %s in project.yml.",
+						c.rel, c.keyLine(key), key, name, name)
+					continue
+				}
+				found[key] = true
+				checked++
+				var value string
+				if l, ok := c.Strings[key].Localizations[c.SourceLanguage]; ok && l.StringUnit != nil {
+					value = l.StringUnit.Value
+				}
+				if value != p.value {
+					t.Errorf("%s:%d: key %q: the %s value %q is not the Info.plist text %q (project.yml:%d), so a device set to %s shows different text.\n    fix: make the %s value exactly the text in project.yml.",
+						c.rel, c.keyLine(key), key, c.SourceLanguage, value, p.value, p.line, c.SourceLanguage, c.SourceLanguage)
+				}
+			}
+		}
+		for _, key := range order {
+			if found[key] {
+				continue
+			}
+			p := expected[key]
+			where := "ios/Resources/" + infoPlistCatalogName
+			if len(catalogs) > 0 {
+				where = catalogs[0].rel
+			} else if ct, ok := byTarget[name]; ok && len(ct.catalogs) > 0 {
+				where = path.Join(path.Dir(ct.catalogs[0].rel), infoPlistCatalogName)
+			}
+			t.Errorf("project.yml:%d: %s %s is Chinese text the system shows, but %s has no entry %q for it.\n    fix: add the entry with the project.yml text as its zh-Hans value and an English translation.",
+				p.line, name, p.key, where, key)
+		}
+	}
+	t.Logf("checked %d Info.plist texts", checked)
+}
+
+// Sample project.yml for parseInfoProperties. Sample text is made up.
+func TestInfoPropertySamples(t *testing.T) {
+	src := strings.Join([]string{
+		`name: Sample`,
+		`targets:`,
+		`  App:`,
+		`    info:`,
+		`      path: app/Info.plist`,
+		`      properties:`,
+		`        CFBundleDisplayName: "Sample"`,
+		`        NSCameraUsageDescription: "用于扫码"`,
+		`        CFBundleDocumentTypes:`,
+		`          - CFBundleTypeName: '文档'`,
+		`            LSItemContentTypes:`,
+		`              - "public.item"`,
+		`        UILaunchScreen: {}`,
+		`    settings:`,
+		`      base:`,
+		`        PRODUCT_NAME: App # comment`,
+		`  Tests:`,
+		`    type: bundle.unit-test`,
+		`schemes:`,
+		`  App:`,
+		`    info: not a target`,
+	}, "\n")
+	got := parseInfoProperties(strings.Split(src, "\n"))
+	var pairs []string
+	for _, p := range got["App"] {
+		pairs = append(pairs, fmt.Sprintf("%s=%s@%d", p.key, p.value, p.line))
+	}
+	want := []string{"CFBundleDisplayName=Sample@7", "NSCameraUsageDescription=用于扫码@8", "CFBundleTypeName=文档@10", "UILaunchScreen={}@13"}
+	if strings.Join(pairs, "|") != strings.Join(want, "|") || len(got) != 1 {
+		t.Errorf("parseInfoProperties = %v (targets %d), want App: %v", pairs, len(got), want)
 	}
 }

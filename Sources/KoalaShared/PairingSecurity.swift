@@ -10,7 +10,7 @@ public enum PairingSecurityError: Error, Equatable, LocalizedError {
     case keyTooShort(byteCount: Int)
     case randomGenerationFailed(OSStatus)
     case fileOperationFailed(String)
-    case invalidPairingString(String)
+    case invalidPairingString(PairingStringProblem)
     case protocolVersionMismatch(clientVersion: UInt16, serverVersion: UInt16)
     case unauthenticatedMessageRejected(ProtocolMessageType)
     case authenticationFailed
@@ -27,8 +27,8 @@ public enum PairingSecurityError: Error, Equatable, LocalizedError {
             return "安全随机数生成失败（OSStatus=\(status)）"
         case .fileOperationFailed(let detail):
             return "密钥文件读写失败：\(detail)"
-        case .invalidPairingString(let detail):
-            return "配对串格式无效：\(detail)"
+        case .invalidPairingString(let problem):
+            return "配对串格式无效：\(problem.chineseText)"
         case .protocolVersionMismatch, .unauthenticatedMessageRejected:
             return protocolReason?.chineseText
         case .authenticationFailed:
@@ -312,18 +312,18 @@ public struct PairingCredentials: Equatable, Sendable, Codable, CustomStringConv
     ) throws -> PairingCredentials {
         let trimmed = pairingString.trimmingCharacters(inSpaceAndNewlines: true)
         guard !trimmed.isEmpty else {
-            throw PairingSecurityError.invalidPairingString("输入为空")
+            throw PairingSecurityError.invalidPairingString(.empty)
         }
 
         if trimmed.lowercased().hasPrefix("koala://") {
             guard let components = URLComponents(string: trimmed) else {
-                throw PairingSecurityError.invalidPairingString("URI 解析失败")
+                throw PairingSecurityError.invalidPairingString(.unparsableURI)
             }
             guard components.host?.lowercased() == "pair" else {
-                throw PairingSecurityError.invalidPairingString("配对串路径无效（应以 koala://pair 开头）")
+                throw PairingSecurityError.invalidPairingString(.wrongPath)
             }
             guard let items = components.queryItems, !items.isEmpty else {
-                throw PairingSecurityError.invalidPairingString("缺少配对参数")
+                throw PairingSecurityError.invalidPairingString(.missingParameters)
             }
             var map: [String: String] = [:]
             for item in items {
@@ -332,13 +332,13 @@ public struct PairingCredentials: Equatable, Sendable, Codable, CustomStringConv
                 }
             }
             guard let keyHex = map["key"], let keyData = Data(hexEncoded: keyHex) else {
-                throw PairingSecurityError.invalidPairingString("缺少有效 key 参数")
+                throw PairingSecurityError.invalidPairingString(.missingKey)
             }
             let host = (map["host"]?.isEmpty == false) ? map["host"]! : fallbackHost
             let port: UInt16
             if let portRaw = map["port"], !portRaw.isEmpty {
                 guard let parsedPort = UInt16(portRaw), parsedPort > 0 else {
-                    throw PairingSecurityError.invalidPairingString("port 参数无效（\(portRaw)）")
+                    throw PairingSecurityError.invalidPairingString(.invalidPort(portRaw))
                 }
                 port = parsedPort
             } else {
@@ -361,12 +361,12 @@ public struct PairingCredentials: Equatable, Sendable, Codable, CustomStringConv
                     usbAvailable = true
                     usbPort = parsedPort
                 } else {
-                    throw PairingSecurityError.invalidPairingString("usb 参数无效（\(usbValue)）")
+                    throw PairingSecurityError.invalidPairingString(.invalidUSB(usbValue))
                 }
             }
             if let usbPortRaw = map["usb_port"], !usbPortRaw.isEmpty {
                 guard let parsedUSBPort = UInt16(usbPortRaw), parsedUSBPort > 0 else {
-                    throw PairingSecurityError.invalidPairingString("usb_port 参数无效（\(usbPortRaw)）")
+                    throw PairingSecurityError.invalidPairingString(.invalidUSBPort(usbPortRaw))
                 }
                 usbPort = parsedUSBPort
             }
@@ -375,7 +375,7 @@ public struct PairingCredentials: Equatable, Sendable, Codable, CustomStringConv
                 do {
                     relayConfiguration = try RelayConfiguration(url: rawRelayURL, token: map["relay_token"])
                 } catch {
-                    throw PairingSecurityError.invalidPairingString("relay 参数无效")
+                    throw PairingSecurityError.invalidPairingString(.invalidRelay)
                 }
             }
             let serverName = map["name"] ?? host
@@ -393,7 +393,7 @@ public struct PairingCredentials: Equatable, Sendable, Codable, CustomStringConv
 
         // Bare hex key fallback
         guard let keyData = Data(hexEncoded: trimmed) else {
-            throw PairingSecurityError.invalidPairingString("既不是 koala:// 配对串，也不是合法十六进制密钥")
+            throw PairingSecurityError.invalidPairingString(.neitherPairingStringNorKey)
         }
         return try PairingCredentials(
             secretKey: keyData,
@@ -548,12 +548,15 @@ public enum PairingCrypto {
     }
 
     /// 按 hello 实际使用的协议版本构造响应；旧版本继续使用 v1 输入。
+    /// `installationIdentifier` is appended only when `protocolVersion` is 11 or later: a Mac that answered a
+    /// `hello` of that version with a challenge runs protocol 11 or later and can decode it.
     public static func makeClientAuthenticationResponse(
         masterSecret: Data,
         protocolVersion: UInt16,
         serverNonce: Data,
         clientNonce: Data,
-        initialDisplaySource: DisplaySourceTarget = .virtualDisplay
+        initialDisplaySource: DisplaySourceTarget = .virtualDisplay,
+        installationIdentifier: Data? = nil
     ) throws -> ProtocolMessage {
         if protocolVersion >= ProtocolConstants.displaySourceMinimumProtocolVersion {
             let hmac = try computeClientHMAC(
@@ -563,11 +566,15 @@ public enum PairingCrypto {
                 helloProtocolVersion: protocolVersion,
                 initialDisplaySource: initialDisplaySource
             )
+            let sentIdentifier = protocolVersion >= ProtocolConstants.sessionTakeoverMinimumProtocolVersion
+                ? installationIdentifier
+                : nil
             return .authenticationResponseWithInitialDisplaySource(
                 AuthenticationResponseWithInitialDisplaySourcePayload(
                     clientNonce: clientNonce,
                     clientHMAC: hmac,
-                    initialTarget: initialDisplaySource
+                    initialTarget: initialDisplaySource,
+                    installationIdentifier: sentIdentifier
                 )
             )
         }
@@ -870,6 +877,9 @@ public final class ServerSessionSecurityGate {
     private let masterSecret: Data
     public private(set) var state: State = .awaitingHello
     public private(set) var authenticatedInitialDisplaySource: DisplaySourceTarget?
+    /// The installation identifier a phone on protocol 11 or later sent with its authentication response; nil
+    /// for an older phone, a phone that sent none, or before authentication succeeds.
+    public private(set) var authenticatedInstallationIdentifier: Data?
     private let peerProtocolVersionLock = NSLock()
     private var recordedPeerProtocolVersion: UInt16?
 
@@ -943,6 +953,7 @@ public final class ServerSessionSecurityGate {
             let clientNonce: Data
             let clientHMAC: Data
             let initialDisplaySource: DisplaySourceTarget
+            var installationIdentifier: Data?
             let isValid: Bool
             if hello.protocolVersion >= ProtocolConstants.displaySourceMinimumProtocolVersion {
                 guard case .authenticationResponseWithInitialDisplaySource(let response) = message else {
@@ -952,6 +963,9 @@ public final class ServerSessionSecurityGate {
                 clientNonce = response.clientNonce
                 clientHMAC = response.clientHMAC
                 initialDisplaySource = response.initialTarget
+                if hello.protocolVersion >= ProtocolConstants.sessionTakeoverMinimumProtocolVersion {
+                    installationIdentifier = response.installationIdentifier
+                }
                 isValid = try PairingCrypto.verifyClientHMAC(
                     clientHMAC,
                     masterSecret: masterSecret,
@@ -983,6 +997,7 @@ public final class ServerSessionSecurityGate {
                 )
                 state = .authenticated(hello: hello, serverNonce: serverNonce, clientNonce: clientNonce)
                 authenticatedInitialDisplaySource = initialDisplaySource
+                authenticatedInstallationIdentifier = installationIdentifier
                 let result = AuthenticationResultPayload(
                     isAuthenticated: true,
                     serverHMAC: serverHMAC,

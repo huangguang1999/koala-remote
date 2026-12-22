@@ -63,11 +63,14 @@ private final class FakePictureInPictureSession: PictureInPictureSessionControll
         }
     }
 
+    /// 模拟系统忽略停止请求：例如 iOS 的「允许粘贴」提示挡着，App 回到前台后还没有变为活跃。
+    var ignoresStopRequests = false
+
     func stop(reason: PictureInPictureStopReason) {
         guard isActive || isStarting else { return }
         stopRequestReasons.append(reason)
         // 模拟系统启动动画期间忽略停止；didStart 后由 session 在下一主线程周期重试。
-        guard isActive else { return }
+        guard isActive, !ignoresStopRequests else { return }
         completeStop(reason: reason, wasRequested: true)
     }
 
@@ -176,7 +179,8 @@ private final class PictureInPictureTestHarness {
         suiteName: String,
         defaults: UserDefaults,
         initialStartTimeout: TimeInterval = 1.0,
-        willStartTimeout: TimeInterval = 3.0
+        willStartTimeout: TimeInterval = 3.0,
+        videoDecoderFactory: KoalaSessionClient.VideoDecoderFactory? = nil
     ) throws {
         self.suiteName = suiteName
         self.defaults = defaults
@@ -203,6 +207,7 @@ private final class PictureInPictureTestHarness {
                 channelBox.channels.append(channel)
                 return channel
             },
+            videoDecoderFactory: videoDecoderFactory,
             pasteboard: PictureInPictureFakePasteboard(),
             batteryStateProvider: { .unknown },
             enableNetworkPathMonitor: false,
@@ -284,7 +289,8 @@ private func pictureInPictureWaitUntil(
 final class PictureInPictureSessionTests: XCTestCase {
     private func makeHarness(
         initialStartTimeout: TimeInterval = 1.0,
-        willStartTimeout: TimeInterval = 3.0
+        willStartTimeout: TimeInterval = 3.0,
+        videoDecoderFactory: KoalaSessionClient.VideoDecoderFactory? = nil
     ) throws -> PictureInPictureTestHarness {
         let suiteName = "KoalaTestSuite.PictureInPicture.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -292,7 +298,8 @@ final class PictureInPictureSessionTests: XCTestCase {
             suiteName: suiteName,
             defaults: defaults,
             initialStartTimeout: initialStartTimeout,
-            willStartTimeout: willStartTimeout
+            willStartTimeout: willStartTimeout,
+            videoDecoderFactory: videoDecoderFactory
         )
     }
 
@@ -388,6 +395,38 @@ final class PictureInPictureSessionTests: XCTestCase {
         XCTAssertNotNil(harness.client.displayConfiguration)
     }
 
+    /// 2026-12-22 真机：回到前台时 iOS 弹出「允许粘贴」，App 还没变为活跃，停止小窗的请求被系统忽略，
+    /// 小窗一直挂在 App 画面上。App 变为活跃时小窗仍在，就再停一次；小窗已经停了就不再请求。
+    func testPictureInPictureStillShownWhenTheAppBecomesActiveIsStoppedAgain() async throws {
+        let harness = try makeHarness()
+        defer { harness.cleanup() }
+        _ = try await harness.connect()
+        harness.pictureInPicture.isActive = true
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        try await pictureInPictureWaitUntil { harness.client.isAppInBackgroundForTesting }
+
+        harness.pictureInPicture.ignoresStopRequests = true
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        try await pictureInPictureWaitUntil("等待回前台请求停止小窗") {
+            harness.pictureInPicture.stopRequestReasons == [.returnedToApp]
+        }
+        XCTAssertTrue(harness.pictureInPicture.isActive, "系统忽略了停止请求，小窗仍在")
+
+        harness.pictureInPicture.ignoresStopRequests = false
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        try await pictureInPictureWaitUntil("等待 App 变为活跃时再停一次小窗") {
+            !harness.pictureInPicture.isActive
+        }
+        XCTAssertEqual(harness.pictureInPicture.stopRequestReasons, [.returnedToApp, .returnedToApp])
+        XCTAssertEqual(harness.pictureInPicture.reportedStopReasons, [.returnedToApp])
+
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertEqual(harness.pictureInPicture.stopRequestReasons.count, 2, "小窗已经停了，不再请求停止")
+        XCTAssertEqual(harness.client.legacyBackgroundFlowCountForTesting, 0)
+        XCTAssertTrue(harness.client.connectionState.isConnected)
+    }
+
     func testAuthenticationFailureDuringReconnectStopsPictureInPicture() async throws {
         let harness = try makeHarness()
         defer { harness.cleanup() }
@@ -423,6 +462,30 @@ final class PictureInPictureSessionTests: XCTestCase {
         try await pictureInPictureWaitUntil { harness.channels.count == 2 }
         XCTAssertTrue(harness.pictureInPicture.stopReasons.isEmpty)
         XCTAssertTrue(harness.pictureInPicture.isAutomaticStartAllowed)
+    }
+
+    /// 画中画进行中通道断开时，会话照常换解码器重连；旧解码器和其他路径一样在作废队列上作废，不在主线程作废。
+    func testDecoderReplacedWhilePictureInPictureIsActiveIsInvalidatedOffMainThread() async throws {
+        let factory = InvalidationRecordingDecoderFactory()
+        let harness = try makeHarness(videoDecoderFactory: factory.makeDecoder)
+        defer { harness.cleanup() }
+        let channel = try await harness.connect()
+        harness.pictureInPicture.isActive = true
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        try await pictureInPictureWaitUntil { harness.client.isAppInBackgroundForTesting }
+        let decoderCountBeforeDrop = factory.decoders.count
+
+        channel.onDisconnect?(TransportError.connectionClosed)
+        try await pictureInPictureWaitUntil { harness.channels.count == 2 }
+        XCTAssertGreaterThan(factory.decoders.count, decoderCountBeforeDrop, "通道断开后应换下当前解码器")
+        XCTAssertTrue(harness.pictureInPicture.stopReasons.isEmpty)
+
+        await assertReplacedDecodersInvalidatedOffMainThread(
+            factory,
+            client: harness.client,
+            minimumReplacedCount: decoderCountBeforeDrop,
+            context: "画中画"
+        )
     }
 
     func testAutomaticStartFailureRunsLegacyFlow() async throws {

@@ -171,43 +171,13 @@ final class KoalaiOSTests: XCTestCase {
         XCTAssertEqual(clamped.offset.y, -447.0, accuracy: 0.01)
     }
 
-    /// Reserves an ephemeral loopback port and immediately closes it so tests never collide with 47800/47801.
-    private func allocateEphemeralClosedLoopbackPort() throws -> UInt16 {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        XCTAssertGreaterThanOrEqual(fd, 0)
-        defer { Darwin.close(fd) }
-
-        var addr = sockaddr_in()
-        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = 0
-        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-
-        let bindResult = withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        XCTAssertEqual(bindResult, 0)
-
-        var boundAddr = sockaddr_in()
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let nameResult = withUnsafeMutablePointer(to: &boundAddr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                getsockname(fd, $0, &len)
-            }
-        }
-        XCTAssertEqual(nameResult, 0)
-        return UInt16(bigEndian: boundAddr.sin_port)
-    }
-
     @MainActor
     func testApplyPairingStringLoopbackAndUSBEntersUSBListenerOnRealDevice() throws {
         let suiteName = "KoalaTestSuite.USBRoute.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let usbPort = try allocateEphemeralClosedLoopbackPort()
+        let usbPort = try allocateFreeLoopbackTestPort()
         let store = SavedHostStore(defaults: defaults)
         store.isUSBAutoListenEnabled = false
         let client = KoalaSessionClient(
@@ -266,8 +236,8 @@ final class KoalaiOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let closedDirectPort = try allocateEphemeralClosedLoopbackPort()
-        let fallbackUSBPort = try allocateEphemeralClosedLoopbackPort()
+        let closedDirectPort = try allocateFreeLoopbackTestPort()
+        let fallbackUSBPort = try allocateFreeLoopbackTestPort()
 
         let store = SavedHostStore(defaults: defaults)
         store.isUSBAutoListenEnabled = true
@@ -472,7 +442,7 @@ final class KoalaiOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let usbPort = try allocateEphemeralClosedLoopbackPort()
+        let usbPort = try allocateFreeLoopbackTestPort()
         let key = Data(repeating: 0x4E, count: 32)
         let store = SavedHostStore(defaults: defaults)
         let client = KoalaSessionClient(hostStore: store, isSimulatorEnvironment: false)
@@ -503,7 +473,7 @@ final class KoalaiOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let usbPort = try allocateEphemeralClosedLoopbackPort()
+        let usbPort = try allocateFreeLoopbackTestPort()
         let key = Data(repeating: 0x52, count: 32)
         let store = SavedHostStore(defaults: defaults)
         let client = KoalaSessionClient(hostStore: store, isSimulatorEnvironment: false)
@@ -683,7 +653,7 @@ final class KoalaiOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let fallbackUSBPort = try allocateEphemeralClosedLoopbackPort()
+        let fallbackUSBPort = try allocateFreeLoopbackTestPort()
         let store = SavedHostStore(defaults: defaults)
         // 首次安装场景：hostStore 为空，默认开启 USB 自动监听。
         XCTAssertTrue(store.savedHosts.isEmpty)
@@ -1080,7 +1050,7 @@ final class KoalaiOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let fallbackUSBPort = try allocateEphemeralClosedLoopbackPort()
+        let fallbackUSBPort = try allocateFreeLoopbackTestPort()
         let store = SavedHostStore(defaults: defaults)
         XCTAssertTrue(store.isUSBAutoListenEnabled, "默认应开启 USB 有线自动连接")
 
@@ -1146,7 +1116,7 @@ final class KoalaiOSTests: XCTestCase {
         let usbDefaults = UserDefaults(suiteName: usbSuiteName)!
         defer { usbDefaults.removePersistentDomain(forName: usbSuiteName) }
 
-        let usbOnlyPort = try allocateEphemeralClosedLoopbackPort()
+        let usbOnlyPort = try allocateFreeLoopbackTestPort()
         let usbStore = SavedHostStore(defaults: usbDefaults)
         let loopbackCreds = try PairingCredentials(
             secretKey: key,
@@ -1194,7 +1164,7 @@ final class KoalaiOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let fallbackUSBPort = try allocateEphemeralClosedLoopbackPort()
+        let fallbackUSBPort = try allocateFreeLoopbackTestPort()
         let store = SavedHostStore(defaults: defaults)
         store.isUSBAutoListenEnabled = true
 

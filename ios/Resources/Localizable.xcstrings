@@ -252,6 +252,17 @@
         }
       }
     },
+    "HMAC 挑战应答认证失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HMAC challenge-response authentication failed"
+          }
+        }
+      }
+    },
     "HMAC 校验失败": {
       "extractionState": "manual",
       "localizations": {
@@ -295,6 +306,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Koala stopped on the Mac (%@). Koala reconnects when serve runs again."
+          }
+        }
+      }
+    },
+    "Mac 不在线：中继上没有这台 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac offline: this Mac isn't on the relay."
           }
         }
       }
@@ -497,6 +519,28 @@
         }
       }
     },
+    "Mac 正在等你输入密码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Mac is waiting for your password"
+          }
+        }
+      }
+    },
+    "Mac 正在等你输入密码，已放大到授权框": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Mac is waiting for your password. Zoomed in on the prompt."
+          }
+        }
+      }
+    },
     "Mac 没有及时回应，未确认是否已粘贴": {
       "extractionState": "manual",
       "localizations": {
@@ -651,6 +695,28 @@
         }
       }
     },
+    "URI 解析失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the URI couldn't be parsed"
+          }
+        }
+      }
+    },
+    "USB 上连着「%@」，要切换请在设置里选它": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is connected over USB. To switch to it, choose it in Settings."
+          }
+        }
+      }
+    },
     "USB 就绪": {
       "extractionState": "manual",
       "localizations": {
@@ -684,6 +750,28 @@
         }
       }
     },
+    "USB 监听启动异常，请稍后重试或重启 App（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't start listening for USB. Try again later or restart the app (%@)"
+          }
+        }
+      }
+    },
+    "USB 端口 %@ 被占用，请稍后重试或重启 App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB port %@ is in use. Try again later or restart the app."
+          }
+        }
+      }
+    },
     "[已隐藏]": {
       "extractionState": "manual",
       "localizations": {
@@ -702,6 +790,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "iOS version: %@"
+          }
+        }
+      }
+    },
+    "port 参数无效（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the port parameter is invalid (%@)"
+          }
+        }
+      }
+    },
+    "relay 参数无效": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the relay parameter is invalid"
+          }
+        }
+      }
+    },
+    "usb 参数无效（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the usb parameter is invalid (%@)"
+          }
+        }
+      }
+    },
+    "usb_port 参数无效（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the usb_port parameter is invalid (%@)"
           }
         }
       }
@@ -739,6 +871,17 @@
         }
       }
     },
+    "不是合法的 JSON 对象": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "it isn't a valid JSON object"
+          }
+        }
+      }
+    },
     "中继": {
       "extractionState": "manual",
       "localizations": {
@@ -750,6 +893,83 @@
         }
       }
     },
+    "中继令牌错误": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong relay token"
+          }
+        }
+      }
+    },
+    "中继协议错误：配对完成前发送了数据（1008）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay protocol error: data was sent before pairing finished (1008)"
+          }
+        }
+      }
+    },
+    "中继地址不能为空": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The relay address can't be empty."
+          }
+        }
+      }
+    },
+    "中继地址协议不受支持（%@）：请使用 wss://（明文 ws:// 仅限本机回环地址 127.0.0.1、::1、localhost）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported relay address scheme (%@): use wss:// (unencrypted ws:// is allowed only for the loopback addresses 127.0.0.1, ::1 and localhost)."
+          }
+        }
+      }
+    },
+    "中继地址协议不受支持（ws）：明文 ws:// 仅允许连接本机回环地址（127.0.0.1、::1、localhost），其他主机必须使用 wss://，否则中继令牌和连接元数据会以明文传输": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported relay address scheme (ws): unencrypted ws:// may connect only to the loopback addresses (127.0.0.1, ::1, localhost). Other hosts must use wss://, otherwise the relay token and connection metadata would be sent in plain text."
+          }
+        }
+      }
+    },
+    "中继地址格式无效，请填写合法的 wss:// 地址（明文 ws:// 仅限本机回环地址 127.0.0.1、::1、localhost）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid relay address. Enter a valid wss:// address (unencrypted ws:// is allowed only for the loopback addresses 127.0.0.1, ::1 and localhost)."
+          }
+        }
+      }
+    },
+    "中继地址缺少主机名": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The relay address has no host name."
+          }
+        }
+      }
+    },
     "中继地址：%@": {
       "extractionState": "manual",
       "localizations": {
@@ -757,6 +977,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Relay address: %@"
+          }
+        }
+      }
+    },
+    "中继基础地址不应包含查询参数或 # 片段": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The relay base address must not contain query parameters or a # fragment."
           }
         }
       }
@@ -783,6 +1014,17 @@
         }
       }
     },
+    "中继桥接已在运行": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The relay bridge is already running"
+          }
+        }
+      }
+    },
     "中继状态": {
       "extractionState": "manual",
       "localizations": {
@@ -801,6 +1043,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Relay status: %@"
+          }
+        }
+      }
+    },
+    "中继繁忙：当前房间的连接数已达上限，请稍后重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay busy: this room has reached its connection limit. Try again later."
+          }
+        }
+      }
+    },
+    "中继请求无效：房间号格式不正确": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid relay request: the room ID is malformed."
+          }
+        }
+      }
+    },
+    "中继连接已断开（代码 %@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay connection closed (code %@)"
+          }
+        }
+      }
+    },
+    "中继连接已断开：单条消息或转发积压超过上限": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay connection closed: a message or the forwarding backlog exceeded the limit."
+          }
+        }
+      }
+    },
+    "中继配置文件 JSON 格式无效：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The relay settings file isn't valid JSON: %@"
+          }
+        }
+      }
+    },
+    "中继配置无效：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid relay settings: %@"
           }
         }
       }
@@ -834,6 +1142,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can also connect a USB cable."
+          }
+        }
+      }
+    },
+    "二进制消息包含非法 UTF-8 字符串": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The binary message contains an invalid UTF-8 string"
+          }
+        }
+      }
+    },
+    "二进制消息长度不足：需要 %@ 字节，剩余 %@ 字节": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Binary message too short: %1$@ bytes needed, %2$@ bytes left"
           }
         }
       }
@@ -893,6 +1223,17 @@
         }
       }
     },
+    "会话随机数无效，无法派生解锁会话密钥": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The session nonce is invalid, so the unlock session key can't be derived"
+          }
+        }
+      }
+    },
     "传输": {
       "extractionState": "manual",
       "localizations": {
@@ -900,6 +1241,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transfers"
+          }
+        }
+      }
+    },
+    "保存的密钥格式损坏": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the saved key is damaged"
           }
         }
       }
@@ -922,6 +1274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "关闭授权框提示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss password prompt banner"
           }
         }
       }
@@ -959,6 +1322,28 @@
         }
       }
     },
+    "切到「%@」查看": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show “%@”"
+          }
+        }
+      }
+    },
+    "切到主屏查看": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Main Display"
+          }
+        }
+      }
+    },
     "切到后台时用小窗继续显示": {
       "extractionState": "manual",
       "localizations": {
@@ -966,6 +1351,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep showing in a small window when in the background"
+          }
+        }
+      }
+    },
+    "切到手机比例虚拟屏查看": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Phone-Aspect Virtual Display"
+          }
+        }
+      }
+    },
+    "切回原来的显示内容": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Back"
           }
         }
       }
@@ -1025,7 +1432,62 @@
         }
       }
     },
+    "协议字段值无效：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid protocol field value: %@"
+          }
+        }
+      }
+    },
+    "协议帧解析后存在多余尾部字节：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra trailing bytes after the protocol frame: %@"
+          }
+        }
+      }
+    },
+    "协议帧负载过大：%@ 字节": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protocol frame payload too large: %@ bytes"
+          }
+        }
+      }
+    },
+    "协议帧魔数错误：0x%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong protocol frame magic number: 0x%@"
+          }
+        }
+      }
+    },
     "协议版本不匹配：客户端 v%@，服务端 v%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protocol version mismatch: iPhone v%1$@, Mac v%2$@"
+          }
+        }
+      }
+    },
+    "协议版本不匹配：手机 v%@，Mac v%@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1065,6 +1527,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
+          }
+        }
+      }
+    },
+    "另一台设备连接了「%@」，这台手机已断开，不会自动重连。点「重新连接」可以把连接切回这台手机。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another device connected to “%@”. This phone disconnected and will not reconnect on its own. Tap Reconnect to move the connection back to this phone."
+          }
+        }
+      }
+    },
+    "另一台设备连接了这台 Mac，这台手机已断开，不会自动重连。点「重新连接」可以把连接切回这台手机。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another device connected to this Mac. This phone disconnected and will not reconnect on its own. Tap Reconnect to move the connection back to this phone."
           }
         }
       }
@@ -1218,6 +1702,39 @@
         }
       }
     },
+    "字段值为空（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a field has no value (%@)"
+          }
+        }
+      }
+    },
+    "字段类型不匹配（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a field has the wrong type (%@)"
+          }
+        }
+      }
+    },
+    "安全随机数生成失败（OSStatus=%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't generate secure random bytes (OSStatus=%@)"
+          }
+        }
+      }
+    },
     "完成": {
       "extractionState": "manual",
       "localizations": {
@@ -1258,6 +1775,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The password contains characters that can't be typed"
+          }
+        }
+      }
+    },
+    "密钥文件读写失败：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read or write the key file: %@"
           }
         }
       }
@@ -1445,6 +1973,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasted on the Mac"
+          }
+        }
+      }
+    },
+    "已被另一台设备接管": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taken over by another device"
+          }
+        }
+      }
+    },
+    "已被接管": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taken over"
           }
         }
       }
@@ -1841,6 +2391,17 @@
         }
       }
     },
+    "授权框已关闭": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The password prompt closed"
+          }
+        }
+      }
+    },
     "接收方校验结果不一致": {
       "extractionState": "manual",
       "localizations": {
@@ -1870,6 +2431,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Receive bitrate: %@"
+          }
+        }
+      }
+    },
+    "插着的这台 Mac 还没和这台手机配对，请在那台 Mac 上打开配对二维码扫码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac on the USB cable isn't paired with this phone. Open the pairing QR code on that Mac and scan it."
           }
         }
       }
@@ -2083,6 +2655,17 @@
         }
       }
     },
+    "无法读取中继配置文件：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't read the relay settings file: %@"
+          }
+        }
+      }
+    },
     "无法读取或拷贝分享来的文件": {
       "extractionState": "manual",
       "localizations": {
@@ -2123,6 +2706,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't read or copy the original photo file"
+          }
+        }
+      }
+    },
+    "既不是 koala:// 配对串，也不是合法十六进制密钥": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this is neither a koala:// pairing string nor a valid hexadecimal key"
           }
         }
       }
@@ -2270,6 +2864,28 @@
         }
       }
     },
+    "服务端双向认证校验失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac failed mutual authentication"
+          }
+        }
+      }
+    },
+    "未允许读取手机剪贴板，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed to read the phone's clipboard; not pasted"
+          }
+        }
+      }
+    },
     "未找到目标 AXUIElement 窗口": {
       "extractionState": "manual",
       "localizations": {
@@ -2336,6 +2952,17 @@
         }
       }
     },
+    "未配置中继服务器：请先在 Mac 端配置中继并同步配对信息": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No relay server is set up. Set up the relay on the Mac first, then sync the pairing information."
+          }
+        }
+      }
+    },
     "本地 USB 监听端口：127.0.0.1:%@": {
       "extractionState": "manual",
       "localizations": {
@@ -2354,6 +2981,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Local zoom"
+          }
+        }
+      }
+    },
+    "本地端口被占用，请稍后重试或重启 App（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A local port is in use. Try again later or restart the app (%@)"
+          }
+        }
+      }
+    },
+    "本机回环地址暂不可用，无法监听 USB 端口 %@，请稍后重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The loopback address isn't available, so Koala can't listen on USB port %@. Try again later."
           }
         }
       }
@@ -2391,6 +3040,17 @@
         }
       }
     },
+    "枚举 %@ 遇到未知原始值 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown raw value %2$@ for enum %1$@"
+          }
+        }
+      }
+    },
     "标准": {
       "extractionState": "manual",
       "localizations": {
@@ -2409,6 +3069,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checksum mismatch; file deleted"
+          }
+        }
+      }
+    },
+    "根对象": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "root object"
           }
         }
       }
@@ -2523,6 +3194,17 @@
         }
       }
     },
+    "正在读取手机剪贴板": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the phone's clipboard"
+          }
+        }
+      }
+    },
     "正在连接 %@": {
       "extractionState": "manual",
       "localizations": {
@@ -2585,6 +3267,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retrying (LAN / relay)…"
+          }
+        }
+      }
+    },
+    "没有权限监听 USB 端口 %@，请检查网络权限或重启 App": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No permission to listen on USB port %@. Check the network permissions or restart the app."
           }
         }
       }
@@ -2974,6 +3667,61 @@
         }
       }
     },
+    "缺少字段 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the %@ field is missing"
+          }
+        }
+      }
+    },
+    "缺少有效 key 参数": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the key parameter is missing or invalid"
+          }
+        }
+      }
+    },
+    "缺少配对参数": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the pairing parameters are missing"
+          }
+        }
+      }
+    },
+    "网络不可达：不在同一网络，或者防火墙拦住了": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network unreachable: the phone and the Mac aren't on the same network, or a firewall is blocking the connection."
+          }
+        }
+      }
+    },
+    "网络不可达：不在同一网络，或者防火墙拦住了（无法解析主机地址）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network unreachable: the phone and the Mac aren't on the same network, or a firewall is blocking the connection (the host name couldn't be resolved)."
+          }
+        }
+      }
+    },
     "网络已切换，显示内容确认前断线": {
       "extractionState": "manual",
       "localizations": {
@@ -3073,6 +3821,17 @@
         }
       }
     },
+    "解析失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "it couldn't be parsed"
+          }
+        }
+      }
+    },
     "解锁 Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -3106,6 +3865,17 @@
         }
       }
     },
+    "解锁密码加密失败：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't encrypt the unlock password: %@"
+          }
+        }
+      }
+    },
     "解锁请求加密失败，请重试": {
       "extractionState": "manual",
       "localizations": {
@@ -3113,6 +3883,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't encrypt the unlock request. Try again."
+          }
+        }
+      }
+    },
+    "解锁请求密文校验失败": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The encrypted unlock request failed verification"
           }
         }
       }
@@ -3169,6 +3950,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warning"
+          }
+        }
+      }
+    },
+    "认证未完成，连接已中断，请确认 Mac 服务正常或重新扫码": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection dropped before authentication finished. Check that Koala is running on the Mac, or scan the QR code again."
           }
         }
       }
@@ -3250,6 +4042,17 @@
         }
       }
     },
+    "输入为空": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the input is empty"
+          }
+        }
+      }
+    },
     "这个窗口最窄 %@ pt，手机屏已放宽到 %@ pt 以完整显示": {
       "extractionState": "manual",
       "localizations": {
@@ -3305,6 +4108,28 @@
         }
       }
     },
+    "连不上中继服务器": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach the relay server"
+          }
+        }
+      }
+    },
+    "连不上中继服务器（HTTP %@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach the relay server (HTTP %@)"
+          }
+        }
+      }
+    },
     "连接 Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -3323,6 +4148,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connecting"
+          }
+        }
+      }
+    },
+    "连接中断：数据发送失败（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost: data couldn't be sent (%@)"
           }
         }
       }
@@ -3360,6 +4196,39 @@
         }
       }
     },
+    "连接失败：发生未知网络错误（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection failed: unknown network error (%@)"
+          }
+        }
+      }
+    },
+    "连接失败：底层网络建立异常（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection failed: the network connection couldn't be set up (%@)"
+          }
+        }
+      }
+    },
+    "连接失败：网络通信异常（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection failed: network error (%@)"
+          }
+        }
+      }
+    },
     "连接局域网 Mac 前请先粘贴或扫码输入一次配对串密钥。": {
       "extractionState": "manual",
       "localizations": {
@@ -3367,6 +4236,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Before connecting to a Mac on the LAN, paste or scan its pairing string once."
+          }
+        }
+      }
+    },
+    "连接已关闭：Mac 端结束了连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection closed: the Mac ended the connection."
+          }
+        }
+      }
+    },
+    "连接已变化，手机剪贴板的文字没有发给 Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection changed; the phone's clipboard text was not sent to the Mac"
+          }
+        }
+      }
+    },
+    "连接已变化，未粘贴": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection changed; not pasted"
           }
         }
       }
@@ -3411,6 +4313,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connection lost; transfer interrupted"
+          }
+        }
+      }
+    },
+    "连接被对端中断，请确认 Mac 服务状态后重试（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac reset the connection. Check that Koala is running on the Mac, then try again (%@)"
+          }
+        }
+      }
+    },
+    "连接被拒绝：Mac 服务没运行或端口不对": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection refused: Koala isn't running on the Mac, or the port is wrong."
+          }
+        }
+      }
+    },
+    "连接超时：不在同一网络，或者防火墙拦住了": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection timed out: the phone and the Mac aren't on the same network, or a firewall is blocking the connection."
           }
         }
       }
@@ -3487,13 +4422,101 @@
         }
       }
     },
-    "配对串格式错误：剪贴板为空，请先复制 Mac 终端输出的配对串": {
+    "配对串格式无效：%@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invalid pairing string: the clipboard is empty. Copy the pairing string from the Mac's Terminal first."
+            "value": "Invalid pairing string: %@"
+          }
+        }
+      }
+    },
+    "配对串格式错误：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid pairing string: %@"
+          }
+        }
+      }
+    },
+    "配对串格式错误：剪贴板为空，请先复制 Mac 上显示的配对串": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid pairing string: the clipboard is empty. Copy the pairing string shown on your Mac first."
+          }
+        }
+      }
+    },
+    "配对串格式错误：端口号无效（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid pairing string: invalid port number (%@)"
+          }
+        }
+      }
+    },
+    "配对串格式错误：配对密钥长度不足（%@ 字节，最少需要 16 字节）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid pairing string: the pairing key is too short (%@ bytes; at least 16 bytes are required)"
+          }
+        }
+      }
+    },
+    "配对串路径无效（应以 koala://pair 开头）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the path is invalid (it must start with koala://pair)"
+          }
+        }
+      }
+    },
+    "配对密钥长度不足：%@ 字节（最少需要 16 字节 / 128 位）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pairing key is too short: %@ bytes (at least 16 bytes / 128 bits are required)"
+          }
+        }
+      }
+    },
+    "配对或认证发生异常（%@）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing or authentication failed (%@)"
+          }
+        }
+      }
+    },
+    "重新连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect"
           }
         }
       }
@@ -3565,6 +4588,17 @@
         }
       }
     },
+    "非法长度字段：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid length field: %@"
+          }
+        }
+      }
+    },
     "音频统计": {
       "extractionState": "manual",
       "localizations": {
@@ -3576,13 +4610,13 @@
         }
       }
     },
-    "首次连接请粘贴或扫描 Mac 终端打印的配对串": {
+    "首次连接请粘贴或扫描 Mac 上显示的配对串": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For the first connection, paste or scan the pairing string printed in the Mac's Terminal."
+            "value": "For the first connection, paste or scan the pairing string shown on your Mac."
           }
         }
       }
