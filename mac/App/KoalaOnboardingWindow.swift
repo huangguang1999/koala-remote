@@ -7,8 +7,8 @@ import KoalaMacKit
 
 @MainActor
 final class KoalaOnboardingWindowController: NSObject, NSWindowDelegate {
-    private static let fixedWindowWidth: CGFloat = 540
-    private static let defaultWindowHeight: CGFloat = 680
+    static let fixedWindowWidth: CGFloat = 540
+    static let defaultWindowHeight: CGFloat = 680
 
     private let controller: KoalaAppController
     private var window: NSWindow?
@@ -44,8 +44,11 @@ final class KoalaOnboardingWindowController: NSObject, NSWindowDelegate {
             created.title = String(localized: "设置 Koala")
             created.isReleasedWhenClosed = false
             created.contentViewController = hostingController
-            created.minSize = NSSize(width: Self.fixedWindowWidth, height: Self.defaultWindowHeight)
-            created.maxSize = NSSize(width: Self.fixedWindowWidth, height: Self.defaultWindowHeight)
+            // The view below is exactly this size, so fix the content area, not the frame:
+            // minSize and maxSize include the title bar, and a frame of this height left the
+            // content one title bar short, which cut off the bottom of the Done button.
+            created.contentMinSize = NSSize(width: Self.fixedWindowWidth, height: Self.defaultWindowHeight)
+            created.contentMaxSize = NSSize(width: Self.fixedWindowWidth, height: Self.defaultWindowHeight)
             created.setContentSize(NSSize(width: Self.fixedWindowWidth, height: Self.defaultWindowHeight))
             created.center()
             created.delegate = self
@@ -142,7 +145,10 @@ struct KoalaOnboardingView: View {
             .padding(.vertical, 14)
             .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 540, height: 680)
+        .frame(
+            width: KoalaOnboardingWindowController.fixedWindowWidth,
+            height: KoalaOnboardingWindowController.defaultWindowHeight
+        )
         .sheet(isPresented: $isPresentingRelaySheet) {
             RelaySettingsSheetView(controller: controller)
         }

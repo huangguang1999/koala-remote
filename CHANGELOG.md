@@ -146,6 +146,10 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   return to Koala while iOS asks whether to allow pasting. iOS ignored the
   request to close it until the app became active; the app now closes it
   again at that point.
+- The Mac setup window no longer cuts off the bottom of the Done button and
+  the space above its title. The window limited its whole frame, title bar
+  included, to the height of its contents, so the contents lost a title
+  bar's height; it now sizes the content area instead.
 
 ### Security
 
