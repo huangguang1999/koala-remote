@@ -189,6 +189,14 @@ opens.**
   parameter sets. The sample helper now creates one session before any
   test starts timing
   (`testBonjourSingleChannelHoldsVideoUntilServerAuthenticatedThenDrainsInOrder`).
+- 2026-12-22, next CI run: three tests sent a message in the same burst as
+  the authentication result and then slept a fixed 60 or 80 milliseconds.
+  Such a message is held until authentication and drained on a background
+  queue, and on the runner the display configuration was not applied in
+  time, so a touch on the black bar was judged without it. A 0.3-second
+  delay on that queue failed all three tests every time; they now wait for
+  the result itself with `waitUntil`
+  (`testDirectTouchInLetterboxBlackBarsIgnoredWhileContentAndOngoingDragWork`).
 - Seen 1× (2026-12-22).
 
 ## Moved to the code standards

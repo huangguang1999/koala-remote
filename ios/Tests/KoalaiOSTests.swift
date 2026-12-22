@@ -405,6 +405,22 @@ final class KoalaiOSTests: XCTestCase {
         }
     }
 
+    /// 在主线程上轮询，直到 `condition` 成立，超时则记一次失败。认证结果和紧随其后的消息同一轮送进来时，
+    /// 后面的消息先由晋升闸门暂存，认证后在后台队列排空，再切回主线程处理；CI 机器忙时这一圈会超过任何固定的
+    /// sleep（2026-12-22 公开 CI 上显示配置晚于 60 毫秒才生效），所以等结果本身，不等固定时长。
+    @MainActor
+    private func waitUntil(
+        _ description: String,
+        timeout: TimeInterval = 3.0,
+        condition: () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(condition(), "\(description)：\(timeout) 秒内没有等到")
+    }
+
     /// 绑定并保持一个真实回环监听 socket（用于复现 EADDRINUSE），调用方负责 Darwin.close。
     private func bindAndHoldLoopbackListeningSocket() throws -> (fd: Int32, port: UInt16) {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
@@ -894,13 +910,17 @@ final class KoalaiOSTests: XCTestCase {
         let liveChannel = createdChannels[1]
         let gate = ServerSessionSecurityGate(masterSecret: key)
         liveChannel.onReady?()
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机发出 Hello") {
+            liveChannel.sentMessages.contains { $0.messageType == .hello }
+        }
         let helloMsg = try XCTUnwrap(liveChannel.sentMessages.first(where: { $0.messageType == .hello }))
         guard case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMsg) else {
             return XCTFail("Expected challenge")
         }
         liveChannel.onMessage?(.authenticationChallenge(challenge))
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机回应认证挑战") {
+            liveChannel.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource }
+        }
         let authRespMsg = try XCTUnwrap(liveChannel.sentMessages.first(where: { $0.messageType == .authenticationResponseWithInitialDisplaySource }))
         guard case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(authRespMsg) else {
             return XCTFail("Expected auth success")
@@ -922,7 +942,9 @@ final class KoalaiOSTests: XCTestCase {
                 )
             )
         )
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("认证后暂存的显示配置排空，会话进入已连接") {
+            client.connectionState.isConnected
+        }
         XCTAssertTrue(client.connectionState.isConnected)
 
         // Drop live channel -> schedules 1.5s reconnectTask
@@ -1993,14 +2015,18 @@ final class KoalaiOSTests: XCTestCase {
         )
         client.applyPairingCredentials(creds)
         mockChannel.onReady?()
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机发出 Hello") {
+            mockChannel.sentMessages.contains { $0.messageType == .hello }
+        }
 
         guard let helloMsg = mockChannel.sentMessages.first(where: { $0.messageType == .hello }),
               case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMsg) else {
             return XCTFail("握手未收到 Hello")
         }
         mockChannel.onMessage?(.authenticationChallenge(challenge))
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机回应认证挑战") {
+            mockChannel.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource }
+        }
 
         guard let authResp = mockChannel.sentMessages.first(where: { $0.messageType == .authenticationResponseWithInitialDisplaySource }),
               case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(authResp) else {
@@ -2021,7 +2047,10 @@ final class KoalaiOSTests: XCTestCase {
             activeCodec: .hevc
         )
         mockChannel.onMessage?(.displayConfiguration(settingsConfig))
-        try await Task.sleep(nanoseconds: 60_000_000)
+        // 显示配置生效之前，黑边判断没有画面可比，滚动会按当前指针发出，点击则被丢弃。
+        try await waitUntil("认证后暂存的显示配置排空并生效") {
+            client.displayConfiguration == settingsConfig
+        }
 
         let viewSize = CGSize(width: 440, height: 894)
         let baselineCount = mockChannel.sentMessages.count
@@ -2084,14 +2113,18 @@ final class KoalaiOSTests: XCTestCase {
         )
         client.applyPairingCredentials(creds)
         mockChannel.onReady?()
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机发出 Hello") {
+            mockChannel.sentMessages.contains { $0.messageType == .hello }
+        }
 
         guard let helloMsg = mockChannel.sentMessages.first(where: { $0.messageType == .hello }),
               case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMsg) else {
             return XCTFail("握手未收到 Hello")
         }
         mockChannel.onMessage?(.authenticationChallenge(challenge))
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机回应认证挑战") {
+            mockChannel.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource }
+        }
 
         guard let authResp = mockChannel.sentMessages.first(where: { $0.messageType == .authenticationResponseWithInitialDisplaySource }),
               case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(authResp) else {
@@ -2122,7 +2155,9 @@ final class KoalaiOSTests: XCTestCase {
                 )
             )
         )
-        try await Task.sleep(nanoseconds: 80_000_000)
+        try await waitUntil("认证后暂存的窗口提示排空并显示") {
+            client.windowActionNotice?.text == expectedNotice
+        }
 
         XCTAssertEqual(client.windowActionNotice?.text, expectedNotice)
 
@@ -2318,14 +2353,18 @@ final class KoalaiOSTests: XCTestCase {
         )
         client.applyPairingCredentials(creds)
         mockChannel.onReady?()
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机发出 Hello") {
+            mockChannel.sentMessages.contains { $0.messageType == .hello }
+        }
 
         guard let helloMsg = mockChannel.sentMessages.first(where: { $0.messageType == .hello }),
               case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMsg) else {
             return XCTFail("握手未收到 Hello")
         }
         mockChannel.onMessage?(.authenticationChallenge(challenge))
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机回应认证挑战") {
+            mockChannel.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource }
+        }
 
         guard let authResp = mockChannel.sentMessages.first(where: { $0.messageType == .authenticationResponseWithInitialDisplaySource }),
               case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(authResp) else {
@@ -2588,14 +2627,18 @@ final class KoalaiOSTests: XCTestCase {
         )
         client.applyPairingCredentials(creds)
         mockChannel.onReady?()
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机发出 Hello") {
+            mockChannel.sentMessages.contains { $0.messageType == .hello }
+        }
 
         guard let helloMsg = mockChannel.sentMessages.first(where: { $0.messageType == .hello }),
               case .sendChallenge(let challenge) = try gate.processIncomingMessage(helloMsg) else {
             return XCTFail("握手未收到 Hello")
         }
         mockChannel.onMessage?(.authenticationChallenge(challenge))
-        try await Task.sleep(nanoseconds: 60_000_000)
+        try await waitUntil("手机回应认证挑战") {
+            mockChannel.sentMessages.contains { $0.messageType == .authenticationResponseWithInitialDisplaySource }
+        }
 
         guard let authResp = mockChannel.sentMessages.first(where: { $0.messageType == .authenticationResponseWithInitialDisplaySource }),
               case .authenticationSucceeded(let okResult, _) = try gate.processIncomingMessage(authResp) else {
