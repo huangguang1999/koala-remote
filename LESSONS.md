@@ -171,6 +171,26 @@ before it closes.**
   (`testProtocol11PhoneTakenOverByAnotherDeviceIsToldBeforeItsChannelCloses`).
 - Seen 1× (2026-12-22).
 
+**A test that times a window stops everything that can act on its own
+during that window, and pays one-time start-up costs before the window
+opens.**
+- Why: a display link, a timer or the first use of a system service runs
+  on its own schedule. When it lands inside the window, the test fails on a
+  slower machine even though the code under test did nothing wrong.
+- 2026-12-22: on the public CI runner the display link flushed a queued
+  pointer move before the display source cleanup, which the phone starts
+  in a main-actor `Task`, so the assertion counted a move sent before the
+  switch as one flushed by the cleanup. It failed 4 to 7 of 60 runs under
+  load on a Mac; the test now stops the display link before queuing the
+  move (`testIOS06ReadyCleanupOrderClearsInputGesturesZoomAndDecoderWithoutFlush`).
+- 2026-12-22, same CI run: the first VideoToolbox decompression session in
+  the test process took about 1.6 seconds and later ones about 7
+  milliseconds, so a drain test that waits 1.5 seconds saw only the
+  parameter sets. The sample helper now creates one session before any
+  test starts timing
+  (`testBonjourSingleChannelHoldsVideoUntilServerAuthenticatedThenDrainsInOrder`).
+- Seen 1× (2026-12-22).
+
 ## Moved to the code standards
 
 - **Measure before calling a test flaky, fix the cause rather than the

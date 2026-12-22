@@ -1185,6 +1185,11 @@ final class DisplaySourceSessionTests: XCTestCase {
             anchor: CGPoint(x: 180, y: 400)
         )
         coordinator.startLongPressDragForTesting(at: CGPoint(x: 180, y: 400))
+        // 合并的指针移动由主线程的 CADisplayLink 在屏幕刷新时发出，而下面的切换结果要经主线程 Task 才开始清理，
+        // 两者谁先跑取决于刷新时机。刷新先到时，这条移动在清理之前正常发出，断言就把它误算成清理时冲刷的旧输入。
+        // 先停掉刷新，让这条移动确定地留到清理开始，断言检验的就只是清理本身会不会把它发出去。
+        harness.client.displayLink?.invalidate()
+        harness.client.displayLink = nil
         harness.client.movePointerByTrackpadDelta(
             CGVector(dx: 12, dy: 9),
             in: surface.bounds.size

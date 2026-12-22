@@ -3814,7 +3814,16 @@ final class RelayConnectionTests: XCTestCase {
         }
         XCTAssertEqual(encodeStatus, noErr)
         VTCompressionSessionCompleteFrames(compression, untilPresentationTimeStamp: .invalid)
-        return (try XCTUnwrap(capturedParameterSets), try XCTUnwrap(capturedFrame))
+        let parameterSets = try XCTUnwrap(capturedParameterSets)
+        // The first decompression session in a process starts the media services and can take
+        // longer than the tests' 1.5-second waits: on the public CI runner on 2026-12-22 it took
+        // about 1.6 seconds, so a drain test saw only the parameter sets reach the decoder.
+        // Create and drop one session here, before any test starts timing, so the tests that
+        // decode for real measure delivery order and not that one-time start.
+        let warmUpDecoder = HardwareVideoDecoder()
+        try warmUpDecoder.updateParameterSets(parameterSets)
+        warmUpDecoder.invalidate()
+        return (parameterSets, try XCTUnwrap(capturedFrame))
     }
 
     @MainActor
