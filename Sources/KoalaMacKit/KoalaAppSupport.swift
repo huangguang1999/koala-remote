@@ -187,6 +187,24 @@ public enum KoalaPermissionPollSchedule {
     }
 }
 
+/// 引导窗口第 1 步「打开设置」点下去时做的事。
+///
+/// App 向系统申请过屏幕录制，系统设置的列表里才会有它。用户可以用减号删掉这条记录，App 查不到它还在不在，
+/// 所以每次点击都申请一次，不能因为以前申请过就跳过：否则设置页打开了，列表里却没有 Koala 可以打开。
+/// 第一次点击只申请，由系统的申请框带用户去设置；以后系统不一定再弹框，所以同时直接打开设置页。
+public enum KoalaScreenCaptureSettingsAction {
+    public static func perform(
+        hasRequestedBefore: Bool,
+        requestAccess: () -> Void,
+        openPrivacyPane: () -> Void
+    ) {
+        requestAccess()
+        if hasRequestedBefore {
+            openPrivacyPane()
+        }
+    }
+}
+
 /// 按字节 `0x0A`（`\n`）切分标准输出字节流，并在每行行首插入 `[MM-dd HH:mm:ss.SSS] ` 本地时间戳前缀的纯值组件。
 ///
 /// 直接在原始字节缓冲区上查找 `0x0A` 并缓存未结束的半行，不在数据块边界做 UTF-8 解码，

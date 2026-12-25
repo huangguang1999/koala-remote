@@ -199,6 +199,18 @@ opens.**
   (`testDirectTouchInLetterboxBlackBarsIgnoredWhileContentAndOngoingDragWork`).
 - Seen 1× (2026-12-22).
 
+**A saved "already done" flag is not used to skip a step whose result the
+user can undo outside the app.**
+- Why: the app keeps believing the flag after the result is gone, and
+  nothing in the app can bring it back.
+- 2026-12-24: the Mac app requested Screen Recording once and remembered
+  it. After the user removed Koala from the list in System Settings, which
+  the release notes tell people to do when the signature changes, "Open
+  Settings" showed a list without Koala. It now requests access on every
+  click
+  (`testScreenCaptureSettingsClickRequestsAccessEveryTimeSoARemovedEntryComesBack`).
+- Seen 1× (2026-12-24).
+
 ## Moved to the code standards
 
 - **Measure before calling a test flaky, fix the cause rather than the

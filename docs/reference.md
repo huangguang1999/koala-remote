@@ -576,7 +576,7 @@ holds a secret.
 | Key | Meaning |
 | --- | --- |
 | `KoalaOnboardingCompleted` | The setup window was finished. |
-| `KoalaHasRequestedScreenCapturePrompt` | The Screen Recording prompt was already shown. |
+| `KoalaHasRequestedScreenCapturePrompt` | Access to Screen Recording was requested before. Every click on "Open Settings" requests it again; once this is set, the click also opens the System Settings page. |
 | `KoalaHasRequestedAccessibilityPrompt` | The Accessibility prompt was already shown. |
 | `KoalaPreventSleepOnACPower` | "Keep awake while on power"; `true` until you turn it off. |
 | `KoalaHasInitializedLoginItem` | The app registered itself to open at login once, on its first start from `/Applications` or `~/Applications`. |

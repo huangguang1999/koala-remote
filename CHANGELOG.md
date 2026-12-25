@@ -150,6 +150,10 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the space above its title. The window limited its whole frame, title bar
   included, to the height of its contents, so the contents lost a title
   bar's height; it now sizes the content area instead.
+- After you remove Koala from Screen Recording in System Settings, "Open
+  Settings" in the Mac setup window puts it back in the list. Koala asked
+  macOS for access only on the first click and remembered that for good, so
+  the list opened without a Koala entry to turn on.
 
 ### Security
 

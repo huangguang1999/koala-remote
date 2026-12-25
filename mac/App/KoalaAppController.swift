@@ -244,12 +244,13 @@ final class KoalaAppController: ObservableObject {
     /// 用户在引导窗口点击第 1 步「打开设置」按钮时调用。
     func openScreenCaptureSettings() {
         showScreenCapturePostClickHint = true
-        if !defaults.bool(forKey: Self.requestedScreenCapturePromptKey) {
-            defaults.set(true, forKey: Self.requestedScreenCapturePromptKey)
-            _ = CGRequestScreenCaptureAccess()
-        } else {
-            openPrivacyPane(anchor: "Privacy_ScreenCapture")
-        }
+        let hasRequestedBefore = defaults.bool(forKey: Self.requestedScreenCapturePromptKey)
+        defaults.set(true, forKey: Self.requestedScreenCapturePromptKey)
+        KoalaScreenCaptureSettingsAction.perform(
+            hasRequestedBefore: hasRequestedBefore,
+            requestAccess: { _ = CGRequestScreenCaptureAccess() },
+            openPrivacyPane: { openPrivacyPane(anchor: "Privacy_ScreenCapture") }
+        )
         refreshPermissionsSilently()
     }
 

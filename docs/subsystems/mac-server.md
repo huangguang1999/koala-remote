@@ -91,7 +91,7 @@ adjustment appends a `[RATE_ADAPT]` line.
 | `MacRelayBridge` | `MacRelayBridge.swift` |
 | `UsbmuxdDeviceConnector` | `UsbmuxdDeviceConnector.swift` |
 | `RelayConfigurationFileStore` | `RelayConfigurationFileStore.swift` |
-| `KoalaLaunchOverrides`, `KoalaPermissionPollSchedule`, `KoalaLogRedirector` | `KoalaAppSupport.swift` |
+| `KoalaLaunchOverrides`, `KoalaPermissionPollSchedule`, `KoalaScreenCaptureSettingsAction`, `KoalaLogRedirector` | `KoalaAppSupport.swift` |
 
 `MacStreamServer` owns the listeners and sessions. `MacServerOptions` is
 parsed by `parseServeArguments` from the `serve` subcommand. Depending on

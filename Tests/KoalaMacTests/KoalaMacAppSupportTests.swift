@@ -950,6 +950,23 @@ final class KoalaMacAppSupportTests: XCTestCase {
         XCTAssertEqual(resolvedFromCLI, "Terminal")
     }
 
+    func testScreenCaptureSettingsClickRequestsAccessEveryTimeSoARemovedEntryComesBack() {
+        func actions(hasRequestedBefore: Bool) -> [String] {
+            var performed: [String] = []
+            KoalaScreenCaptureSettingsAction.perform(
+                hasRequestedBefore: hasRequestedBefore,
+                requestAccess: { performed.append("request") },
+                openPrivacyPane: { performed.append("open") }
+            )
+            return performed
+        }
+
+        // 第一次点击：只申请，由系统的申请框带用户去设置
+        XCTAssertEqual(actions(hasRequestedBefore: false), ["request"])
+        // 以前申请过、记录可能已被用户用减号删掉：先申请，让 Koala 回到列表里，再打开设置页
+        XCTAssertEqual(actions(hasRequestedBefore: true), ["request", "open"])
+    }
+
     func testPermissionPollSchedulePollsInBackgroundWhenPermissionsMissingAndStopsAfterServerStarts() {
         // 窗口未打开、权限未齐且非 -KoalaStartWithoutPermissions：后台每 2 秒静默轮询
         XCTAssertEqual(
