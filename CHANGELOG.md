@@ -154,6 +154,10 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Settings" in the Mac setup window puts it back in the list. Koala asked
   macOS for access only on the first click and remembered that for good, so
   the list opened without a Koala entry to turn on.
+- The Mac setup window names the Accessibility page as the running macOS
+  does. macOS 27 renamed it to Device Control and Data Access, so people
+  looked for a page that was no longer in the list. The iPhone message about
+  the missing permission and the documents give both names.
 
 ### Security
 

@@ -195,9 +195,10 @@ again after installing a release, and again if you go back: macOS ties them
 to the app's signature, so they stop applying when the signature changes,
 even while System Settings still lists Koala as allowed. In System Settings >
 Privacy & Security, select Koala under Screen Recording and under
-Accessibility, remove it with the minus button, then open Koala and grant
-both. Later releases keep the permissions. Pairing is not affected, because
-the key stays in `~/Library/Application Support/Koala/`.
+Accessibility (called Device Control and Data Access since macOS 27), remove
+it with the minus button, then open Koala and grant both. Later releases
+keep the permissions. Pairing is not affected, because the key stays in
+`~/Library/Application Support/Koala/`.
 
 To build the app yourself, `scripts/build-koala-mac-app.sh <output-dir>
 [--unsigned]` generates the project, builds the `KoalaMac` scheme in
@@ -213,7 +214,8 @@ The Mac side needs two macOS permissions:
 - **Screen Recording** (`CGPreflightScreenCaptureAccess`), to capture the
   display.
 - **Accessibility** (`AXIsProcessTrusted`), to inject pointer and keyboard
-  events.
+  events. Since macOS 27 System Settings calls it Device Control and Data
+  Access.
 
 The menu bar app guides you through both in its setup window and checks
 them again about every two seconds, so the server starts as soon as both

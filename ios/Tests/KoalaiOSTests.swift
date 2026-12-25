@@ -785,7 +785,7 @@ final class KoalaiOSTests: XCTestCase {
         XCTAssertFalse(client.shouldShowMacLockedBanner)
         XCTAssertEqual(
             KoalaSessionClient.accessibilityPermissionBannerText,
-            "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。"
+            "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」（macOS 27 起叫「设备控制和数据访问」）里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。"
         )
 
         client.dismissAccessibilityPermissionBanner()

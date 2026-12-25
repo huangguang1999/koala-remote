@@ -14,6 +14,14 @@ final class MacAppLocalizedTextTests: XCTestCase {
         }
     }
 
+    /// macOS 27 renamed the Accessibility page of System Settings; the setup window shows the name of the
+    /// macOS it runs on.
+    func testAccessibilityPageNameFollowsTheMacOSVersion() {
+        XCTAssertEqual(SystemSettingsPageName.accessibility(macOSMajorVersion: 26), "辅助功能")
+        XCTAssertEqual(SystemSettingsPageName.accessibility(macOSMajorVersion: 27), "设备控制和数据访问")
+        XCTAssertEqual(SystemSettingsPageName.accessibility(macOSMajorVersion: 28), "设备控制和数据访问")
+    }
+
     func testRelayStoreErrorMessagesAreTheChineseErrorDescriptions() {
         let errors: [RelayConfigurationStoreError] = [
             .emptyURL, .invalidURL, .unsupportedScheme, .missingHost, .unexpectedQueryOrFragment, .fileReadFailed,

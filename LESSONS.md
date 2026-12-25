@@ -211,6 +211,20 @@ user can undo outside the app.**
   (`testScreenCaptureSettingsClickRequestsAccessEveryTimeSoARemovedEntryComesBack`).
 - Seen 1× (2026-12-24).
 
+**Text that sends the user to a system page uses the name that page has on
+every macOS or iOS version Koala supports.**
+- Why: Apple renames pages between versions, and a link that opens the page
+  keeps working, so nothing fails while the user looks for a name that is
+  not there.
+- 2026-12-25: macOS 27 renamed Accessibility in Privacy & Security to
+  Device Control and Data Access. The setup window, the message on the
+  iPhone, the README, the release notes and the website gave only the old
+  name. The setup window now picks the name by macOS version, and text that
+  cannot know the version gives both
+  (`testAccessibilityPageNameFollowsTheMacOSVersion`). The names come from
+  `SecurityPrivacyExtension.appex` in the system, not from memory.
+- Seen 1× (2026-12-25).
+
 ## Moved to the code standards
 
 - **Measure before calling a test flaky, fix the cause rather than the

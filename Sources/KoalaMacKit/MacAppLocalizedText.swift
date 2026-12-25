@@ -20,6 +20,17 @@ extension SessionConnectionPath {
     }
 }
 
+/// Pages of System Settings > Privacy & Security, named as the running macOS names them, so the setup window
+/// sends people to a page they can find.
+public enum SystemSettingsPageName {
+    /// The page for the permission `AXIsProcessTrusted` reports. macOS 27 renamed it.
+    public static func accessibility(
+        macOSMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    ) -> String {
+        macOSMajorVersion >= 27 ? String(localized: "设备控制和数据访问") : String(localized: "辅助功能")
+    }
+}
+
 extension RelayConfigurationStoreError {
     /// The relay setup error as the menu bar app shows it. On a Mac set to Simplified Chinese it is the same
     /// text as `errorDescription`. The `detail` of `writeFailed` is already in the app's language

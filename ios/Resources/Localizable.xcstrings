@@ -629,13 +629,13 @@
         }
       }
     },
-    "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。": {
+    "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」（macOS 27 起叫「设备控制和数据访问」）里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Mac is missing Accessibility permission, so touch and keyboard input won't work. On the Mac, turn on Koala in System Settings → Privacy & Security → Accessibility. If you run koala-mac in Terminal, turn on Terminal instead."
+            "value": "The Mac is missing Accessibility permission, so touch and keyboard input won't work. On the Mac, turn on Koala in System Settings → Privacy & Security → Accessibility (called Device Control and Data Access since macOS 27). If you run koala-mac in Terminal, turn on Terminal instead."
           }
         }
       }

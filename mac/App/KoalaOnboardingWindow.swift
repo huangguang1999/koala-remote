@@ -106,7 +106,7 @@ struct KoalaOnboardingView: View {
 
                         stepCard(
                             stepNumber: 2,
-                            title: String(localized: "辅助功能"),
+                            title: SystemSettingsPageName.accessibility(),
                             subtitle: String(localized: "让手机能点按、打字和滚动。"),
                             isGranted: controller.hasAccessibilityPermission,
                             showPostClickHint: controller.showAccessibilityPostClickHint,

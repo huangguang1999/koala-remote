@@ -844,6 +844,17 @@
         }
       }
     },
+    "设备控制和数据访问": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Control and Data Access"
+          }
+        }
+      }
+    },
     "辅助功能": {
       "extractionState": "manual",
       "localizations": {

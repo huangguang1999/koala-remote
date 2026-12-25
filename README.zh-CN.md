@@ -131,7 +131,7 @@ Koala.app 的发布版在本仓库的发布页面上，标签为 `mac-v<版本�
 2. 从「应用程序」打开 Koala，在设置窗口里授予「屏幕录制」和「辅助功能」权限（见[首次运行与 macOS 权限](#首次运行与-macos-权限)）。
 3. 用 iPhone App 扫描它显示的二维码。
 
-如果之前用过自己构建的 Koala.app，装上发布版后要重新授予这两项权限，换回自己构建的版本时也一样：macOS 把权限绑定在 App 的签名上，签名一变权限就不再生效，即使「系统设置」里 Koala 仍显示为已允许。请在「系统设置 > 隐私与安全性」里，分别在「屏幕录制」和「辅助功能」中选中 Koala，点减号移除，再打开 Koala 重新授予。之后的发布版会保留权限。配对不受影响，因为密钥保存在 `~/Library/Application Support/Koala/`。
+如果之前用过自己构建的 Koala.app，装上发布版后要重新授予这两项权限，换回自己构建的版本时也一样：macOS 把权限绑定在 App 的签名上，签名一变权限就不再生效，即使「系统设置」里 Koala 仍显示为已允许。请在「系统设置 > 隐私与安全性」里，分别在「屏幕录制」和「辅助功能」（macOS 27 起叫「设备控制和数据访问」）中选中 Koala，点减号移除，再打开 Koala 重新授予。之后的发布版会保留权限。配对不受影响，因为密钥保存在 `~/Library/Application Support/Koala/`。
 
 自己构建时，`scripts/build-koala-mac-app.sh <输出目录> [--unsigned]` 会生成工程、以 Release 构建 `KoalaMac` scheme，并把 `Koala.app` 复制到 `<输出目录>`。带 `--unsigned` 时跳过代码签名；不带时脚本会校验签名。发布版由 `scripts/release-koala-mac-app.sh` 制作，见 [Releasing the Mac app](docs/code-standards.md#releasing-the-mac-app)。
 
@@ -140,7 +140,7 @@ Koala.app 的发布版在本仓库的发布页面上，标签为 `mac-v<版本�
 Mac 端需要两项 macOS 权限：
 
 - **屏幕录制**（`CGPreflightScreenCaptureAccess`），用于采集画面。
-- **辅助功能**（`AXIsProcessTrusted`），用于注入指针和键盘事件。
+- **辅助功能**（`AXIsProcessTrusted`），用于注入指针和键盘事件。macOS 27 起，「系统设置」里叫「设备控制和数据访问」。
 
 菜单栏 App 会在设置窗口中引导你完成这两步，并大约每 2 秒复查一次，两项都授予后自动启动服务。命令行服务在启动时检查同样两项权限、打印状态，缺失时给出警告。
 

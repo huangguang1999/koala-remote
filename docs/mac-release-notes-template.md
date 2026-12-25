@@ -36,9 +36,10 @@ and lets the Koala iPhone app view and control this Mac.
    Applications for "Open at Login" to work.
 3. Open Koala from Applications. It adds an icon to the menu bar and opens its
    setup window.
-4. Grant Screen Recording and Accessibility when the setup window asks. Koala
-   starts its server as soon as both are granted, then shows a QR code to scan
-   with the iPhone app.
+4. Grant Screen Recording and Accessibility when the setup window asks. Since
+   macOS 27, System Settings calls Accessibility "Device Control and Data
+   Access". Koala starts its server as soon as both are granted, then shows a
+   QR code to scan with the iPhone app.
 
 Requires macOS {{MINIMUM_MACOS}} or later on a Mac with Apple silicon. The app is
 signed with a Developer ID and notarized by Apple.
@@ -49,9 +50,10 @@ macOS ties Screen Recording and Accessibility to the signature of the app. If
 you used a Koala.app you built or signed yourself, those two permissions do
 not carry over to this release, even if System Settings still shows Koala as
 allowed. Open System Settings > Privacy & Security, select Koala under Screen
-Recording and under Accessibility, remove it with the minus button, then
-open Koala again and grant both. You do this once; later releases signed the
-same way keep the permissions.
+Recording and under Accessibility (Device Control and Data Access since
+macOS 27), remove it with the minus button, then open Koala again and grant
+both. You do this once; later releases signed the same way keep the
+permissions.
 
 Pairing is not affected: the pairing key stays in
 `~/Library/Application Support/Koala/`, so phones that were paired with this
@@ -86,7 +88,7 @@ Koala for Mac {{VERSION}}（构建号 {{BUILD_NUMBER}}）。它运行在菜单�
 1. 下载 `{{DMG_NAME}}`；`{{ZIP_NAME}}` 里是同一个 App。
 2. 打开 DMG，把 Koala 拖进「应用程序」文件夹。放在「应用程序」里，「开机时自动打开」才会生效。
 3. 从「应用程序」打开 Koala。菜单栏会出现它的图标，同时弹出设置窗口。
-4. 按设置窗口的提示授予「屏幕录制」和「辅助功能」权限。两项都授予后 Koala 自动启动服务，并显示供 iPhone App 扫描的二维码。
+4. 按设置窗口的提示授予「屏幕录制」和「辅助功能」（macOS 27 起叫「设备控制和数据访问」）权限。两项都授予后 Koala 自动启动服务，并显示供 iPhone App 扫描的二维码。
 
 需要 macOS {{MINIMUM_MACOS}} 或更高版本、搭载 Apple 芯片的 Mac。App 使用 Developer ID
 签名，并已通过 Apple 公证。
@@ -95,8 +97,8 @@ Koala for Mac {{VERSION}}（构建号 {{BUILD_NUMBER}}）。它运行在菜单�
 
 macOS 把「屏幕录制」和「辅助功能」权限绑定在 App 的签名上。如果你之前用的是自己构建或自己签名的
 Koala.app，这两项权限不会延续到这个版本，即使「系统设置」里 Koala 仍显示为已允许。请打开「系统设置 >
-隐私与安全性」，分别在「屏幕录制」和「辅助功能」里选中 Koala，点减号移除，然后重新打开 Koala
-再授予一次。只需要做这一次，以后用同样方式签名的版本会保留权限。
+隐私与安全性」，分别在「屏幕录制」和「辅助功能」（macOS 27 起叫「设备控制和数据访问」）里选中 Koala，
+点减号移除，然后重新打开 Koala 再授予一次。只需要做这一次，以后用同样方式签名的版本会保留权限。
 
 配对不受影响：配对密钥保存在 `~/Library/Application Support/Koala/`，已经配对的手机不用重新配对。
 

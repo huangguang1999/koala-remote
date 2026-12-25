@@ -29,7 +29,7 @@ The video shows: installing Koala for Mac and granting its permissions, pairing 
 HOW TO TRY IT WITH YOUR OWN MAC (about 5 minutes)
 You need a Mac with macOS 26 or later, the iPhone with the app, and a USB cable.
 1. On the Mac, download Koala for Mac (free and open source) from <MAC_DOWNLOAD_URL>, move Koala to the Applications folder and open it. Koala appears in the menu bar.
-2. The setup window asks for two permissions. In System Settings > Privacy & Security, turn on Koala under Screen Recording (to capture the screen and system audio) and under Accessibility (to apply the pointer and keyboard input from the phone). Relaunch Koala if the setup window asks for it.
+2. The setup window asks for two permissions. In System Settings > Privacy & Security, turn on Koala under Screen Recording (to capture the screen and system audio) and under Accessibility, called Device Control and Data Access since macOS 27 (to apply the pointer and keyboard input from the phone). Relaunch Koala if the setup window asks for it.
 3. The setup window then shows a pairing QR code. It is also available later from the menu bar icon: "Show Pairing QR Code…".
 4. On the iPhone, open Koala, tap "Scan to Pair" and allow camera access. The camera is used only to scan this code. The phone saves the pairing key for this Mac.
 5. Connect the iPhone to the Mac with the USB cable. If the iPhone asks whether to trust the computer, tap Trust. Koala connects by itself within a few seconds and shows the Mac's screen.

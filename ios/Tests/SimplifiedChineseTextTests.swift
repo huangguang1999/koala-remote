@@ -240,7 +240,7 @@ final class SimplifiedChineseTextTests: XCTestCase {
         XCTAssertEqual(KoalaSessionClient.phoneNetworkUnavailableMessage, "手机没有网络连接：恢复网络后会自动重连")
         XCTAssertEqual(
             KoalaSessionClient.accessibilityPermissionBannerText,
-            "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。"
+            "Mac 缺少辅助功能权限，触控和键盘不会生效。请在 Mac 的「系统设置 → 隐私与安全性 → 辅助功能」（macOS 27 起叫「设备控制和数据访问」）里打开 Koala；如果是在终端里运行 koala-mac，就打开「终端」。"
         )
         XCTAssertEqual(KoalaSessionClient.viewOnlyModeBlockedNoticeText, "观看模式下不发送到 Mac")
         XCTAssertEqual(KoalaSessionClient.viewOnlyTouchIgnoredNoticeText, "观看模式：触摸不会发给 Mac")
