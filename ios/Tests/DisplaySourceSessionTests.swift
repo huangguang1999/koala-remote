@@ -1517,6 +1517,8 @@ final class DisplaySourceSessionTests: XCTestCase {
 
         // 认证后文件传输控制器会在自己的后台队列里自动请求一次文件列表。先等这次请求发出再记初始数量，
         // 否则后台队列慢时它会和下面手动的刷新一起到达，数量一次加 2，「刚好加 1」的条件永远等不到。
+        // 那个队列优先级低，CI 机器忙时 1.5 秒内可能轮不到它，所以先等它跑完，再等主队列把消息发出去。
+        harness.client.fileTransferController.flushForTesting()
         try await waitUntil {
             channel.sentMessages.contains { $0.messageType == .fileTransferListRequest }
         }
@@ -1539,6 +1541,7 @@ final class DisplaySourceSessionTests: XCTestCase {
             channel.sentMessages.filter { $0.messageType == .receiverStatistics }.count,
             oldHeartbeatCount + 1
         )
+        harness.client.fileTransferController.flushForTesting()
         try await waitUntil {
             channel.sentMessages.filter { $0.messageType == .fileTransferListRequest }.count == oldFileRequestCount + 1
         }

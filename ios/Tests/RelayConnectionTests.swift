@@ -3669,6 +3669,8 @@ final class RelayConnectionTests: XCTestCase {
             expectedPath: .relay,
             startsChannel: false
         )
+        // The controller's low-priority I/O queue may not get to run within the wait on a busy machine.
+        client.fileTransferController.flushForTesting()
         try await waitUntil {
             client.fileTransferController.items.first?.state == .failed("Mac 版本较旧不支持传文件")
         }
@@ -4819,6 +4821,7 @@ final class RelayConnectionTests: XCTestCase {
                 secretKey: credentials.secretKey,
                 expectedPath: .relay
             )
+            controller.flushForTesting()
             try await waitUntil {
                 channel.sentMessages.contains { $0.messageType == .fileTransferListRequest }
             }

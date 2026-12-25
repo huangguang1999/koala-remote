@@ -197,7 +197,14 @@ opens.**
   delay on that queue failed all three tests every time; they now wait for
   the result itself with `waitUntil`
   (`testDirectTouchInLetterboxBlackBarsIgnoredWhileContentAndOngoingDragWork`).
-- Seen 1× (2026-12-22).
+- 2026-12-25: waiting for the result was not enough when a low-priority
+  queue produces it. On the public CI runner the phone's file transfer queue
+  did not run within the 1.5 seconds the test waited for its file-list
+  request. With a 2-second delay on that queue, three tests failed before
+  and passed after. They now call `flushForTesting` first, which waits for
+  the queue however long it takes and lends it the test's priority
+  (`testIOS07DuplicateResultsAndOrdinaryInputBlockedWhileIndependentChannelsWork`).
+- Seen 2× (2026-12-22, 2026-12-25).
 
 **A saved "already done" flag is not used to skip a step whose result the
 user can undo outside the app.**
